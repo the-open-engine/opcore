@@ -88,6 +88,9 @@ before committing, including 390px in both themes.</p>
 downloaded October 2, 2026. Their SIL Open Font Licenses are bundled beside them.
 Upstream: <a href="https://github.com/google/fonts/tree/main/ofl/fraunces">Fraunces</a>,
 <a href="https://github.com/google/fonts/tree/main/ofl/reeniebeanie">Reenie Beanie</a>.</li>
+<li><code>assets/fraunces.ttf</code> is a modified Fraunces SemiBold (OFL): f, j and their ligatures
+have a plain stem and hook instead of ball terminals. Keep that change when updating
+the font from upstream.</li>
 </ul>
 <h2 id="workflow-diagrams"><a class="doc-anchor" href="#workflow-diagrams">§</a>Workflow diagrams</h2>
 <p>The hook loop and ASP diagrams include desktop and mobile layouts.
@@ -129,7 +132,7 @@ const { pathToFileURL } = require(&#39;node:url&#39;);
     await browser.close();
   }
 })().catch(error =&gt; { console.error(error); process.exitCode = 1; });
-JS</code></pre></div><p class="page-updated">Last updated <time datetime="2026-10-13">13 October 2026</time></p></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+JS</code></pre></div><p class="page-updated">Last updated <time datetime="2026-12-09">9 December 2026</time></p></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#files" title="Files">Files</a><ul></ul></li>
 <li><a href="#design" title="Design">Design</a><ul></ul></li>
 <li><a href="#re-render" title="Re-render">Re-render</a><ul></ul></li>
