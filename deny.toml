@@ -17,6 +17,7 @@ allow = [
   "Unicode-3.0",
   "Unicode-DFS-2016",
   "Unlicense",
+  "Zlib",
 ]
 exceptions = [
   { crate = "option-ext", allow = ["MPL-2.0"] },
