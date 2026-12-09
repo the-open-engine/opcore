@@ -83,7 +83,7 @@ fn parses_hcl_json_and_requires_an_object_root() {
     .expect("valid HCL JSON");
     assert!(valid.diagnostics.is_empty());
     assert_eq!(valid.parser, "serde_json");
-    assert_eq!(valid.parser_version, "1.0.151");
+    assert_eq!(valid.parser_version, "1.0.157");
 
     let scalar = hcl::analyze(
         &source("main.tf.json", "true", "hcl:terraform:json"),
