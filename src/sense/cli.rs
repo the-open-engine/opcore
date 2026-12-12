@@ -58,6 +58,15 @@ pub struct SenseArgs {
     /// Print the structured dependency report, findings, and coverage as JSON.
     #[arg(long)]
     pub json: bool,
+    /// Include confirmed after-view dependency edges and graph file paths in JSON only.
+    ///
+    /// Adds after.filePaths and after.edges ({source, target, kind}), sorted by path
+    /// and by source, target, kind respectively. Kinds are runtime, typeOnly, or
+    /// structural. after.filesTruncated and after.edgesTruncated mark output loss;
+    /// exceeding the 8 MiB assessment bound is incomplete and exits unsuccessfully.
+    /// With --tree and no --base, exports that immutable tree without a comparison.
+    #[arg(long)]
+    pub edges: bool,
     /// Report findings without blocking. Incomplete or partial coverage still blocks.
     #[arg(long)]
     pub advisory: bool,
@@ -276,7 +285,14 @@ async fn prepare_attempt(
     let capture = capture_workspace(args, repository, hypothesis, command_started)?;
     let go_modules = capture_go_modules(args, repository, &capture, hypothesis, command_started)?;
     let capture_us = elapsed_us(capture_started);
-    let mut report = evaluate_capture(engine, &capture, &go_modules, &policy).await?;
+    let mut report = evaluate_capture(
+        engine,
+        &capture,
+        &go_modules,
+        &policy,
+        args.edges && args.json,
+    )
+    .await?;
     report
         .effective_policy
         .excluded_paths
@@ -526,7 +542,10 @@ async fn evaluate_capture(
     capture: &GitWorkspaceCapture,
     go_modules: &GoModuleCapture,
     policy: &PolicySnapshot,
+    include_edges: bool,
 ) -> Result<SenseReport> {
+    let mut options = policy.policy.sense_options();
+    options.include_edges = include_edges;
     engine
         .evaluate(
             SenseRequest {
@@ -539,7 +558,7 @@ async fn evaluate_capture(
                 dependency_metadata_changed_files: go_modules.changed_files,
                 go_modules: go_modules.views.clone(),
                 valid_as_of: policy.bind_valid_as_of(&module_valid_as_of(capture, go_modules)),
-                options: policy.policy.sense_options(),
+                options,
             },
             CancelToken::new(),
         )
@@ -862,11 +881,13 @@ fn prepare_output(
         if replaced_oversize_report {
             anyhow::bail!("compact sense failure cannot fit the output byte bound");
         }
+        let graph = report.after.graph.take();
         *report = incomplete_report(
             "output_too_large",
             "sense evidence could not fit the output byte bound".into(),
             command_started,
         );
+        report.after.graph = graph;
         replaced_oversize_report = true;
     }
 }
@@ -892,6 +913,14 @@ fn serialized_report_len(report: &SenseReport) -> Result<usize> {
 }
 
 fn shrink_report(report: &mut SenseReport) -> bool {
+    if report
+        .after
+        .graph
+        .as_mut()
+        .is_some_and(super::export::GraphExport::shrink)
+    {
+        return true;
+    }
     let details_shrunk = shrink_cycle_details(report);
     let details_shrunk = shrink_impact_samples(report) || details_shrunk;
     let details_shrunk = shrink_duplicate_occurrences(report) || details_shrunk;
@@ -1400,6 +1429,7 @@ fn emit_failure(args: &SenseArgs, code: &str, message: String, started: Instant)
 
 fn incomplete_report(code: &str, message: String, started: Instant) -> SenseReport {
     let empty_view = || GraphViewSummary {
+        graph: None,
         view_id: "unavailable".into(),
         files: 0,
         runtime_edges: 0,

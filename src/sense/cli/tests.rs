@@ -5,6 +5,49 @@ use crate::{
 };
 
 #[test]
+fn graph_output_overflow_is_explicit_and_blocks_even_with_acknowledgments() {
+    use crate::sense::export::{GraphEdge, GraphExport};
+
+    let started = Instant::now();
+    let mut report = incomplete_report("padding", String::new(), started);
+    report.status = SenseStatus::Clean;
+    report.after.graph = Some(GraphExport {
+        file_paths: Vec::new(),
+        edges: Vec::new(),
+        files_truncated: false,
+        edges_truncated: false,
+    });
+    let overhead = render_output(&report, true).unwrap().len();
+    report.issues[0].message = "x".repeat(MAX_ASSESSMENT_BYTES - overhead - 128);
+    let rendered = prepare_output(&mut report, true, started).unwrap();
+    assert!(rendered.len() <= MAX_ASSESSMENT_BYTES);
+    assert_eq!(report.status, SenseStatus::Clean);
+
+    let path = RepoPath::new(vec![b'x'; MAX_REPOSITORY_PATH_BYTES]).unwrap();
+    report.after.graph.as_mut().unwrap().edges.push(GraphEdge {
+        source: path.clone(),
+        target: path,
+        kind: "runtime".into(),
+    });
+    report.after.runtime_edges = 1;
+    assert!(render_output(&report, true).unwrap().len() > MAX_ASSESSMENT_BYTES);
+    let rendered = prepare_output(&mut report, true, started).unwrap();
+    let emitted: serde_json::Value = serde_json::from_str(&rendered).unwrap();
+    assert!(rendered.len() <= MAX_ASSESSMENT_BYTES);
+    assert_eq!(emitted["after"]["edgesTruncated"], true);
+    assert_eq!(emitted["after"]["runtimeEdges"], 1);
+    assert_eq!(emitted["after"]["edges"], serde_json::json!([]));
+    assert_eq!(emitted["status"], "incomplete");
+    assert!(
+        report
+            .issues
+            .iter()
+            .any(|issue| issue.code == "output_truncated")
+    );
+    assert!(enforce_report(&report, true, true, true).is_err());
+}
+
+#[test]
 fn final_json_bytes_are_bounded_after_timings_are_populated() {
     let mut report = incomplete_report("test", "test".into(), Instant::now());
     report.status = SenseStatus::Findings;

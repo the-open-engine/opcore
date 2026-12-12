@@ -4,6 +4,7 @@ pub mod model;
 mod dedup;
 mod documentation;
 mod engine;
+mod export;
 mod graph;
 mod hypothesis;
 mod metrics;
