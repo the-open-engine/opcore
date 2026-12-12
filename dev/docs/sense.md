@@ -34,6 +34,34 @@ Repository storage identity remains the canonical Git common directory, so linke
 
 Only path-independent dependency, interface, callable-fingerprint, and token-region facts are persisted through the existing bounded, self-validating cache. Facts are keyed by content, language mode, parser options, and fact ABI. All four fact families share the existing language parser/token pass; Sense never reparses a file just for policy. Resolved targets, adjacency, SCCs, duplicate groups, observations, documentation ownership, comparisons, committed projections, and dirty views remain request-local and are discarded.
 
+## Export confirmed dependency edges
+
+`opcore sense --edges --json` adds the graph's sorted repository-relative paths as
+`after.filePaths` and its confirmed dependencies as `after.edges`. Each edge has
+`source`, `target`, and `kind`, where `kind` is `runtime`, `typeOnly`, or `structural`.
+Edges are unique and sorted by source, target, then kind. File paths include isolated
+graph nodes. The existing `after.files` count remains unchanged and may also count
+unsupported files outside the graph's node list.
+
+For one committed tree, run `opcore sense --tree HEAD --edges --json`. Without
+`--base`, the target is also the baseline, so there are no introduced findings or
+changed files. Source, configuration, and Go module metadata come from that immutable
+tree, regardless of staged or worktree changes. Supply `--base <ref>` to retain an
+explicit comparison while exporting the after graph. Worktree, staged, and hypothetical
+runs also export their exact after view.
+
+`after.filesTruncated` and `after.edgesTruncated` are normally `false`. When the
+8 MiB assessment bound prevents complete output, the affected list is shortened,
+its truncation field becomes `true`, and the report is `incomplete` with an
+`output_truncated` issue and a nonzero exit status, including with `--advisory` or
+`--allow-partial`. Edge counts retain the full confirmed totals, so consumers must
+check truncation before comparing those totals with the exported list. Existing
+extraction and resolution coverage fields still describe missing or unsupported
+dependencies, and exporting all confirmed edges does not imply complete coverage.
+
+Without `--edges`, these four fields are absent. The flag has no effect on human
+output and does not change edge resolution, policy, or caching.
+
 ## Dependency Envelope
 
 An edge exists only when one local target is confirmed against the exact view. Resolution never executes or interprets project configuration.

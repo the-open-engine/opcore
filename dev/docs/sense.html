@@ -41,6 +41,29 @@ as semantic call-graph evidence.</p>
 <p><code>--workflow &lt;name&gt;</code> selects threshold, coverage, and exclusion overrides without changing those explicit source modes. Literal exclusions narrow the graph before analysis; the report identifies any resulting coverage limits. <code>run &lt;name&gt;</code> selects both the workflow settings and its intended source mode. See <a href="configuration.html">Configuration</a>.</p>
 <p>Repository storage identity remains the canonical Git common directory, so linked worktrees share immutable content facts. Snapshot identity is content-derived. Worktree paths, branch names, mtimes, cache age, and a last-current pointer never establish freshness.</p>
 <p>Only path-independent dependency, interface, callable-fingerprint, and token-region facts are persisted through the existing bounded, self-validating cache. Facts are keyed by content, language mode, parser options, and fact ABI. All four fact families share the existing language parser/token pass; Sense never reparses a file just for policy. Resolved targets, adjacency, SCCs, duplicate groups, observations, documentation ownership, comparisons, committed projections, and dirty views remain request-local and are discarded.</p>
+<h2 id="export-confirmed-dependency-edges"><a class="doc-anchor" href="#export-confirmed-dependency-edges">§</a>Export confirmed dependency edges</h2>
+<p><code>opcore sense --edges --json</code> adds the graph’s sorted repository-relative paths as
+<code>after.filePaths</code> and its confirmed dependencies as <code>after.edges</code>. Each edge has
+<code>source</code>, <code>target</code>, and <code>kind</code>, where <code>kind</code> is <code>runtime</code>, <code>typeOnly</code>, or <code>structural</code>.
+Edges are unique and sorted by source, target, then kind. File paths include isolated
+graph nodes. The existing <code>after.files</code> count remains unchanged and may also count
+unsupported files outside the graph’s node list.</p>
+<p>For one committed tree, run <code>opcore sense --tree HEAD --edges --json</code>. Without
+<code>--base</code>, the target is also the baseline, so there are no introduced findings or
+changed files. Source, configuration, and Go module metadata come from that immutable
+tree, regardless of staged or worktree changes. Supply <code>--base &lt;ref&gt;</code> to retain an
+explicit comparison while exporting the after graph. Worktree, staged, and hypothetical
+runs also export their exact after view.</p>
+<p><code>after.filesTruncated</code> and <code>after.edgesTruncated</code> are normally <code>false</code>. When the
+8 MiB assessment bound prevents complete output, the affected list is shortened,
+its truncation field becomes <code>true</code>, and the report is <code>incomplete</code> with an
+<code>output_truncated</code> issue and a nonzero exit status, including with <code>--advisory</code> or
+<code>--allow-partial</code>. Edge counts retain the full confirmed totals, so consumers must
+check truncation before comparing those totals with the exported list. Existing
+extraction and resolution coverage fields still describe missing or unsupported
+dependencies, and exporting all confirmed edges does not imply complete coverage.</p>
+<p>Without <code>--edges</code>, these four fields are absent. The flag has no effect on human
+output and does not change edge resolution, policy, or caching.</p>
 <h2 id="dependency-envelope"><a class="doc-anchor" href="#dependency-envelope">§</a>Dependency Envelope</h2>
 <p>An edge exists only when one local target is confirmed against the exact view. Resolution never executes or interprets project configuration.</p>
 <div><table><thead><tr><th>Family</th><th>Confirmed facts</th><th>Deliberately not resolved</th></tr></thead><tbody>
@@ -79,9 +102,10 @@ as semantic call-graph evidence.</p>
 <p>Sense measurements separate Git capture, combined fact loading/extraction, resolution, cycles, observations, exact duplication, rendering, wall time, RSS, unique source bytes analyzed, hits, and misses. They cover cold and warm 1k/10k repositories, no-change and meaningful one-file overlays, 1k dependency-changing files, dense edges, many baseline SCCs, and eight concurrent linked worktrees. The report keeps the 10x vertex/edge comparison visible for investigation without assigning it a pass threshold.</p>
 <p>The 10k fixture records cold Sense, clean warm graph computation, a warm one-file overlay, eight simultaneous linked worktrees sharing a warm fact cache, and peak request RSS. It does not compare those values with release thresholds. Acquisition remains separately visible because exact Git stabilization and final freshness validation are correctness work, not graph computation.</p>
 <p>Required adversarial cases include type-only/runtime cycles, Rust structural reciprocity, conventional and custom Rust roots, undeclared and ambiguous Rust modules, cfg/path degradation, Go package cycles, root/nested/malformed/module-only <code>go.mod</code> changes, build constraints, package aggregation, staged and hypothetical module metadata, re-exports, ambiguous extension/index candidates, Python package/module ambiguity, path escape, parser failure, specifier limits, self-loops, cycles jointly introduced by multiple edges, baseline SCC expansion/split, deleted-file impact, exact rename versus copy, baseline duplicate debt, copy-delete continuity, same-file duplication, whole-file and callable cascade suppression, language-domain separation, exact 48-token offset coverage, forced anchor-hash collisions, repetitive token streams, Node automatic-semicolon-insertion line breaks, Python indentation, large duplicate groups, deterministic output, output truncation, cache corruption and concurrent publication, staged deletion/addition, hypothetical source and documentation writes/deletes, malformed/duplicate/unsafe hypothetical input, sparse checkout, unborn HEAD, concurrent HEAD/index/worktree mutation, and divergent dirty linked worktrees.</p>
-<p class="page-updated">Last updated <time datetime="2026-11-07">7 November 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="examples.html"><span>Previous</span>Examples</a><a href="agent-signals.html"><span>Next</span>Agent feedback</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+<p class="page-updated">Last updated <time datetime="2026-12-12">12 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="examples.html"><span>Previous</span>Examples</a><a href="agent-signals.html"><span>Next</span>Agent feedback</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#decision" title="Decision">Decision</a><ul></ul></li>
 <li><a href="#exact-state-and-worktrees" title="Exact State And Worktrees">Exact State And Worktrees</a><ul></ul></li>
+<li><a href="#export-confirmed-dependency-edges" title="Export confirmed dependency edges">Export confirmed dependency edges</a><ul></ul></li>
 <li><a href="#dependency-envelope" title="Dependency Envelope">Dependency Envelope</a><ul></ul></li>
 <li><a href="#metric-semantics" title="Metric Semantics">Metric Semantics</a><ul>
 <li><a href="#introduced-runtime-cycle" title="Introduced runtime cycle">Introduced runtime cycle</a><ul></ul></li>
