@@ -135,6 +135,7 @@ impl Policy {
     #[must_use]
     pub fn sense_options(&self) -> SenseOptions {
         SenseOptions {
+            include_edges: false,
             limits: self.verify,
             high_impact_threshold: self.sense.important_fan_in,
             minimum_identical_bytes: self.sense.minimum_identical_bytes,

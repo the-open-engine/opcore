@@ -38,6 +38,7 @@ const PARALLEL_FILE_THRESHOLD: usize = 8;
 
 #[derive(Clone, Debug)]
 pub struct SenseOptions {
+    pub include_edges: bool,
     pub limits: RuleLimits,
     pub high_impact_threshold: usize,
     pub minimum_identical_bytes: usize,
@@ -50,6 +51,7 @@ pub struct SenseOptions {
 impl Default for SenseOptions {
     fn default() -> Self {
         Self {
+            include_edges: false,
             limits: RuleLimits::default(),
             high_impact_threshold: 10,
             minimum_identical_bytes: 256,
@@ -213,9 +215,15 @@ fn build_report(
         &request.before,
         &request.go_modules.before,
         before_projection,
+        false,
     );
-    let after = graph_summary(&request.after, &request.go_modules.after, after_projection);
-    let issues = report_issues(IssueInputs {
+    let after = graph_summary(
+        &request.after,
+        &request.go_modules.after,
+        after_projection,
+        request.options.include_edges,
+    );
+    let mut issues = report_issues(IssueInputs {
         findings_truncated: truncation.findings,
         observations_truncated: truncation.observations,
         impact_truncated: truncation.impact,
@@ -226,7 +234,7 @@ fn build_report(
     });
 
     SenseReport {
-        status,
+        status: export_status(status, &after, &mut issues),
         issues,
         introduced_cycles,
         introduced_duplicates,
@@ -258,6 +266,26 @@ fn build_report(
             ..SenseTiming::default()
         },
         cache: metadata_delta(&context.cache_before, cache_after),
+    }
+}
+
+fn export_status(
+    status: SenseStatus,
+    after: &GraphViewSummary,
+    issues: &mut Vec<SenseIssue>,
+) -> SenseStatus {
+    if after
+        .graph
+        .as_ref()
+        .is_some_and(super::export::GraphExport::truncated)
+    {
+        issues.push(SenseIssue::new(
+            "output_truncated",
+            "sense graph exceeded the output byte bound",
+        ));
+        SenseStatus::Incomplete
+    } else {
+        status
     }
 }
 
@@ -499,6 +527,7 @@ fn graph_summary(
     snapshot: &SourceSnapshot,
     module_files: &BTreeMap<RepoPath, Arc<[u8]>>,
     projection: Projection,
+    include_edges: bool,
 ) -> GraphViewSummary {
     let runtime_edges = projection.runtime_edges().count();
     let structural_edges = projection
@@ -508,6 +537,7 @@ fn graph_summary(
         .count();
     let interface_edges = projection.interface_edges.len();
     GraphViewSummary {
+        graph: include_edges.then(|| super::export::GraphExport::from_projection(&projection)),
         view_id: graph_view_id(snapshot, module_files),
         files: projection.coverage.files,
         runtime_edges,

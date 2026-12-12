@@ -404,6 +404,8 @@ const fn is_false(value: &bool) -> bool {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GraphViewSummary {
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub graph: Option<super::export::GraphExport>,
     pub view_id: String,
     pub files: usize,
     pub runtime_edges: usize,

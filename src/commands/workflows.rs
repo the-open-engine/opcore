@@ -353,6 +353,7 @@ fn sense_args(args: &RunRequest<'_>) -> sense_cli::SenseArgs {
     sense_cli::SenseArgs {
         repo: args.repo.clone(),
         json: false,
+        edges: false,
         advisory: false,
         allow_partial: false,
         allow_node_builtins: false,
