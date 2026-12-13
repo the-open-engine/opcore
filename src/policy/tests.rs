@@ -343,6 +343,7 @@ fn rejects_unknown_duplicate_unsafe_and_oversized_policy() {
         r#"{"schemaVersion":1,"sense":{"importantMaxDependencyTargets":200001}}"#,
         r#"{"schemaVersion":1,"sense":{"maxReachableDependents":10001}}"#,
         r#"{"schemaVersion":1,"sense":{"blockStructuralCycles":"yes"}}"#,
+        r#"{"schemaVersion":1,"sense":{"blockDirectoryCycles":"yes"}}"#,
     ] {
         fs::write(root.path().join(POLICY_PATH), invalid).unwrap();
         assert!(PolicySnapshot::load(root.path()).is_err(), "{invalid}");

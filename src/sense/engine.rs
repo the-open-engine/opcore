@@ -24,13 +24,14 @@ use crate::{
 
 use super::{
     dedup::{self, DedupInputs, FactKeyLookup},
+    directory_cycles,
     drag::{self, DragInputs},
     graph::{canonicalize, exact_path_continuity, introduced_cycles},
     metrics,
     model::{
         DedupCoverage, DocumentationCoverage, EdgeKind, EffectiveSensePolicy, GraphViewSummary,
-        InterfaceFinding, IntroducedCycle, IntroducedDuplicate, Projection, SenseIssue,
-        SenseObservations, SenseReport, SenseStatus, SenseTiming,
+        InterfaceFinding, IntroducedCycle, IntroducedDirectoryCycle, IntroducedDuplicate,
+        Projection, SenseIssue, SenseObservations, SenseReport, SenseStatus, SenseTiming,
     },
     resolver,
 };
@@ -46,6 +47,7 @@ pub struct SenseOptions {
     pub important_max_dependency_targets: usize,
     pub max_reachable_dependents: usize,
     pub block_structural_cycles: bool,
+    pub block_directory_cycles: bool,
     pub minimum_identical_bytes: usize,
     pub max_dependency_targets: usize,
     pub max_edge_selectors: usize,
@@ -63,6 +65,7 @@ impl Default for SenseOptions {
             important_max_dependency_targets: 0,
             max_reachable_dependents: 0,
             block_structural_cycles: false,
+            block_directory_cycles: false,
             minimum_identical_bytes: 256,
             max_dependency_targets: 20,
             max_edge_selectors: 8,
@@ -195,6 +198,7 @@ fn build_report(
         before_projection,
         after_projection,
         introduced_cycles,
+        introduced_directory_cycles,
         introduced_duplicates,
         interface_findings,
         findings_truncated,
@@ -215,6 +219,7 @@ fn build_report(
         before: &before_projection,
         after: &after_projection,
         has_findings: !introduced_cycles.is_empty()
+            || !introduced_directory_cycles.is_empty()
             || !introduced_duplicates.is_empty()
             || !interface_findings.is_empty(),
         truncation,
@@ -246,6 +251,7 @@ fn build_report(
         status: export_status(status, &after, &mut issues),
         issues,
         introduced_cycles,
+        introduced_directory_cycles,
         introduced_duplicates,
         interface_findings,
         documentation_requirements: Vec::new(),
@@ -302,6 +308,7 @@ struct GraphEvaluation {
     before_projection: Projection,
     after_projection: Projection,
     introduced_cycles: Vec<IntroducedCycle>,
+    introduced_directory_cycles: Vec<IntroducedDirectoryCycle>,
     introduced_duplicates: Vec<IntroducedDuplicate>,
     interface_findings: Vec<InterfaceFinding>,
     findings_truncated: bool,
@@ -355,6 +362,11 @@ fn evaluate_graph(
     };
     let cycle_count = introduced_cycles.len();
     introduced_cycles.truncate(MAX_SENSE_FINDINGS);
+    let mut introduced_directory_cycles =
+        collect_directory_cycles(views_match, request, &before_projection, &after_projection);
+    let directory_cycle_count = introduced_directory_cycles.len();
+    let directory_cycle_budget = MAX_SENSE_FINDINGS.saturating_sub(introduced_cycles.len());
+    introduced_directory_cycles.truncate(directory_cycle_budget);
     let cycles_us = elapsed_us(cycles_started.elapsed());
     let observations_started = Instant::now();
     let metrics = collect_metrics(
@@ -374,22 +386,24 @@ fn evaluate_graph(
         changed_paths: &request.changed_paths,
         continuity: &continuity,
         minimum_identical_bytes: request.options.minimum_identical_bytes,
-        finding_limit: MAX_SENSE_FINDINGS.saturating_sub(introduced_cycles.len()),
+        finding_limit: directory_cycle_budget.saturating_sub(introduced_directory_cycles.len()),
     });
     let dedup_us = elapsed_us(dedup_started.elapsed());
     let mut interface_findings = metrics.interface_findings;
     let interface_count = interface_findings.len();
-    let interface_budget = MAX_SENSE_FINDINGS
-        .saturating_sub(introduced_cycles.len())
+    let interface_budget = directory_cycle_budget
+        .saturating_sub(introduced_directory_cycles.len())
         .saturating_sub(dedup.findings.len());
     interface_findings.truncate(interface_budget);
     let findings_truncated = cycle_count > MAX_SENSE_FINDINGS
+        || directory_cycle_count > directory_cycle_budget
         || dedup.findings_truncated
         || interface_count > interface_budget;
     GraphEvaluation {
         before_projection,
         after_projection,
         introduced_cycles,
+        introduced_directory_cycles,
         introduced_duplicates: std::mem::take(&mut dedup.findings),
         interface_findings,
         findings_truncated,
@@ -401,6 +415,18 @@ fn evaluate_graph(
         observations_us,
         dedup_us,
     }
+}
+
+fn collect_directory_cycles(
+    views_match: bool,
+    request: &SenseRequest,
+    before: &Projection,
+    after: &Projection,
+) -> Vec<IntroducedDirectoryCycle> {
+    if views_match || !request.options.block_directory_cycles {
+        return Vec::new();
+    }
+    directory_cycles::introduced_directory_cycles(before, after)
 }
 
 fn collect_metrics(
@@ -726,6 +752,7 @@ pub(super) fn effective_policy(options: &SenseOptions) -> EffectiveSensePolicy {
         important_max_dependency_targets: options.important_max_dependency_targets,
         max_reachable_dependents: options.max_reachable_dependents,
         block_structural_cycles: options.block_structural_cycles,
+        block_directory_cycles: options.block_directory_cycles,
         documentation_registry: crate::documentation::DOCUMENTATION_REGISTRY_PATH.into(),
         excluded_paths: Vec::new(),
     }

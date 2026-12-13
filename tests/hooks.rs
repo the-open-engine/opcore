@@ -504,3 +504,44 @@ fn post_write_gate_skips_when_post_edit_workflow_is_disabled() {
     let enabled = blocking_feedback(&repo, &cache);
     assert!(enabled.contains("complexity.max-parameters"));
 }
+
+#[test]
+fn post_write_gate_blocks_on_introduced_directory_cycle_when_enabled() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    fs::create_dir_all(repo.join("src/hud")).unwrap();
+    fs::create_dir_all(repo.join("src/layers")).unwrap();
+    fs::write(
+        repo.join(".opcore.json"),
+        r#"{"schemaVersion":1,"sense":{"blockDirectoryCycles":true}}"#,
+    )
+    .unwrap();
+    fs::write(
+        repo.join("src/hud/panel.ts"),
+        "import { inspector } from '../layers/inspector';\nexport const panel = inspector;\n",
+    )
+    .unwrap();
+    fs::write(repo.join("src/hud/store.ts"), "export const store = 1;\n").unwrap();
+    fs::write(
+        repo.join("src/layers/inspector.ts"),
+        "export const inspector = 2;\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.join("src/layers/layer.ts"),
+        "export const layer = 3;\n",
+    )
+    .unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-qm", "layered baseline"]);
+
+    fs::write(
+        repo.join("src/layers/layer.ts"),
+        "import { store } from '../hud/store';\nexport const layer = store;\n",
+    )
+    .unwrap();
+    let feedback = blocking_feedback(&repo, &cache);
+    assert!(feedback.contains("sense.directory_cycle"));
+    assert!(feedback.contains("src/layers -> src/hud"));
+    assert!(feedback.contains("src/layers/layer.ts"));
+}

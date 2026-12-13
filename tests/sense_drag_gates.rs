@@ -228,3 +228,150 @@ fn block_structural_cycles_gates_rust_use_cycles_but_ignores_parent_child_mod() 
     assert!(ok, "{report:#}");
     assert!(report["introducedCycles"].as_array().unwrap().is_empty());
 }
+
+fn assert_directory_cycle(
+    report: &Value,
+    dirs: (&str, &str),
+    files: (&str, &str),
+    kind: Option<&str>,
+) {
+    assert!(report["introducedCycles"].as_array().unwrap().is_empty());
+    let dir_cycles = report["introducedDirectoryCycles"].as_array().unwrap();
+    assert_eq!(dir_cycles.len(), 1, "{report:#}");
+    assert_eq!(dir_cycles[0]["memberCount"], 2);
+    assert_eq!(dir_cycles[0]["triggerFromDirectory"], dirs.0);
+    assert_eq!(dir_cycles[0]["triggerToDirectory"], dirs.1);
+    assert_eq!(dir_cycles[0]["trigger"]["from"], files.0);
+    assert_eq!(dir_cycles[0]["trigger"]["to"], files.1);
+    if let Some(expected_kind) = kind {
+        assert_eq!(dir_cycles[0]["trigger"]["kind"], expected_kind);
+    }
+}
+
+#[test]
+fn block_directory_cycles_is_opt_in_catches_sibling_tangles_and_skips_parent_child_or_types() {
+    let fx = RepositoryFixture::new(&[
+        (
+            "web/src/main.ts",
+            "import { panel } from './hud/panel';\nexport const app = panel;\n",
+        ),
+        (
+            "web/src/format.ts",
+            "export const fmt = (x: number) => String(x);\n",
+        ),
+        (
+            "web/src/hud/panel.ts",
+            "import { inspector } from '../layers/collisions/inspector';\nimport { fmt } from '../format';\nexport const panel = fmt(inspector);\n",
+        ),
+        (
+            "web/src/hud/store.ts",
+            "export const store = 1;\nexport type Store = number;\n",
+        ),
+        (
+            "web/src/layers/collisions/inspector.ts",
+            "export const inspector = 2;\n",
+        ),
+        (
+            "web/src/layers/markers/layer.ts",
+            "import type { Store } from '../../hud/store';\nexport const count: Store = 3;\n",
+        ),
+        (
+            "web/src/layers/markers/layer.test.ts",
+            "import { store } from '../../hud/store';\nexport const tested = store;\n",
+        ),
+    ]);
+
+    // Default off: introducing a directory cycle must never affect existing projects.
+    fx.write(
+        "web/src/layers/markers/layer.ts",
+        "import { store } from '../../hud/store';\nexport const count = store + 1;\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+    assert_eq!(report["effectivePolicy"]["blockDirectoryCycles"], false);
+    assert!(report.get("introducedDirectoryCycles").is_none());
+
+    // Reset to clean one-way baseline and enable blockDirectoryCycles.
+    fx.write(
+        "web/src/layers/markers/layer.ts",
+        "import type { Store } from '../../hud/store';\nexport const count: Store = 3;\n",
+    );
+    fx.write(
+        ".opcore.json",
+        r#"{"schemaVersion":1,"sense":{"blockDirectoryCycles":true}}"#,
+    );
+    commit_all(&fx, "enable directory cycles on clean one-way layers");
+
+    // Parent-child, type-only, and test edges must remain clean.
+    fx.write(
+        "web/src/layers/markers/layer.ts",
+        "import type { Store } from '../../hud/store';\nexport const count: Store = 4;\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+    assert_eq!(report["status"], "clean");
+    assert!(report.get("introducedDirectoryCycles").is_none());
+
+    // Introducing a runtime back-edge web/src/layers -> web/src/hud (no file cycle!) blocks.
+    fx.write(
+        "web/src/layers/markers/layer.ts",
+        "import { store } from '../../hud/store';\nexport const count = store + 1;\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(!ok);
+    assert_eq!(report["status"], "findings");
+    assert_directory_cycle(
+        &report,
+        ("web/src/layers", "web/src/hud"),
+        ("web/src/layers/markers/layer.ts", "web/src/hud/store.ts"),
+        Some("runtime"),
+    );
+
+    // Baseline directory cycle debt never blocks unrelated edits.
+    commit_all(&fx, "existing directory cycle debt");
+    fx.write(
+        "web/src/format.ts",
+        "export const fmt = (x: number) => `${x}`;\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+    assert_eq!(report["status"], "clean");
+}
+
+#[test]
+fn block_directory_cycles_gates_rust_sibling_module_directories() {
+    let fx = RepositoryFixture::new(&[
+        (
+            "Cargo.toml",
+            "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+        ),
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"coverage":{"allowPartial":true},"sense":{"blockDirectoryCycles":true}}"#,
+        ),
+        ("src/lib.rs", "pub mod alpha;\npub mod beta;\n"),
+        ("src/alpha/mod.rs", "pub mod a1;\npub mod a2;\n"),
+        (
+            "src/alpha/a1.rs",
+            "use crate::beta::b1::b1;\npub fn a1() -> usize { b1() }\n",
+        ),
+        ("src/alpha/a2.rs", "pub fn a2() -> usize { 2 }\n"),
+        ("src/beta/mod.rs", "pub mod b1;\npub mod b2;\n"),
+        ("src/beta/b1.rs", "pub fn b1() -> usize { 1 }\n"),
+        ("src/beta/b2.rs", "pub fn b2() -> usize { 3 }\n"),
+    ]);
+
+    // No file cycle (a1 -> b1, b2 -> a2), but introduces sibling directory cycle src/alpha <-> src/beta.
+    fx.write(
+        "src/beta/b2.rs",
+        "use crate::alpha::a2::a2;\npub fn b2() -> usize { a2() }\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(!ok);
+    assert_directory_cycle(
+        &report,
+        ("src/beta", "src/alpha"),
+        ("src/beta/b2.rs", "src/alpha/a2.rs"),
+        Some("structural"),
+    );
+}

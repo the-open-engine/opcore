@@ -188,6 +188,7 @@ fn sense_finding_count(report: &SenseReport) -> usize {
     report
         .introduced_cycles
         .len()
+        .saturating_add(report.introduced_directory_cycles.len())
         .saturating_add(report.introduced_duplicates.len())
         .saturating_add(report.interface_findings.len())
         .saturating_add(report.documentation_requirements.len())
@@ -225,14 +226,32 @@ fn sense_findings_feedback(report: &SenseReport, findings: usize) -> String {
 }
 
 fn append_cycle_feedback(feedback: &mut String, report: &SenseReport, limit: usize) -> usize {
+    let mut shown = 0usize;
     for cycle in report.introduced_cycles.iter().take(limit) {
         let _ = write!(
             feedback,
             "\n{}: sense.runtime_cycle: introduced runtime cycle through {} ({} files)",
             cycle.trigger.from, cycle.trigger.to, cycle.member_count,
         );
+        shown += 1;
     }
-    report.introduced_cycles.len().min(limit)
+    for cycle in report
+        .introduced_directory_cycles
+        .iter()
+        .take(limit.saturating_sub(shown))
+    {
+        let _ = write!(
+            feedback,
+            "\n{}: sense.directory_cycle: introduced directory cycle {} -> {} ({} directories; via {})",
+            cycle.trigger.from,
+            cycle.trigger_from_directory,
+            cycle.trigger_to_directory,
+            cycle.member_count,
+            cycle.trigger.to,
+        );
+        shown += 1;
+    }
+    shown
 }
 
 fn append_duplicate_feedback(feedback: &mut String, report: &SenseReport, limit: usize) -> usize {

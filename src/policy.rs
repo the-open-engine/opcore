@@ -110,6 +110,7 @@ impl Default for Policy {
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct SensePolicy {
     pub block_structural_cycles: bool,
+    pub block_directory_cycles: bool,
     pub important_fan_in: usize,
     pub important_max_file_lines: usize,
     pub important_max_dependency_targets: usize,
@@ -130,6 +131,7 @@ impl Default for SensePolicy {
             important_max_dependency_targets: defaults.important_max_dependency_targets,
             max_reachable_dependents: defaults.max_reachable_dependents,
             block_structural_cycles: defaults.block_structural_cycles,
+            block_directory_cycles: defaults.block_directory_cycles,
             minimum_identical_bytes: defaults.minimum_identical_bytes,
             max_dependency_targets: defaults.max_dependency_targets,
             max_edge_selectors: defaults.max_edge_selectors,
@@ -150,6 +152,7 @@ impl Policy {
             important_max_dependency_targets: self.sense.important_max_dependency_targets,
             max_reachable_dependents: self.sense.max_reachable_dependents,
             block_structural_cycles: self.sense.block_structural_cycles,
+            block_directory_cycles: self.sense.block_directory_cycles,
             minimum_identical_bytes: self.sense.minimum_identical_bytes,
             max_dependency_targets: self.sense.max_dependency_targets,
             max_edge_selectors: self.sense.max_edge_selectors,
