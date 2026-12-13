@@ -560,6 +560,13 @@ const SENSE_RULES: &[RuleDescriptor] = &[
         None,
     ),
     rule(
+        "sense.structural_cycle",
+        "sense",
+        STRUCTURAL,
+        "introduced_only",
+        Some("sense.blockStructuralCycles"),
+    ),
+    rule(
         "sense.duplication.identical_file",
         "sense",
         SUPPORTED,
@@ -586,6 +593,27 @@ const SENSE_RULES: &[RuleDescriptor] = &[
         STRUCTURAL,
         "introduced_only",
         Some("sense.maxDependencyTargets"),
+    ),
+    rule(
+        "sense.interface.important_dependency_targets",
+        "sense",
+        STRUCTURAL,
+        "introduced_only",
+        Some("sense.importantMaxDependencyTargets"),
+    ),
+    rule(
+        "sense.interface.important_file_lines",
+        "sense",
+        STRUCTURAL,
+        "introduced_only",
+        Some("sense.importantMaxFileLines"),
+    ),
+    rule(
+        "sense.interface.reachable_dependents",
+        "sense",
+        STRUCTURAL,
+        "introduced_only",
+        Some("sense.maxReachableDependents"),
     ),
     rule(
         "sense.interface.edge_selectors",

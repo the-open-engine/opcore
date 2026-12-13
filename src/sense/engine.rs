@@ -24,6 +24,7 @@ use crate::{
 
 use super::{
     dedup::{self, DedupInputs, FactKeyLookup},
+    drag::{self, DragInputs},
     graph::{canonicalize, exact_path_continuity, introduced_cycles},
     metrics,
     model::{
@@ -41,6 +42,10 @@ pub struct SenseOptions {
     pub include_edges: bool,
     pub limits: RuleLimits,
     pub high_impact_threshold: usize,
+    pub important_max_file_lines: usize,
+    pub important_max_dependency_targets: usize,
+    pub max_reachable_dependents: usize,
+    pub block_structural_cycles: bool,
     pub minimum_identical_bytes: usize,
     pub max_dependency_targets: usize,
     pub max_edge_selectors: usize,
@@ -54,6 +59,10 @@ impl Default for SenseOptions {
             include_edges: false,
             limits: RuleLimits::default(),
             high_impact_threshold: 10,
+            important_max_file_lines: 0,
+            important_max_dependency_targets: 0,
+            max_reachable_dependents: 0,
+            block_structural_cycles: false,
             minimum_identical_bytes: 256,
             max_dependency_targets: 20,
             max_edge_selectors: 8,
@@ -338,23 +347,23 @@ fn evaluate_graph(
     let mut introduced_cycles = if views_match {
         Vec::new()
     } else {
-        introduced_cycles(comparison_before, &after_projection)
+        introduced_cycles(
+            comparison_before,
+            &after_projection,
+            request.options.block_structural_cycles,
+        )
     };
     let cycle_count = introduced_cycles.len();
     introduced_cycles.truncate(MAX_SENSE_FINDINGS);
     let cycles_us = elapsed_us(cycles_started.elapsed());
     let observations_started = Instant::now();
-    let metrics = metrics::collect(metrics::MetricInputs {
-        before: comparison_before,
-        after: &after_projection,
-        changed_paths: &logical_changed_paths,
-        continuity: &continuity,
-        high_impact_threshold: request.options.high_impact_threshold,
-        max_dependency_targets: request.options.max_dependency_targets,
-        max_edge_selectors: request.options.max_edge_selectors,
-        max_module_exports: request.options.max_module_exports,
-        max_shape_members: request.options.max_shape_members,
-    });
+    let metrics = collect_metrics(
+        request,
+        comparison_before,
+        &after_projection,
+        &logical_changed_paths,
+        &continuity,
+    );
     let observations_us = elapsed_us(observations_started.elapsed());
     let dedup_started = Instant::now();
     let mut dedup = dedup::introduced_duplicates(DedupInputs {
@@ -392,6 +401,47 @@ fn evaluate_graph(
         observations_us,
         dedup_us,
     }
+}
+
+fn collect_metrics(
+    request: &SenseRequest,
+    before: &Projection,
+    after: &Projection,
+    changed_paths: &BTreeSet<RepoPath>,
+    continuity: &BTreeMap<RepoPath, RepoPath>,
+) -> metrics::MetricResults {
+    let mut results = metrics::collect(metrics::MetricInputs {
+        before,
+        after,
+        changed_paths,
+        continuity,
+        high_impact_threshold: request.options.high_impact_threshold,
+        important_max_dependency_targets: request.options.important_max_dependency_targets,
+        max_dependency_targets: request.options.max_dependency_targets,
+        max_edge_selectors: request.options.max_edge_selectors,
+        max_module_exports: request.options.max_module_exports,
+        max_shape_members: request.options.max_shape_members,
+    });
+    if request.before.id() != request.after.id()
+        || request.go_modules.before != request.go_modules.after
+    {
+        let drag = drag::collect(DragInputs {
+            before,
+            after,
+            before_snapshot: &request.before,
+            after_snapshot: &request.after,
+            changed_paths,
+            continuity,
+            important_fan_in: request.options.high_impact_threshold,
+            important_max_file_lines: request.options.important_max_file_lines,
+            important_max_dependency_targets: request.options.important_max_dependency_targets,
+            max_reachable_dependents: request.options.max_reachable_dependents,
+        });
+        results.observations.impact_truncated |= drag.impact_truncated;
+        results.interface_findings.extend(drag.findings);
+        results.interface_findings.sort();
+    }
+    results
 }
 
 fn add_unsupported_coverage(projection: &mut Projection, files: usize) {
@@ -672,6 +722,10 @@ pub(super) fn effective_policy(options: &SenseOptions) -> EffectiveSensePolicy {
         max_module_exports: options.max_module_exports,
         max_shape_members: options.max_shape_members,
         important_fan_in: options.high_impact_threshold,
+        important_max_file_lines: options.important_max_file_lines,
+        important_max_dependency_targets: options.important_max_dependency_targets,
+        max_reachable_dependents: options.max_reachable_dependents,
+        block_structural_cycles: options.block_structural_cycles,
         documentation_registry: crate::documentation::DOCUMENTATION_REGISTRY_PATH.into(),
         excluded_paths: Vec::new(),
     }

@@ -109,12 +109,16 @@ impl Default for Policy {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct SensePolicy {
+    pub block_structural_cycles: bool,
     pub important_fan_in: usize,
-    pub minimum_identical_bytes: usize,
+    pub important_max_file_lines: usize,
+    pub important_max_dependency_targets: usize,
+    pub max_reachable_dependents: usize,
     pub max_dependency_targets: usize,
     pub max_edge_selectors: usize,
     pub max_module_exports: usize,
     pub max_shape_members: usize,
+    pub minimum_identical_bytes: usize,
 }
 
 impl Default for SensePolicy {
@@ -122,6 +126,10 @@ impl Default for SensePolicy {
         let defaults = SenseOptions::default();
         Self {
             important_fan_in: defaults.high_impact_threshold,
+            important_max_file_lines: defaults.important_max_file_lines,
+            important_max_dependency_targets: defaults.important_max_dependency_targets,
+            max_reachable_dependents: defaults.max_reachable_dependents,
+            block_structural_cycles: defaults.block_structural_cycles,
             minimum_identical_bytes: defaults.minimum_identical_bytes,
             max_dependency_targets: defaults.max_dependency_targets,
             max_edge_selectors: defaults.max_edge_selectors,
@@ -138,6 +146,10 @@ impl Policy {
             include_edges: false,
             limits: self.verify,
             high_impact_threshold: self.sense.important_fan_in,
+            important_max_file_lines: self.sense.important_max_file_lines,
+            important_max_dependency_targets: self.sense.important_max_dependency_targets,
+            max_reachable_dependents: self.sense.max_reachable_dependents,
+            block_structural_cycles: self.sense.block_structural_cycles,
             minimum_identical_bytes: self.sense.minimum_identical_bytes,
             max_dependency_targets: self.sense.max_dependency_targets,
             max_edge_selectors: self.sense.max_edge_selectors,
@@ -199,6 +211,18 @@ impl Policy {
         ensure!(
             (1..=MAX_FILES).contains(&self.sense.important_fan_in),
             "sense.importantFanIn must be within 1..={MAX_FILES}"
+        );
+        ensure!(
+            self.sense.important_max_file_lines <= MAX_SOURCE_BYTES,
+            "sense.importantMaxFileLines exceeds the source line bound"
+        );
+        ensure!(
+            self.sense.important_max_dependency_targets <= MAX_GRAPH_EDGES,
+            "sense.importantMaxDependencyTargets exceeds the graph safety bound"
+        );
+        ensure!(
+            self.sense.max_reachable_dependents <= MAX_FILES,
+            "sense.maxReachableDependents exceeds the file safety bound"
         );
         ensure!(
             self.sense.max_dependency_targets <= MAX_GRAPH_EDGES,

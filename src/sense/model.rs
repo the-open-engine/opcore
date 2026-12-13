@@ -166,6 +166,14 @@ pub struct EffectiveSensePolicy {
     pub max_module_exports: usize,
     pub max_shape_members: usize,
     pub important_fan_in: usize,
+    #[serde(default)]
+    pub important_max_file_lines: usize,
+    #[serde(default)]
+    pub important_max_dependency_targets: usize,
+    #[serde(default)]
+    pub max_reachable_dependents: usize,
+    #[serde(default)]
+    pub block_structural_cycles: bool,
     pub documentation_registry: String,
     pub excluded_paths: Vec<RepoPath>,
 }
@@ -463,6 +471,7 @@ pub struct SenseReport {
 pub(crate) struct Projection {
     pub nodes: BTreeSet<RepoPath>,
     pub edges: BTreeSet<DependencyEdge>,
+    pub structural_use_edges: BTreeSet<DependencyEdge>,
     pub coverage: ResolutionCoverage,
     pub resolution_gaps: BTreeSet<ResolutionGapEvidence>,
     pub resolution_gaps_truncated: bool,
@@ -478,10 +487,30 @@ impl Projection {
             .filter(|edge| edge.kind == EdgeKind::Runtime)
     }
 
+    pub fn cycle_edges(&self, include_structural: bool) -> impl Iterator<Item = &DependencyEdge> {
+        self.runtime_edges().chain(
+            include_structural
+                .then(|| self.structural_use_edges.iter())
+                .into_iter()
+                .flatten(),
+        )
+    }
+
     pub fn dependency_edges(&self) -> impl Iterator<Item = &DependencyEdge> {
         self.edges
             .iter()
             .filter(|edge| edge.kind != EdgeKind::TypeOnly)
+    }
+
+    pub fn insert_edge(&mut self, edge: DependencyEdge, is_structural_use: bool, limit: usize) {
+        if !self.edges.contains(&edge) && self.edges.len() >= limit {
+            self.coverage.edges_truncated = true;
+            return;
+        }
+        if is_structural_use {
+            self.structural_use_edges.insert(edge.clone());
+        }
+        self.edges.insert(edge);
     }
 }
 
