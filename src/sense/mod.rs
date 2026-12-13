@@ -2,6 +2,7 @@ pub mod cli;
 pub mod model;
 
 mod dedup;
+mod directory_cycles;
 mod documentation;
 mod drag;
 mod engine;

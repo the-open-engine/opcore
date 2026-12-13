@@ -96,7 +96,7 @@ pub(crate) fn introduced_cycles(
         .collect()
 }
 
-fn component_membership(components: &[BTreeSet<RepoPath>]) -> BTreeMap<RepoPath, usize> {
+pub(super) fn component_membership(components: &[BTreeSet<RepoPath>]) -> BTreeMap<RepoPath, usize> {
     components
         .iter()
         .enumerate()
@@ -203,7 +203,10 @@ fn cyclic_components(projection: &Projection, include_structural: bool) -> Vec<B
         .collect()
 }
 
-fn components(nodes: &BTreeSet<RepoPath>, edges: &[DependencyEdge]) -> Vec<BTreeSet<RepoPath>> {
+pub(super) fn components(
+    nodes: &BTreeSet<RepoPath>,
+    edges: &[DependencyEdge],
+) -> Vec<BTreeSet<RepoPath>> {
     let paths = nodes.iter().cloned().collect::<Vec<_>>();
     let indexes = paths
         .iter()
@@ -279,7 +282,7 @@ fn collect_components(
     components
 }
 
-fn contained_in_prior_cycle(
+pub(super) fn contained_in_prior_cycle(
     after: &BTreeSet<RepoPath>,
     membership: &BTreeMap<RepoPath, usize>,
 ) -> bool {
@@ -327,7 +330,7 @@ fn introduced_cycle(
     })
 }
 
-fn adjacency<'a>(
+pub(super) fn adjacency<'a>(
     nodes: &BTreeSet<RepoPath>,
     edges: impl IntoIterator<Item = &'a DependencyEdge>,
 ) -> BTreeMap<RepoPath, Vec<RepoPath>> {
@@ -348,7 +351,7 @@ fn adjacency<'a>(
     adjacency
 }
 
-fn shortest_witness(
+pub(super) fn shortest_witness(
     adjacency: &BTreeMap<RepoPath, Vec<RepoPath>>,
     component: &BTreeSet<RepoPath>,
     trigger: &DependencyEdge,

@@ -1,11 +1,13 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt::Write as _,
     io::Write as _,
     path::PathBuf,
     sync::Arc,
     time::Instant,
 };
+
+mod render;
+use render::human_output;
 
 use anyhow::Result;
 use clap::Args;
@@ -16,9 +18,7 @@ use crate::{
     documentation::{
         DOCUMENTATION_REGISTRY_PATH, DocumentationRegistry, parse_optional_documentation_registry,
     },
-    limits::{
-        MAX_ASSESSMENT_BYTES, MAX_AUXILIARY_PATHS, MAX_OBSERVATION_PATHS, MAX_SENSE_FINDINGS,
-    },
+    limits::{MAX_ASSESSMENT_BYTES, MAX_AUXILIARY_PATHS, MAX_SENSE_FINDINGS},
     local::repository_fact_cache,
     model::ProviderMetadata,
     path::RepoPath,
@@ -35,9 +35,8 @@ use super::{
     engine::effective_policy,
     hypothesis::Hypothesis,
     model::{
-        DedupCoverage, DocumentationCoverage, DocumentationRegistryState, DuplicateKind,
-        GraphViewSummary, ResolutionCoverage, ResolutionGapKind, SenseIssue, SenseObservations,
-        SenseReport, SenseStatus, SenseTiming,
+        DedupCoverage, DocumentationCoverage, DocumentationRegistryState, GraphViewSummary,
+        ResolutionCoverage, SenseIssue, SenseObservations, SenseReport, SenseStatus, SenseTiming,
     },
 };
 
@@ -756,6 +755,7 @@ fn evaluate_documentation_files(
         report
             .introduced_cycles
             .len()
+            .saturating_add(report.introduced_directory_cycles.len())
             .saturating_add(report.introduced_duplicates.len())
             .saturating_add(report.interface_findings.len()),
     );
@@ -936,12 +936,35 @@ fn shrink_report(report: &mut SenseReport) -> bool {
 fn shrink_cycle_details(report: &mut SenseReport) -> bool {
     let mut shrunk = false;
     for cycle in &mut report.introduced_cycles {
-        shrunk |= !cycle.members.is_empty() || !cycle.witness.is_empty();
-        cycle.members_truncated |= !cycle.members.is_empty();
-        cycle.members.clear();
-        cycle.witness_truncated |= !cycle.witness.is_empty();
-        cycle.witness.clear();
+        shrunk |= shrink_path_lists(
+            &mut cycle.members,
+            &mut cycle.members_truncated,
+            &mut cycle.witness,
+            &mut cycle.witness_truncated,
+        );
     }
+    for cycle in &mut report.introduced_directory_cycles {
+        shrunk |= shrink_path_lists(
+            &mut cycle.members,
+            &mut cycle.members_truncated,
+            &mut cycle.witness,
+            &mut cycle.witness_truncated,
+        );
+    }
+    shrunk
+}
+
+fn shrink_path_lists(
+    members: &mut Vec<RepoPath>,
+    members_truncated: &mut bool,
+    witness: &mut Vec<RepoPath>,
+    witness_truncated: &mut bool,
+) -> bool {
+    let shrunk = !members.is_empty() || !witness.is_empty();
+    *members_truncated |= !members.is_empty();
+    members.clear();
+    *witness_truncated |= !witness.is_empty();
+    witness.clear();
     shrunk
 }
 
@@ -969,6 +992,7 @@ fn shrink_findings(report: &mut SenseReport) -> bool {
     if truncate_half(&mut report.interface_findings)
         || truncate_half(&mut report.documentation_requirements)
         || truncate_half(&mut report.introduced_cycles)
+        || truncate_half(&mut report.introduced_directory_cycles)
         || truncate_half(&mut report.introduced_duplicates)
     {
         report.findings_truncated = true;
@@ -1046,295 +1070,6 @@ fn emit_prepared(output: &str) -> Result<()> {
     Ok(())
 }
 
-fn human_output(report: &SenseReport) -> String {
-    let mut output = String::new();
-    let milliseconds = report.timing.total_us / 1_000;
-    let fractional_ms = report.timing.total_us % 1_000;
-    let _ = writeln!(
-        output,
-        concat!(
-            "opcore sense: {:?} ({} cycles, {} duplicates, ",
-            "{} interface findings, {} documentation requirements, {} changed, ",
-            "{} files, {} runtime edges, {} structural edges, {}.{:03} ms)"
-        ),
-        report.status,
-        report.introduced_cycles.len(),
-        report.introduced_duplicates.len(),
-        report.interface_findings.len(),
-        report.documentation_requirements.len(),
-        report.changed_files,
-        report.after.files,
-        report.after.runtime_edges,
-        report.after.structural_edges,
-        milliseconds,
-        fractional_ms,
-    );
-    append_cycles(&mut output, report);
-    for finding in &report.interface_findings {
-        let target = finding
-            .target
-            .as_ref()
-            .map_or_else(String::new, |target| format!(" toward {target}"));
-        let _ = writeln!(
-            output,
-            "interface: {} has {} {} (was {}; limit {}){}",
-            finding.path, finding.after, finding.metric, finding.before, finding.limit, target,
-        );
-    }
-    for requirement in &report.documentation_requirements {
-        let document = requirement
-            .document
-            .as_ref()
-            .map_or_else(String::new, |document| format!(" ({document})"));
-        let _ = writeln!(
-            output,
-            "documentation: {}: {}{} [{}]",
-            requirement.path,
-            documentation_message(&requirement.code),
-            document,
-            requirement.code,
-        );
-    }
-    if report.documentation_coverage.public_surface_candidates > 0 {
-        let _ = writeln!(
-            output,
-            concat!(
-                "documentation public-surface coverage: {}/{} bound important changed Python ",
-                "sources authoritative; {} unavailable"
-            ),
-            report.documentation_coverage.authoritative_public_surfaces,
-            report.documentation_coverage.public_surface_candidates,
-            report.documentation_coverage.unavailable_public_surfaces,
-        );
-    }
-    for item in &report.observations.high_impact_changes {
-        let _ = writeln!(
-            output,
-            "impact: {} has {} confirmed direct dependents",
-            item.path, item.confirmed_direct_dependents
-        );
-    }
-    append_duplicates(&mut output, report);
-    for issue in &report.issues {
-        let _ = writeln!(output, "{}: {}", issue.code, issue.message);
-        if !issue.paths.is_empty() {
-            let paths = issue
-                .paths
-                .iter()
-                .take(MAX_OBSERVATION_PATHS)
-                .map(ToString::to_string)
-                .collect::<Vec<_>>()
-                .join(", ");
-            let suffix = if issue.paths_truncated {
-                " (sample truncated)".to_string()
-            } else if issue.paths.len() > MAX_OBSERVATION_PATHS {
-                format!(
-                    " (showing {} of {}; complete bounded evidence is available with --json)",
-                    MAX_OBSERVATION_PATHS,
-                    issue.paths.len()
-                )
-            } else {
-                String::new()
-            };
-            let _ = writeln!(output, "  affected: {paths}{suffix}");
-        }
-        if let Some(next_step) = &issue.next_step {
-            let _ = writeln!(output, "  next: {next_step}");
-        }
-    }
-    append_coverage(&mut output, report);
-    output
-}
-
-fn append_cycles(output: &mut String, report: &SenseReport) {
-    for cycle in &report.introduced_cycles {
-        let _ = writeln!(
-            output,
-            "cycle: {} -> {} ({} files)",
-            cycle.trigger.from, cycle.trigger.to, cycle.member_count
-        );
-        if !cycle.witness.is_empty() {
-            let witness = cycle
-                .witness
-                .iter()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>()
-                .join(" -> ");
-            let suffix = if cycle.witness_truncated {
-                " (truncated)"
-            } else {
-                ""
-            };
-            let _ = writeln!(output, "  witness: {witness}{suffix}");
-        }
-    }
-}
-
-fn append_duplicates(output: &mut String, report: &SenseReport) {
-    for duplicate in &report.introduced_duplicates {
-        let kind = match duplicate.kind {
-            DuplicateKind::IdenticalFile => "identical file",
-            DuplicateKind::CallableBody => "callable body",
-            DuplicateKind::TokenRegion => "token region",
-        };
-        let location = duplicate.occurrences.first().map_or_else(
-            || "unknown".into(),
-            |occurrence| occurrence.path.to_string(),
-        );
-        let _ = writeln!(
-            output,
-            "duplicate {kind}: {location} ({} occurrences, was {})",
-            duplicate.after_count, duplicate.before_count
-        );
-        for occurrence in duplicate.occurrences.iter().take(4) {
-            let changed = if occurrence.changed { "; changed" } else { "" };
-            if let Some(range) = occurrence.range {
-                let _ = writeln!(
-                    output,
-                    "  at {}:{}{changed}",
-                    occurrence.path, range.start.line
-                );
-            } else {
-                let _ = writeln!(output, "  at {}{changed}", occurrence.path);
-            }
-        }
-        if duplicate.occurrences_truncated || duplicate.occurrences.len() > 4 {
-            let _ = writeln!(output, "  more occurrences are available in --json output");
-        }
-    }
-}
-
-fn documentation_message(code: &str) -> &'static str {
-    match code {
-        "sense.documentation.missing_binding" => {
-            "add this source to .opcore.json documentation.bindings"
-        }
-        "sense.documentation.missing_document" => "the registered document is missing",
-        "sense.documentation.document_not_updated" => {
-            "update the registered document with this source change"
-        }
-        "sense.documentation.stale_binding" => "update or remove the old documentation binding",
-        _ => "documentation ownership needs attention",
-    }
-}
-
-fn append_coverage(output: &mut String, report: &SenseReport) {
-    if report.status != SenseStatus::Partial {
-        return;
-    }
-    append_resolution_coverage(output, "after", &report.after);
-    if report.before.coverage != report.after.coverage {
-        append_resolution_coverage(output, "before", &report.before);
-    }
-    append_interface_coverage(output, &report.after.interface_coverage);
-    append_dedup_coverage(output, &report.dedup_coverage.after);
-    if report.changed_files == 0 {
-        let _ = writeln!(
-            output,
-            "baseline coverage remains partial, but no source changes were compared; no acknowledgment is required"
-        );
-    } else if partial_only_for_node_builtins(report) {
-        let _ = writeln!(
-            output,
-            concat!(
-                "Node built-in implementations were not checked; inspect --json or rerun with ",
-                "--allow-node-builtins to acknowledge only these boundaries"
-            )
-        );
-    } else {
-        let _ = writeln!(
-            output,
-            "partial coverage is not a full pass; inspect --json or rerun with --allow-partial after reviewing these limits"
-        );
-    }
-}
-
-fn append_resolution_coverage(output: &mut String, label: &str, view: &GraphViewSummary) {
-    let coverage = &view.coverage;
-    let _ = writeln!(
-        output,
-        concat!(
-            "coverage {}: {}/{} dependency files complete; {} unsupported, ",
-            "{} parser failures, {} truncated"
-        ),
-        label,
-        coverage.complete_files,
-        coverage.files,
-        coverage.unsupported_files,
-        coverage.parser_failed_files,
-        coverage.truncated_files,
-    );
-    let _ = writeln!(
-        output,
-        concat!(
-            "  references: {} node built-ins, {} external total, {} ambiguous, {} unresolved, ",
-            "{} dynamic, {} configuration errors"
-        ),
-        coverage.node_builtin_references,
-        coverage.external_references,
-        coverage.ambiguous_references,
-        coverage.unresolved_references,
-        coverage.unsupported_dynamic_references,
-        coverage.configuration_errors,
-    );
-    for gap in &view.resolution_gaps {
-        let _ = writeln!(
-            output,
-            "  {}: {} imports {:?}",
-            resolution_gap_label(gap.kind),
-            gap.path,
-            gap.specifier
-        );
-    }
-    if view.resolution_gaps_truncated {
-        let _ = writeln!(
-            output,
-            "  more resolution gaps are available than this bounded sample"
-        );
-    }
-}
-
-const fn resolution_gap_label(kind: ResolutionGapKind) -> &'static str {
-    match kind {
-        ResolutionGapKind::NodeBuiltin => "node built-in",
-        ResolutionGapKind::External => "external reference",
-        ResolutionGapKind::Ambiguous => "ambiguous reference",
-        ResolutionGapKind::Unresolved => "unresolved reference",
-        ResolutionGapKind::UnsupportedDynamic => "unsupported dynamic reference",
-    }
-}
-
-fn append_interface_coverage(output: &mut String, coverage: &super::model::InterfaceCoverage) {
-    let _ = writeln!(
-        output,
-        concat!(
-            "interface coverage: {}/{} files complete; {} partial, {} unsupported, ",
-            "{} parser failures, {} truncated"
-        ),
-        coverage.complete_files,
-        coverage.files,
-        coverage.partial_files,
-        coverage.unsupported_files,
-        coverage.parser_failed_files,
-        coverage.truncated_files,
-    );
-}
-
-fn append_dedup_coverage(output: &mut String, coverage: &super::model::FingerprintCoverage) {
-    let _ = writeln!(
-        output,
-        concat!(
-            "duplication coverage: {}/{} files complete; {} unsupported, ",
-            "{} parser failures, {} truncated"
-        ),
-        coverage.complete_files,
-        coverage.files,
-        coverage.unsupported_files,
-        coverage.parser_failed_files,
-        coverage.truncated_files,
-    );
-}
-
 pub(crate) fn enforce_report(
     report: &SenseReport,
     advisory: bool,
@@ -1376,6 +1111,7 @@ fn partial_coverage_blocks(
 
 fn has_sense_findings(report: &SenseReport) -> bool {
     !report.introduced_cycles.is_empty()
+        || !report.introduced_directory_cycles.is_empty()
         || !report.introduced_duplicates.is_empty()
         || !report.interface_findings.is_empty()
         || !report.documentation_requirements.is_empty()
@@ -1448,6 +1184,7 @@ fn incomplete_report(code: &str, message: String, started: Instant) -> SenseRepo
         status: SenseStatus::Incomplete,
         issues: vec![SenseIssue::new(code, message)],
         introduced_cycles: Vec::new(),
+        introduced_directory_cycles: Vec::new(),
         introduced_duplicates: Vec::new(),
         interface_findings: Vec::new(),
         documentation_requirements: Vec::new(),

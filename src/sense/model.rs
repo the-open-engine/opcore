@@ -55,6 +55,19 @@ pub struct IntroducedCycle {
     pub witness_truncated: bool,
 }
 
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IntroducedDirectoryCycle {
+    pub member_count: usize,
+    pub members: Vec<RepoPath>,
+    pub members_truncated: bool,
+    pub trigger: DependencyEdge,
+    pub trigger_from_directory: RepoPath,
+    pub trigger_to_directory: RepoPath,
+    pub witness: Vec<RepoPath>,
+    pub witness_truncated: bool,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DuplicateKind {
@@ -174,6 +187,8 @@ pub struct EffectiveSensePolicy {
     pub max_reachable_dependents: usize,
     #[serde(default)]
     pub block_structural_cycles: bool,
+    #[serde(default)]
+    pub block_directory_cycles: bool,
     pub documentation_registry: String,
     pub excluded_paths: Vec<RepoPath>,
 }
@@ -450,6 +465,8 @@ pub struct SenseReport {
     pub status: SenseStatus,
     pub issues: Vec<SenseIssue>,
     pub introduced_cycles: Vec<IntroducedCycle>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub introduced_directory_cycles: Vec<IntroducedDirectoryCycle>,
     pub introduced_duplicates: Vec<IntroducedDuplicate>,
     pub interface_findings: Vec<InterfaceFinding>,
     pub documentation_requirements: Vec<DocumentationRequirement>,

@@ -567,6 +567,13 @@ const SENSE_RULES: &[RuleDescriptor] = &[
         Some("sense.blockStructuralCycles"),
     ),
     rule(
+        "sense.directory_cycle",
+        "sense",
+        STRUCTURAL,
+        "introduced_only",
+        Some("sense.blockDirectoryCycles"),
+    ),
+    rule(
         "sense.duplication.identical_file",
         "sense",
         SUPPORTED,
