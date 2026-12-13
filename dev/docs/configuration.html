@@ -42,7 +42,7 @@
 <p>Post-edit permits eight parameters and excludes legacy code. Pre-commit inherits the five-parameter limit and checks the selected TypeScript project too. CI also includes generated code.</p>
 <div><table><thead><tr><th>Section</th><th>Settings</th></tr></thead><tbody>
 <tr><td><code>verify</code></td><td><code>maxFileLines</code>, <code>maxLineBytes</code>, <code>maxFunctionLines</code>, <code>maxParameters</code>, <code>maxNesting</code>, <code>maxCyclomaticComplexity</code>.</td></tr>
-<tr><td><code>sense</code></td><td><code>importantFanIn</code>, <code>minimumIdenticalBytes</code>, <code>maxDependencyTargets</code>, <code>maxEdgeSelectors</code>, <code>maxModuleExports</code>, <code>maxShapeMembers</code>.</td></tr>
+<tr><td><code>sense</code></td><td><code>importantFanIn</code>, <code>importantMaxFileLines</code>, <code>importantMaxDependencyTargets</code>, <code>maxReachableDependents</code>, <code>blockStructuralCycles</code>, <code>minimumIdenticalBytes</code>, <code>maxDependencyTargets</code>, <code>maxEdgeSelectors</code>, <code>maxModuleExports</code>, <code>maxShapeMembers</code>.</td></tr>
 <tr><td><code>documentation</code></td><td>Exact source-to-document <code>bindings</code>, shared by every workflow.</td></tr>
 <tr><td><code>targets</code></td><td>Literal excluded file and subtree paths.</td></tr>
 <tr><td><code>providers</code></td><td>Project <code>roots</code> for <code>rust-native</code>, <code>node-native</code>, and <code>python-native</code>; each defaults to <code>["."]</code>.</td></tr>
@@ -97,7 +97,7 @@ opcore doctor --workflow pre-commit</code></pre></div>
   ]
 }</code></pre></div><div class="example-wrap"><pre class="language-sh"><code>opcore sense --hypothetical proposed-changes.json --json</code></pre></div>
 <p>Use <code>--hypothetical -</code> to read stdin. Writes contain complete UTF-8 contents, including the final newline; deletes have no <code>content</code>. Each path must be unique and normalized. The request may change supported source, relevant <code>go.mod</code> files, documents, and <code>documentation.bindings</code> in the configuration. Other configuration settings must remain unchanged. This mode cannot combine with staged or committed selection; hypothetical Verify uses <a href="../asp/README.html">ASP</a>.</p>
-<p class="page-updated">Last updated <time datetime="2026-09-25">25 September 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="getting-started.html"><span>Previous</span>Installation and first check</a><a href="providers.html"><span>Next</span>Providers</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+<p class="page-updated">Last updated <time datetime="2026-12-13">13 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="getting-started.html"><span>Previous</span>Installation and first check</a><a href="providers.html"><span>Next</span>Providers</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#one-repository-file" title="One repository file">One repository file</a><ul></ul></li>
 <li><a href="#workflow-overrides" title="Workflow overrides">Workflow overrides</a><ul></ul></li>
 <li><a href="#select-targets" title="Select targets">Select targets</a><ul></ul></li>
