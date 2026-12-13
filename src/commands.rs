@@ -99,7 +99,11 @@ pub fn status(args: &RepositoryArgs) -> Result<()> {
             policy.state, policy.view
         );
         if let Some(workflow) = policy.workflow {
-            println!("workflow: {}", workflow.as_str());
+            if policy.workflow_enabled {
+                println!("workflow: {}", workflow.as_str());
+            } else {
+                println!("workflow: {} (disabled)", workflow.as_str());
+            }
         }
         let native = policy
             .policy
@@ -180,10 +184,15 @@ fn check_policy(
     if let Some(repository) = repository {
         match PolicySnapshot::capture(repository, args.config_view(), args.workflow) {
             Ok(policy) => {
+                let disabled = if policy.workflow_enabled {
+                    ""
+                } else {
+                    " (workflow disabled)"
+                };
                 checks.push(DoctorCheck::pass(
                     "policy",
                     format!(
-                        "{:?} configuration ({:?}) {}",
+                        "{:?} configuration ({:?}) {}{disabled}",
                         policy.state, policy.view, policy.digest
                     ),
                 ));

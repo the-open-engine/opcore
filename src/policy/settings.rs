@@ -209,6 +209,8 @@ impl ProvidersOverride {
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct WorkflowOverride {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
     pub verify: VerifyOverride,
     pub sense: SenseOverride,
     pub targets: TargetOverride,
@@ -230,6 +232,11 @@ impl Workflows {
     pub(super) fn is_empty(&self) -> bool {
         self == &Self::default()
     }
+
+    pub(super) fn post_edit_enabled(&self) -> bool {
+        self.post_edit.enabled.unwrap_or(true)
+    }
+
     pub(super) const fn selected(&self, workflow: Workflow) -> &WorkflowOverride {
         match workflow {
             Workflow::PostEdit => &self.post_edit,

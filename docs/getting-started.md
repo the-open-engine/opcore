@@ -115,7 +115,7 @@ Doctor reads repository configuration, integration state, and native-tool setup 
 
 ## Confirm hook activation
 
-The installer enrolls hooks at user scope. They apply across that agent's Git projects, with each project's `.opcore.json` controlling its post-edit thresholds and exclusions. A mixed-language project can report unsupported files as non-blocking coverage warnings; [target exclusions](configuration.md#select-targets) define source the project intentionally leaves out of scope. Use CLI-only installation if you want manual checks without global agent hooks.
+The installer enrolls hooks at user scope. They apply across that agent's Git projects, with each project's `.opcore.json` controlling its post-edit thresholds, exclusions, and whether `post-edit` is enabled (`workflows.post-edit.enabled: false` opts one repository out of post-edit hooks while keeping `pre-commit` and `ci`). A mixed-language project can report unsupported files as non-blocking coverage warnings; [target exclusions](configuration.md#select-targets) define source the project intentionally leaves out of scope. Use CLI-only installation if you want manual checks without global agent hooks.
 
 Restart the agent after installation. In the Codex CLI, open `/hooks`, review the Opcore command, and trust it; see the [Codex hook permission model](https://developers.openai.com/codex/hooks). In the Claude Code CLI, open `/hooks` and inspect the user-settings hook; it is already active in trusted workspaces. Doctor can check the receipt and configuration but can't determine host trust, feature enablement, or whether a session executed the command.
 

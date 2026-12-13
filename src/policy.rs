@@ -164,6 +164,12 @@ impl Policy {
                     "workflows.post-edit.native must be empty: automatic hooks use Fast Verify and Sense"
                 );
                 resolved.native.clear();
+            } else {
+                ensure!(
+                    settings.enabled.is_none(),
+                    "workflows.{}.enabled is supported only for post-edit",
+                    workflow.as_str()
+                );
             }
         }
         resolved.workflows = Workflows::default();
@@ -289,6 +295,7 @@ pub struct PolicySnapshot {
     pub state: PolicyState,
     pub digest: String,
     pub workflow: Option<Workflow>,
+    pub workflow_enabled: bool,
     pub view: ConfigView,
     pub origins: BTreeMap<String, String>,
     root: PathBuf,
@@ -298,13 +305,17 @@ pub struct PolicySnapshot {
 
 impl PolicySnapshot {
     pub(crate) fn report_configuration(&self) -> Value {
-        json!({
+        let mut report = json!({
             "state": self.state,
             "view": self.view,
             "digest": self.digest,
             "effective": self.policy,
             "origins": self.origins,
-        })
+        });
+        if self.workflow == Some(Workflow::PostEdit) {
+            report["enabled"] = json!(self.workflow_enabled);
+        }
+        report
     }
 
     #[cfg(test)]
@@ -353,30 +364,19 @@ impl PolicySnapshot {
         };
         let mut configuration = configured.unwrap_or_default();
         if workflow == Some(Workflow::PostEdit) {
-            let explicit = bytes
-                .as_ref()
-                .map(|bytes| parse_unique_json(bytes))
-                .transpose()?;
-            if explicit
-                .as_ref()
-                .and_then(|value| value.get("coverage"))
-                .and_then(|value| value.get("allowPartial"))
-                .is_none()
-            {
-                configuration.coverage.allow_partial = true;
-            }
+            apply_post_edit_coverage_default(&mut configuration, bytes.as_deref())?;
         }
+        let workflow_enabled =
+            workflow != Some(Workflow::PostEdit) || configuration.workflows.post_edit_enabled();
         let policy = configuration.resolve(workflow)?;
-        let canonical = serde_json::to_vec(&policy).context("serialize effective configuration")?;
-        let mut hasher = Sha256::new();
-        hasher.update(b"opcore-configuration/v1\0");
-        hasher.update(canonical);
+        let digest = configuration_digest(&policy, workflow_enabled)?;
         let origins = configuration_origins(&policy, bytes.as_deref(), workflow)?;
         Ok(Self {
             policy,
             state,
-            digest: format!("sha256:{}", hex::encode(hasher.finalize())),
+            digest,
             workflow,
+            workflow_enabled,
             view,
             origins,
             root: root.to_path_buf(),
@@ -419,6 +419,33 @@ impl PolicySnapshot {
     }
 }
 
+fn apply_post_edit_coverage_default(
+    configuration: &mut Policy,
+    bytes: Option<&[u8]>,
+) -> Result<()> {
+    let explicit = bytes.map(parse_unique_json).transpose()?;
+    if explicit
+        .as_ref()
+        .and_then(|value| value.get("coverage"))
+        .and_then(|value| value.get("allowPartial"))
+        .is_none()
+    {
+        configuration.coverage.allow_partial = true;
+    }
+    Ok(())
+}
+
+fn configuration_digest(policy: &Policy, workflow_enabled: bool) -> Result<String> {
+    let canonical = serde_json::to_vec(policy).context("serialize effective configuration")?;
+    let mut hasher = Sha256::new();
+    hasher.update(b"opcore-configuration/v1\0");
+    hasher.update(canonical);
+    if !workflow_enabled {
+        hasher.update(b"\0workflow:disabled");
+    }
+    Ok(format!("sha256:{}", hex::encode(hasher.finalize())))
+}
+
 fn configuration_origins(
     policy: &Policy,
     bytes: Option<&[u8]>,
@@ -442,7 +469,9 @@ fn configuration_origins(
             );
         }
     }
-    origins.retain(|path, _| !path.starts_with("/workflows") && path != "/$schema");
+    origins.retain(|path, _| {
+        !path.starts_with("/workflows") && path != "/$schema" && path != "/enabled"
+    });
     Ok(origins)
 }
 

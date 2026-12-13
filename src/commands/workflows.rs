@@ -99,25 +99,37 @@ impl RunRequest<'_> {
     }
 }
 
-pub(crate) struct WorkflowEvaluation {
+pub(crate) struct EvaluatedWorkflow {
     pub(crate) verify: Assessment,
     pub(crate) sense: SenseReport,
     pub(crate) native: Option<HostEvaluation>,
+}
+
+pub(crate) enum WorkflowOutcome {
+    Disabled,
+    Evaluated(Box<EvaluatedWorkflow>),
+}
+
+pub(crate) struct WorkflowEvaluation {
+    pub(crate) outcome: WorkflowOutcome,
     pub(crate) configuration: PolicySnapshot,
     rendered: String,
 }
 
 impl WorkflowEvaluation {
     pub(crate) fn enforce(&self) -> Result<()> {
-        cli::enforce_status(self.verify.status, false)?;
+        let WorkflowOutcome::Evaluated(evaluated) = &self.outcome else {
+            return Ok(());
+        };
+        cli::enforce_status(evaluated.verify.status, false)?;
         let coverage = &self.configuration.policy.coverage;
         let sense_result = sense_cli::enforce_report(
-            &self.sense,
+            &evaluated.sense,
             false,
             coverage.allow_partial,
             coverage.allow_node_builtins,
         );
-        if self.sense.status == SenseStatus::Partial && sense_result.is_err() {
+        if evaluated.sense.status == SenseStatus::Partial && sense_result.is_err() {
             let workflow = self
                 .configuration
                 .workflow
@@ -129,33 +141,52 @@ impl WorkflowEvaluation {
         }
         sense_result?;
         ensure!(
-            self.native.as_ref().is_none_or(|result| result.passed),
+            evaluated.native.as_ref().is_none_or(|result| result.passed),
             "required native checks did not pass; inspect the provider diagnostics and coverage"
         );
         Ok(())
     }
 
     fn report(&self, args: &RunRequest<'_>) -> Value {
-        json!({
-            "schema": "opcore.workflow.v1",
-            "workflow": args.workflow,
-            "comparison": args.comparison().as_str(),
-            "status": if self.enforce().is_ok() { "accepted" } else { "requires_attention" },
-            "configuration": self.configuration.report_configuration(),
-            "verify": self.verify,
-            "sense": self.sense,
-            "native": self.native.as_ref().map(|result| &result.report),
-        })
+        match &self.outcome {
+            WorkflowOutcome::Disabled => json!({
+                "schema": "opcore.workflow.v1",
+                "workflow": args.workflow,
+                "comparison": args.comparison().as_str(),
+                "status": "disabled",
+                "configuration": self.configuration.report_configuration(),
+                "verify": Value::Null,
+                "sense": Value::Null,
+                "native": Value::Null,
+            }),
+            WorkflowOutcome::Evaluated(evaluated) => json!({
+                "schema": "opcore.workflow.v1",
+                "workflow": args.workflow,
+                "comparison": args.comparison().as_str(),
+                "status": if self.enforce().is_ok() { "accepted" } else { "requires_attention" },
+                "configuration": self.configuration.report_configuration(),
+                "verify": evaluated.verify,
+                "sense": evaluated.sense,
+                "native": evaluated.native.as_ref().map(|result| &result.report),
+            }),
+        }
     }
 
     fn render(&self, args: &RunRequest<'_>) -> Result<String> {
         if args.json {
             return bounded_json(&self.report(args));
         }
+        let WorkflowOutcome::Evaluated(evaluated) = &self.outcome else {
+            return Ok(format!(
+                "opcore workflow: {}\nstatus: disabled (workflows.{}.enabled is false in {POLICY_PATH})\n",
+                args.workflow.as_str(),
+                args.workflow.as_str(),
+            ));
+        };
         let mut output = format!("opcore workflow: {}\n", args.workflow.as_str());
-        output.push_str(&cli::render_human(&self.verify));
-        output.push_str(&sense_cli::render_output(&self.sense, false)?);
-        if let Some(native) = &self.native {
+        output.push_str(&cli::render_human(&evaluated.verify));
+        output.push_str(&sense_cli::render_output(&evaluated.sense, false)?);
+        if let Some(native) = &evaluated.native {
             output.push_str(&native.human);
         }
         ensure!(
@@ -237,19 +268,7 @@ async fn evaluate_request(
     repository: &GitRepository,
 ) -> Result<WorkflowEvaluation> {
     for attempt in 0..2 {
-        let configuration = PolicySnapshot::capture(repository, args.view(), Some(args.workflow))?;
-        ensure!(
-            configuration.policy.native.is_empty() || args.allow_unsandboxed_native,
-            "this workflow requires native checks; run in a trusted environment and pass --allow-unsandboxed-native"
-        );
-        let selected = repository.with_targets(&configuration.policy.targets);
-        let auxiliary = auxiliary_paths(&configuration)?;
-        let before =
-            selected.observation_with_auxiliary(&args.view(), args.base.as_deref(), &auxiliary)?;
-        let mut result = evaluate_once(args, repository, configuration).await?;
-        // Render before freshness validation so expensive serialization cannot hide a stale view.
-        result.rendered = result.render(args)?;
-        if is_current(args, repository, &before, &result)? {
+        if let Some(result) = try_evaluate_attempt(args, repository).await? {
             return Ok(result);
         }
         ensure!(
@@ -260,6 +279,41 @@ async fn evaluate_request(
     anyhow::bail!("workflow freshness retry exhausted")
 }
 
+async fn try_evaluate_attempt(
+    args: &RunRequest<'_>,
+    repository: &GitRepository,
+) -> Result<Option<WorkflowEvaluation>> {
+    let configuration = PolicySnapshot::capture(repository, args.view(), Some(args.workflow))?;
+    if !configuration.workflow_enabled {
+        return evaluate_disabled(args, configuration);
+    }
+    ensure!(
+        configuration.policy.native.is_empty() || args.allow_unsandboxed_native,
+        "this workflow requires native checks; run in a trusted environment and pass --allow-unsandboxed-native"
+    );
+    let selected = repository.with_targets(&configuration.policy.targets);
+    let auxiliary = auxiliary_paths(&configuration)?;
+    let before =
+        selected.observation_with_auxiliary(&args.view(), args.base.as_deref(), &auxiliary)?;
+    let mut result = evaluate_once(args, repository, configuration).await?;
+    // Render before freshness validation so expensive serialization cannot hide a stale view.
+    result.rendered = result.render(args)?;
+    Ok(is_current(args, repository, &before, &result)?.then_some(result))
+}
+
+fn evaluate_disabled(
+    args: &RunRequest<'_>,
+    configuration: PolicySnapshot,
+) -> Result<Option<WorkflowEvaluation>> {
+    let mut result = WorkflowEvaluation {
+        outcome: WorkflowOutcome::Disabled,
+        configuration,
+        rendered: String::new(),
+    };
+    result.rendered = result.render(args)?;
+    Ok(result.configuration.is_current()?.then_some(result))
+}
+
 fn is_current(
     args: &RunRequest<'_>,
     repository: &GitRepository,
@@ -268,12 +322,15 @@ fn is_current(
 ) -> Result<bool> {
     let selected = repository.with_targets(&result.configuration.policy.targets);
     let auxiliary = auxiliary_paths(&result.configuration)?;
-    let native_current = result
-        .native
-        .as_ref()
-        .map(|native| native.is_current(repository))
-        .transpose()?
-        .unwrap_or(true);
+    let native_current = match &result.outcome {
+        WorkflowOutcome::Evaluated(evaluated) => evaluated
+            .native
+            .as_ref()
+            .map(|native| native.is_current(repository))
+            .transpose()?
+            .unwrap_or(true),
+        WorkflowOutcome::Disabled => true,
+    };
     Ok(before
         == selected.observation_with_auxiliary(&args.view(), args.base.as_deref(), &auxiliary)?
         && result.configuration.is_current()?
@@ -320,9 +377,11 @@ async fn evaluate_once(
         Some(host_cli::evaluate(&check, repository, &configuration).await?)
     };
     Ok(WorkflowEvaluation {
-        verify,
-        sense,
-        native,
+        outcome: WorkflowOutcome::Evaluated(Box::new(EvaluatedWorkflow {
+            verify,
+            sense,
+            native,
+        })),
         configuration,
         rendered: String::new(),
     })

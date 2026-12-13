@@ -407,3 +407,81 @@ fn explicit_coverage_settings_apply_to_hooks_and_only_acknowledge_known_builtins
     run(&fixture, "post-edit", &[], false);
     assert_eq!(hook(&fixture).status.code(), Some(2));
 }
+
+#[test]
+fn disabled_post_edit_workflow_skips_checks_without_affecting_pre_commit_or_ci() {
+    let fixture = RepositoryFixture::new(&[("src/a.ts", "export const ready = true;\n")]);
+    let base = head(&fixture);
+    configure(
+        &fixture,
+        &json!({
+            "schemaVersion": 1,
+            "workflows": {"post-edit": {"enabled": false}}
+        }),
+    );
+    fixture.write(
+        "src/a.ts",
+        "export function violation(a,b,c,d,e,f) { return a+b+c+d+e+f; }\n",
+    );
+
+    let post_json = run(&fixture, "post-edit", &[], true);
+    assert_eq!(post_json["status"], "disabled");
+    assert_eq!(post_json["configuration"]["enabled"], false);
+    assert!(post_json["verify"].is_null());
+    assert!(post_json["sense"].is_null());
+    assert!(post_json["native"].is_null());
+    assert!(!fixture.cache().exists());
+
+    let post_human = opcore(fixture.repo(), fixture.cache(), "run", &["post-edit"]);
+    assert!(post_human.status.success());
+    assert!(String::from_utf8_lossy(&post_human.stdout).contains("status: disabled"));
+
+    let status_human = opcore(
+        fixture.repo(),
+        fixture.cache(),
+        "status",
+        &["--workflow", "post-edit"],
+    );
+    assert!(status_human.status.success());
+    let status_text = String::from_utf8_lossy(&status_human.stdout);
+    assert!(status_text.contains("workflow: post-edit (disabled)"));
+    assert!(!status_text.contains("/enabled:"));
+
+    let status_json = report(&opcore(
+        fixture.repo(),
+        fixture.cache(),
+        "status",
+        &["--workflow", "post-edit", "--json"],
+    ));
+    assert_eq!(status_json["policy"]["enabled"], false);
+    assert!(status_json["policy"]["origins"].get("/enabled").is_none());
+
+    let doctor_out = opcore(
+        fixture.repo(),
+        fixture.cache(),
+        "doctor",
+        &["--workflow", "post-edit", "--json"],
+    );
+    assert!(doctor_out.status.success());
+    let doctor_json = report(&doctor_out);
+    assert_eq!(doctor_json["status"], "fast_check_ready");
+    assert!(
+        doctor_json["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|check| check["id"] == "policy"
+                && check["detail"]
+                    .as_str()
+                    .unwrap()
+                    .contains("workflow disabled"))
+    );
+
+    git(fixture.repo(), &["add", "."]);
+    let pre = run(&fixture, "pre-commit", &[], false);
+    assert_eq!(pre["verify"]["status"], "findings");
+
+    git(fixture.repo(), &["commit", "-qm", "violation"]);
+    let ci = run(&fixture, "ci", &["--base", &base], false);
+    assert_eq!(ci["verify"]["status"], "findings");
+}

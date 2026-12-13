@@ -45,6 +45,7 @@ pub fn schema() -> Value {
     );
     remove_override_defaults(&mut workflow);
     let mut post_edit = workflow.clone();
+    post_edit["properties"]["enabled"] = json!({"type":"boolean","default":true});
     post_edit["properties"]["native"]["maxItems"] = json!(0);
     properties.insert(
         "workflows".into(),
