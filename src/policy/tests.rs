@@ -204,6 +204,22 @@ fn semantic_digest_ignores_formatting_and_exclusions_are_literal_boundaries() {
         schema()["properties"]["sense"]["properties"]["importantFanIn"]["minimum"],
         1
     );
+    assert_eq!(
+        schema()["properties"]["sense"]["properties"]["importantMaxFileLines"]["default"],
+        0
+    );
+    assert_eq!(
+        schema()["properties"]["sense"]["properties"]["importantMaxDependencyTargets"]["default"],
+        0
+    );
+    assert_eq!(
+        schema()["properties"]["sense"]["properties"]["maxReachableDependents"]["default"],
+        0
+    );
+    assert_eq!(
+        schema()["properties"]["sense"]["properties"]["blockStructuralCycles"]["default"],
+        false
+    );
     assert!(schema()["properties"]["workflows"]["properties"]["ci"]["properties"]["verify"]["properties"]["maxParameters"].get("default").is_none());
     assert_eq!(
         schema()["properties"]["workflows"]["properties"]["post-edit"]["properties"]["native"]["maxItems"],
@@ -258,6 +274,10 @@ fn rejects_unknown_duplicate_unsafe_and_oversized_policy() {
         r#"{"schemaVersion":2}"#,
         r#"{"schemaVersion":1,"verify":{"maxLineBytes":1048577}}"#,
         r#"{"schemaVersion":1,"sense":{"importantFanIn":0}}"#,
+        r#"{"schemaVersion":1,"sense":{"importantMaxFileLines":4194305}}"#,
+        r#"{"schemaVersion":1,"sense":{"importantMaxDependencyTargets":200001}}"#,
+        r#"{"schemaVersion":1,"sense":{"maxReachableDependents":10001}}"#,
+        r#"{"schemaVersion":1,"sense":{"blockStructuralCycles":"yes"}}"#,
     ] {
         fs::write(root.path().join(POLICY_PATH), invalid).unwrap();
         assert!(PolicySnapshot::load(root.path()).is_err(), "{invalid}");

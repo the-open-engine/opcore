@@ -1,0 +1,230 @@
+#![cfg(unix)]
+
+use serde_json::Value;
+
+mod support;
+use support::{RepositoryFixture, git, json, sense};
+
+fn commit_all(fx: &RepositoryFixture, msg: &str) {
+    git(fx.repo(), &["add", "-A"]);
+    git(fx.repo(), &["commit", "-qm", msg]);
+}
+
+fn run_sense(fx: &RepositoryFixture) -> (bool, Value) {
+    let out = sense(fx.repo(), fx.cache(), false);
+    (out.status.success(), json(&out))
+}
+
+fn assert_drag_finding(report: &Value, code: &str, path: &str, bounds: (usize, usize, usize)) {
+    let (before, after, limit) = bounds;
+    let found = report["interfaceFindings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["code"] == code && item["path"] == path)
+        .unwrap_or_else(|| panic!("missing {code} for {path} in {report:#}"));
+    assert_eq!(
+        (
+            found["before"].as_u64(),
+            found["after"].as_u64(),
+            found["limit"].as_u64(),
+            found["basis"].as_str(),
+        ),
+        (
+            Some(before as u64),
+            Some(after as u64),
+            Some(limit as u64),
+            Some("confirmed"),
+        )
+    );
+}
+
+#[test]
+fn important_max_file_lines_blocks_hub_growth_and_respects_baseline_debt() {
+    let fx = RepositoryFixture::new(&[
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"sense":{"importantFanIn":2,"importantMaxFileLines":4},"documentation":{"bindings":[{"source":"src/hub.ts","document":"docs/hub.md"}]}}"#,
+        ),
+        ("docs/hub.md", "# Hub\n"),
+        ("src/hub.ts", "export const a = 1;\nexport const b = 2;\n"),
+        ("src/leaf.ts", "export const x = 1;\n"),
+        (
+            "src/c1.ts",
+            "import { a } from './hub';\nexport const c1 = a;\n",
+        ),
+        (
+            "src/c2.ts",
+            "import { b } from './hub';\nexport const c2 = b;\n",
+        ),
+    ]);
+
+    fx.write(
+        "src/leaf.ts",
+        "export const x = 1;\nconst y = 2;\nconst z = 3;\nconst w = 4;\nconst v = 5;\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+    assert_eq!(report["status"], "clean");
+    assert_eq!(report["effectivePolicy"]["importantMaxFileLines"], 4);
+
+    fx.write(
+        "src/hub.ts",
+        "export const a = 1;\nexport const b = 2;\nconst l3 = 3;\nconst l4 = 4;\nconst l5 = 5;\nconst l6 = 6;\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(!ok);
+    assert_eq!(report["status"], "findings");
+    assert_drag_finding(
+        &report,
+        "sense.interface.important_file_lines",
+        "src/hub.ts",
+        (2, 6, 4),
+    );
+
+    commit_all(&fx, "baseline debt");
+    fx.write(
+        "src/hub.ts",
+        "export const a = 1;\nexport const b = 2;\nconst l3 = 3;\nconst l4 = 4;\nconst l5 = 5;\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+    assert_eq!(report["status"], "clean");
+}
+
+#[test]
+fn important_max_dependency_targets_tightens_hubs_without_duplicate_findings() {
+    let fx = RepositoryFixture::new(&[
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"sense":{"importantFanIn":2,"importantMaxDependencyTargets":1,"maxDependencyTargets":2},"documentation":{"bindings":[{"source":"src/hub.ts","document":"docs/hub.md"}]}}"#,
+        ),
+        ("docs/hub.md", "# Hub\n"),
+        ("src/d1.ts", "export const d1 = 1;\n"),
+        ("src/d2.ts", "export const d2 = 2;\n"),
+        ("src/d3.ts", "export const d3 = 3;\n"),
+        (
+            "src/hub.ts",
+            "import { d1 } from './d1';\nexport const h = d1;\n",
+        ),
+        (
+            "src/c1.ts",
+            "import { h } from './hub';\nexport const c1 = h;\n",
+        ),
+        (
+            "src/c2.ts",
+            "import { h } from './hub';\nexport const c2 = h;\n",
+        ),
+    ]);
+
+    fx.write(
+        "src/hub.ts",
+        "import { d1 } from './d1';\nimport { d2 } from './d2';\nimport { d3 } from './d3';\nexport const h = d1 + d2 + d3;\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(!ok);
+    assert_eq!(report["status"], "findings");
+    assert_eq!(report["interfaceFindings"].as_array().unwrap().len(), 1);
+    assert_drag_finding(
+        &report,
+        "sense.interface.important_dependency_targets",
+        "src/hub.ts",
+        (1, 3, 1),
+    );
+}
+
+#[test]
+fn max_reachable_dependents_catches_transitive_blast_radius_growth() {
+    let fx = RepositoryFixture::new(&[
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"sense":{"maxReachableDependents":2}}"#,
+        ),
+        ("src/core.ts", "export const core = 1;\n"),
+        (
+            "src/mid.ts",
+            "import { core } from './core';\nexport const mid = core;\n",
+        ),
+        (
+            "src/leaf1.ts",
+            "import { mid } from './mid';\nexport const l1 = mid;\n",
+        ),
+    ]);
+
+    fx.write(
+        "src/leaf2.ts",
+        "import { mid } from './mid';\nexport const l2 = mid;\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(!ok);
+    assert_eq!(report["status"], "findings");
+    assert_eq!(report["effectivePolicy"]["maxReachableDependents"], 2);
+    assert_drag_finding(
+        &report,
+        "sense.interface.reachable_dependents",
+        "src/core.ts",
+        (2, 3, 2),
+    );
+
+    commit_all(&fx, "baseline cone");
+    fx.write("src/unrelated.ts", "export const u = 1;\n");
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+    assert_eq!(report["status"], "clean");
+}
+
+#[test]
+fn block_structural_cycles_gates_rust_use_cycles_but_ignores_parent_child_mod() {
+    let fx = RepositoryFixture::new(&[
+        (
+            "Cargo.toml",
+            "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+        ),
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"coverage":{"allowPartial":true},"sense":{"blockStructuralCycles":true}}"#,
+        ),
+        (
+            "src/lib.rs",
+            "pub mod a;\npub mod b;\npub const SHARED: usize = 1;\n",
+        ),
+        (
+            "src/a.rs",
+            "use super::SHARED;\npub fn a() -> usize { SHARED }\n",
+        ),
+        ("src/b.rs", "pub fn b() -> usize { 2 }\n"),
+    ]);
+
+    fx.write(
+        "src/b.rs",
+        "use super::SHARED;\npub fn b() -> usize { SHARED + 1 }\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+    assert!(report["introducedCycles"].as_array().unwrap().is_empty());
+    assert_eq!(report["effectivePolicy"]["blockStructuralCycles"], true);
+
+    fx.write(
+        "src/a.rs",
+        "use super::b::b;\npub fn a() -> usize { b() }\n",
+    );
+    fx.write(
+        "src/b.rs",
+        "use super::a::a;\npub fn b() -> usize { a() }\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(!ok);
+    assert_eq!(report["status"], "partial");
+    let cycles = report["introducedCycles"].as_array().unwrap();
+    assert_eq!(cycles.len(), 1, "{report:#}");
+    assert_eq!(cycles[0]["memberCount"], 2);
+    assert_eq!(cycles[0]["trigger"]["kind"], "structural");
+
+    fx.write(
+        ".opcore.json",
+        r#"{"schemaVersion":1,"coverage":{"allowPartial":true},"sense":{"blockStructuralCycles":false}}"#,
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+    assert!(report["introducedCycles"].as_array().unwrap().is_empty());
+}

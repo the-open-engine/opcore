@@ -241,12 +241,10 @@ fn add_contribution(projection: &mut Projection, contribution: Projection) {
         record_resolution_gap(projection, gap);
     }
     projection.interface_coverage.resolved_selectors = selector_count;
+    let structural_uses = contribution.structural_use_edges;
     for edge in contribution.edges {
-        if !projection.edges.contains(&edge) && projection.edges.len() >= MAX_GRAPH_EDGES {
-            projection.coverage.edges_truncated = true;
-        } else {
-            projection.edges.insert(edge);
-        }
+        let is_use = structural_uses.contains(&edge);
+        projection.insert_edge(edge, is_use, MAX_GRAPH_EDGES);
     }
     projection.interfaces.extend(contribution.interfaces);
     for (key, edge) in contribution.interface_edges {
@@ -276,6 +274,9 @@ fn subtract_contribution(projection: &mut Projection, contribution: &Projection)
     }
     for edge in &contribution.edges {
         projection.edges.remove(edge);
+    }
+    for edge in &contribution.structural_use_edges {
+        projection.structural_use_edges.remove(edge);
     }
     subtract_interface_coverage(
         &mut projection.interface_coverage,
@@ -587,11 +588,9 @@ fn record_resolution(projection: &mut Projection, record: ResolutionRecord<'_>) 
                 to: to.clone(),
                 kind: record.kind,
             };
-            if !projection.edges.contains(&edge) && projection.edges.len() >= MAX_GRAPH_EDGES {
-                projection.coverage.edges_truncated = true;
-            } else {
-                projection.edges.insert(edge);
-            }
+            let is_structural_use = record.kind == EdgeKind::Structural
+                && record.reference.kind == DependencyReferenceKind::RustUse;
+            projection.insert_edge(edge, is_structural_use, MAX_GRAPH_EDGES);
             if let Some(interfaces) = record.interfaces {
                 record_interface_edge(projection, record.from, &to, record.reference, interfaces);
             }
