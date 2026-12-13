@@ -54,802 +54,810 @@
 <a href=#44 id=44 data-nosnippet>44</a>    <span class="kw">pub </span>limits: RuleLimits,
 <a href=#45 id=45 data-nosnippet>45</a>    <span class="kw">pub </span>high_impact_threshold: usize,
 <a href=#46 id=46 data-nosnippet>46</a>    <span class="kw">pub </span>important_max_file_lines: usize,
-<a href=#47 id=47 data-nosnippet>47</a>    <span class="kw">pub </span>important_max_dependency_targets: usize,
-<a href=#48 id=48 data-nosnippet>48</a>    <span class="kw">pub </span>max_reachable_dependents: usize,
-<a href=#49 id=49 data-nosnippet>49</a>    <span class="kw">pub </span>block_structural_cycles: bool,
-<a href=#50 id=50 data-nosnippet>50</a>    <span class="kw">pub </span>block_directory_cycles: bool,
-<a href=#51 id=51 data-nosnippet>51</a>    <span class="kw">pub </span>minimum_identical_bytes: usize,
-<a href=#52 id=52 data-nosnippet>52</a>    <span class="kw">pub </span>max_dependency_targets: usize,
-<a href=#53 id=53 data-nosnippet>53</a>    <span class="kw">pub </span>max_edge_selectors: usize,
-<a href=#54 id=54 data-nosnippet>54</a>    <span class="kw">pub </span>max_module_exports: usize,
-<a href=#55 id=55 data-nosnippet>55</a>    <span class="kw">pub </span>max_shape_members: usize,
-<a href=#56 id=56 data-nosnippet>56</a>    <span class="kw">pub </span>max_document_lines: usize,
-<a href=#57 id=57 data-nosnippet>57</a>    <span class="kw">pub </span>max_bindings_per_document: usize,
-<a href=#58 id=58 data-nosnippet>58</a>}
-<a href=#59 id=59 data-nosnippet>59</a>
-<a href=#60 id=60 data-nosnippet>60</a><span class="kw">impl </span>Default <span class="kw">for </span>SenseOptions {
-<a href=#61 id=61 data-nosnippet>61</a>    <span class="kw">fn </span>default() -&gt; <span class="self">Self </span>{
-<a href=#62 id=62 data-nosnippet>62</a>        <span class="self">Self </span>{
-<a href=#63 id=63 data-nosnippet>63</a>            include_edges: <span class="bool-val">false</span>,
-<a href=#64 id=64 data-nosnippet>64</a>            limits: RuleLimits::default(),
-<a href=#65 id=65 data-nosnippet>65</a>            high_impact_threshold: <span class="number">10</span>,
-<a href=#66 id=66 data-nosnippet>66</a>            important_max_file_lines: <span class="number">0</span>,
-<a href=#67 id=67 data-nosnippet>67</a>            important_max_dependency_targets: <span class="number">0</span>,
-<a href=#68 id=68 data-nosnippet>68</a>            max_reachable_dependents: <span class="number">0</span>,
-<a href=#69 id=69 data-nosnippet>69</a>            block_structural_cycles: <span class="bool-val">false</span>,
-<a href=#70 id=70 data-nosnippet>70</a>            block_directory_cycles: <span class="bool-val">false</span>,
-<a href=#71 id=71 data-nosnippet>71</a>            minimum_identical_bytes: <span class="number">256</span>,
-<a href=#72 id=72 data-nosnippet>72</a>            max_dependency_targets: <span class="number">20</span>,
-<a href=#73 id=73 data-nosnippet>73</a>            max_edge_selectors: <span class="number">8</span>,
-<a href=#74 id=74 data-nosnippet>74</a>            max_module_exports: <span class="number">20</span>,
-<a href=#75 id=75 data-nosnippet>75</a>            max_shape_members: <span class="number">20</span>,
-<a href=#76 id=76 data-nosnippet>76</a>            max_document_lines: <span class="number">0</span>,
-<a href=#77 id=77 data-nosnippet>77</a>            max_bindings_per_document: <span class="number">0</span>,
-<a href=#78 id=78 data-nosnippet>78</a>        }
-<a href=#79 id=79 data-nosnippet>79</a>    }
-<a href=#80 id=80 data-nosnippet>80</a>}
-<a href=#81 id=81 data-nosnippet>81</a>
-<a href=#82 id=82 data-nosnippet>82</a><span class="kw">pub struct </span>SenseRequest {
-<a href=#83 id=83 data-nosnippet>83</a>    <span class="kw">pub </span>before: Arc&lt;SourceSnapshot&gt;,
-<a href=#84 id=84 data-nosnippet>84</a>    <span class="kw">pub </span>after: Arc&lt;SourceSnapshot&gt;,
-<a href=#85 id=85 data-nosnippet>85</a>    <span class="kw">pub </span>changed_paths: BTreeSet&lt;RepoPath&gt;,
-<a href=#86 id=86 data-nosnippet>86</a>    <span class="kw">pub </span>before_unsupported_files: usize,
-<a href=#87 id=87 data-nosnippet>87</a>    <span class="kw">pub </span>after_unsupported_files: usize,
-<a href=#88 id=88 data-nosnippet>88</a>    <span class="kw">pub </span>unsupported_changed_files: usize,
-<a href=#89 id=89 data-nosnippet>89</a>    <span class="kw">pub </span>dependency_metadata_changed_files: usize,
-<a href=#90 id=90 data-nosnippet>90</a>    <span class="kw">pub </span>go_modules: GoModuleViews,
-<a href=#91 id=91 data-nosnippet>91</a>    <span class="kw">pub </span>valid_as_of: String,
-<a href=#92 id=92 data-nosnippet>92</a>    <span class="kw">pub </span>options: SenseOptions,
-<a href=#93 id=93 data-nosnippet>93</a>}
-<a href=#94 id=94 data-nosnippet>94</a>
-<a href=#95 id=95 data-nosnippet>95</a><span class="attr">#[derive(Clone, Debug, Default)]
-<a href=#96 id=96 data-nosnippet>96</a></span><span class="kw">pub struct </span>GoModuleViews {
-<a href=#97 id=97 data-nosnippet>97</a>    <span class="kw">pub </span>before: BTreeMap&lt;RepoPath, Arc&lt;[u8]&gt;&gt;,
-<a href=#98 id=98 data-nosnippet>98</a>    <span class="kw">pub </span>after: BTreeMap&lt;RepoPath, Arc&lt;[u8]&gt;&gt;,
-<a href=#99 id=99 data-nosnippet>99</a>}
-<a href=#100 id=100 data-nosnippet>100</a>
-<a href=#101 id=101 data-nosnippet>101</a><span class="kw">pub struct </span>SenseEngine {
-<a href=#102 id=102 data-nosnippet>102</a>    cache: Arc&lt;<span class="kw">dyn </span>FactCache&gt;,
+<a href=#47 id=47 data-nosnippet>47</a>    <span class="kw">pub </span>max_growing_file_lines: usize,
+<a href=#48 id=48 data-nosnippet>48</a>    <span class="kw">pub </span>max_directory_files: usize,
+<a href=#49 id=49 data-nosnippet>49</a>    <span class="kw">pub </span>important_max_dependency_targets: usize,
+<a href=#50 id=50 data-nosnippet>50</a>    <span class="kw">pub </span>max_reachable_dependents: usize,
+<a href=#51 id=51 data-nosnippet>51</a>    <span class="kw">pub </span>block_structural_cycles: bool,
+<a href=#52 id=52 data-nosnippet>52</a>    <span class="kw">pub </span>block_directory_cycles: bool,
+<a href=#53 id=53 data-nosnippet>53</a>    <span class="kw">pub </span>minimum_identical_bytes: usize,
+<a href=#54 id=54 data-nosnippet>54</a>    <span class="kw">pub </span>max_dependency_targets: usize,
+<a href=#55 id=55 data-nosnippet>55</a>    <span class="kw">pub </span>max_edge_selectors: usize,
+<a href=#56 id=56 data-nosnippet>56</a>    <span class="kw">pub </span>max_module_exports: usize,
+<a href=#57 id=57 data-nosnippet>57</a>    <span class="kw">pub </span>max_shape_members: usize,
+<a href=#58 id=58 data-nosnippet>58</a>    <span class="kw">pub </span>max_document_lines: usize,
+<a href=#59 id=59 data-nosnippet>59</a>    <span class="kw">pub </span>max_bindings_per_document: usize,
+<a href=#60 id=60 data-nosnippet>60</a>}
+<a href=#61 id=61 data-nosnippet>61</a>
+<a href=#62 id=62 data-nosnippet>62</a><span class="kw">impl </span>Default <span class="kw">for </span>SenseOptions {
+<a href=#63 id=63 data-nosnippet>63</a>    <span class="kw">fn </span>default() -&gt; <span class="self">Self </span>{
+<a href=#64 id=64 data-nosnippet>64</a>        <span class="self">Self </span>{
+<a href=#65 id=65 data-nosnippet>65</a>            include_edges: <span class="bool-val">false</span>,
+<a href=#66 id=66 data-nosnippet>66</a>            limits: RuleLimits::default(),
+<a href=#67 id=67 data-nosnippet>67</a>            high_impact_threshold: <span class="number">10</span>,
+<a href=#68 id=68 data-nosnippet>68</a>            important_max_file_lines: <span class="number">0</span>,
+<a href=#69 id=69 data-nosnippet>69</a>            max_growing_file_lines: <span class="number">0</span>,
+<a href=#70 id=70 data-nosnippet>70</a>            max_directory_files: <span class="number">0</span>,
+<a href=#71 id=71 data-nosnippet>71</a>            important_max_dependency_targets: <span class="number">0</span>,
+<a href=#72 id=72 data-nosnippet>72</a>            max_reachable_dependents: <span class="number">0</span>,
+<a href=#73 id=73 data-nosnippet>73</a>            block_structural_cycles: <span class="bool-val">false</span>,
+<a href=#74 id=74 data-nosnippet>74</a>            block_directory_cycles: <span class="bool-val">false</span>,
+<a href=#75 id=75 data-nosnippet>75</a>            minimum_identical_bytes: <span class="number">256</span>,
+<a href=#76 id=76 data-nosnippet>76</a>            max_dependency_targets: <span class="number">20</span>,
+<a href=#77 id=77 data-nosnippet>77</a>            max_edge_selectors: <span class="number">8</span>,
+<a href=#78 id=78 data-nosnippet>78</a>            max_module_exports: <span class="number">20</span>,
+<a href=#79 id=79 data-nosnippet>79</a>            max_shape_members: <span class="number">20</span>,
+<a href=#80 id=80 data-nosnippet>80</a>            max_document_lines: <span class="number">0</span>,
+<a href=#81 id=81 data-nosnippet>81</a>            max_bindings_per_document: <span class="number">0</span>,
+<a href=#82 id=82 data-nosnippet>82</a>        }
+<a href=#83 id=83 data-nosnippet>83</a>    }
+<a href=#84 id=84 data-nosnippet>84</a>}
+<a href=#85 id=85 data-nosnippet>85</a>
+<a href=#86 id=86 data-nosnippet>86</a><span class="kw">pub struct </span>SenseRequest {
+<a href=#87 id=87 data-nosnippet>87</a>    <span class="kw">pub </span>before: Arc&lt;SourceSnapshot&gt;,
+<a href=#88 id=88 data-nosnippet>88</a>    <span class="kw">pub </span>after: Arc&lt;SourceSnapshot&gt;,
+<a href=#89 id=89 data-nosnippet>89</a>    <span class="kw">pub </span>changed_paths: BTreeSet&lt;RepoPath&gt;,
+<a href=#90 id=90 data-nosnippet>90</a>    <span class="kw">pub </span>before_unsupported_files: usize,
+<a href=#91 id=91 data-nosnippet>91</a>    <span class="kw">pub </span>after_unsupported_files: usize,
+<a href=#92 id=92 data-nosnippet>92</a>    <span class="kw">pub </span>unsupported_changed_files: usize,
+<a href=#93 id=93 data-nosnippet>93</a>    <span class="kw">pub </span>dependency_metadata_changed_files: usize,
+<a href=#94 id=94 data-nosnippet>94</a>    <span class="kw">pub </span>go_modules: GoModuleViews,
+<a href=#95 id=95 data-nosnippet>95</a>    <span class="kw">pub </span>valid_as_of: String,
+<a href=#96 id=96 data-nosnippet>96</a>    <span class="kw">pub </span>options: SenseOptions,
+<a href=#97 id=97 data-nosnippet>97</a>}
+<a href=#98 id=98 data-nosnippet>98</a>
+<a href=#99 id=99 data-nosnippet>99</a><span class="attr">#[derive(Clone, Debug, Default)]
+<a href=#100 id=100 data-nosnippet>100</a></span><span class="kw">pub struct </span>GoModuleViews {
+<a href=#101 id=101 data-nosnippet>101</a>    <span class="kw">pub </span>before: BTreeMap&lt;RepoPath, Arc&lt;[u8]&gt;&gt;,
+<a href=#102 id=102 data-nosnippet>102</a>    <span class="kw">pub </span>after: BTreeMap&lt;RepoPath, Arc&lt;[u8]&gt;&gt;,
 <a href=#103 id=103 data-nosnippet>103</a>}
 <a href=#104 id=104 data-nosnippet>104</a>
-<a href=#105 id=105 data-nosnippet>105</a><span class="kw">impl </span>Default <span class="kw">for </span>SenseEngine {
-<a href=#106 id=106 data-nosnippet>106</a>    <span class="kw">fn </span>default() -&gt; <span class="self">Self </span>{
-<a href=#107 id=107 data-nosnippet>107</a>        <span class="self">Self</span>::new()
-<a href=#108 id=108 data-nosnippet>108</a>    }
-<a href=#109 id=109 data-nosnippet>109</a>}
-<a href=#110 id=110 data-nosnippet>110</a>
-<a href=#111 id=111 data-nosnippet>111</a><span class="kw">impl </span>SenseEngine {
-<a href=#112 id=112 data-nosnippet>112</a>    <span class="attr">#[must_use]
-<a href=#113 id=113 data-nosnippet>113</a>    </span><span class="kw">pub fn </span>new() -&gt; <span class="self">Self </span>{
-<a href=#114 id=114 data-nosnippet>114</a>        <span class="self">Self </span>{
-<a href=#115 id=115 data-nosnippet>115</a>            cache: Arc::new(MemoryFactCache::new()),
-<a href=#116 id=116 data-nosnippet>116</a>        }
-<a href=#117 id=117 data-nosnippet>117</a>    }
-<a href=#118 id=118 data-nosnippet>118</a>
-<a href=#119 id=119 data-nosnippet>119</a>    <span class="attr">#[must_use]
-<a href=#120 id=120 data-nosnippet>120</a>    </span><span class="kw">pub fn </span>with_cache(cache: Arc&lt;<span class="kw">dyn </span>FactCache&gt;) -&gt; <span class="self">Self </span>{
-<a href=#121 id=121 data-nosnippet>121</a>        <span class="self">Self </span>{ cache }
-<a href=#122 id=122 data-nosnippet>122</a>    }
-<a href=#123 id=123 data-nosnippet>123</a>
-<a href=#124 id=124 data-nosnippet>124</a>    <span class="doccomment">/// Evaluates a request-local dependency projection and comparison.
-<a href=#125 id=125 data-nosnippet>125</a>    ///
-<a href=#126 id=126 data-nosnippet>126</a>    /// # Errors
-<a href=#127 id=127 data-nosnippet>127</a>    ///
-<a href=#128 id=128 data-nosnippet>128</a>    /// Returns an error when fact analysis, deterministic cache publication, or worker execution
-<a href=#129 id=129 data-nosnippet>129</a>    /// fails.
-<a href=#130 id=130 data-nosnippet>130</a>    </span><span class="kw">pub async fn </span>evaluate(
-<a href=#131 id=131 data-nosnippet>131</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#132 id=132 data-nosnippet>132</a>        request: SenseRequest,
-<a href=#133 id=133 data-nosnippet>133</a>        cancel: CancelToken,
-<a href=#134 id=134 data-nosnippet>134</a>    ) -&gt; anyhow::Result&lt;SenseReport&gt; {
-<a href=#135 id=135 data-nosnippet>135</a>        <span class="kw">let </span>cache = Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.cache);
-<a href=#136 id=136 data-nosnippet>136</a>        tokio::task::spawn_blocking(<span class="kw">move </span>|| evaluate_blocking(request, cache.as_ref(), <span class="kw-2">&amp;</span>cancel))
-<a href=#137 id=137 data-nosnippet>137</a>            .<span class="kw">await</span><span class="question-mark">?
-<a href=#138 id=138 data-nosnippet>138</a>    </span>}
-<a href=#139 id=139 data-nosnippet>139</a>}
-<a href=#140 id=140 data-nosnippet>140</a>
-<a href=#141 id=141 data-nosnippet>141</a><span class="kw">fn </span>evaluate_blocking(
-<a href=#142 id=142 data-nosnippet>142</a>    request: SenseRequest,
-<a href=#143 id=143 data-nosnippet>143</a>    cache: <span class="kw-2">&amp;</span><span class="kw">dyn </span>FactCache,
-<a href=#144 id=144 data-nosnippet>144</a>    cancel: <span class="kw-2">&amp;</span>CancelToken,
-<a href=#145 id=145 data-nosnippet>145</a>) -&gt; anyhow::Result&lt;SenseReport&gt; {
-<a href=#146 id=146 data-nosnippet>146</a>    <span class="kw">let </span>started = Instant::now();
-<a href=#147 id=147 data-nosnippet>147</a>    <span class="kw">let </span>parser_options = serde_json::to_vec(<span class="kw-2">&amp;</span>request.options.limits)<span class="question-mark">?</span>;
-<a href=#148 id=148 data-nosnippet>148</a>    <span class="kw">let </span>unique_files = unique_files(<span class="kw-2">&amp;</span>request.before, <span class="kw-2">&amp;</span>request.after, <span class="kw-2">&amp;</span>parser_options);
-<a href=#149 id=149 data-nosnippet>149</a>    <span class="kw">let </span>unique_source_bytes = unique_files
-<a href=#150 id=150 data-nosnippet>150</a>        .files
-<a href=#151 id=151 data-nosnippet>151</a>        .values()
-<a href=#152 id=152 data-nosnippet>152</a>        .map(|file| file.bytes.len())
-<a href=#153 id=153 data-nosnippet>153</a>        .sum::&lt;usize&gt;();
-<a href=#154 id=154 data-nosnippet>154</a>    <span class="kw">let </span>unique_files_analyzed = unique_files.files.len();
-<a href=#155 id=155 data-nosnippet>155</a>    <span class="kw">let </span>cache_before = cache.metadata();
-<a href=#156 id=156 data-nosnippet>156</a>
-<a href=#157 id=157 data-nosnippet>157</a>    <span class="kw">let </span>facts_started = Instant::now();
-<a href=#158 id=158 data-nosnippet>158</a>    <span class="kw">let </span>file_facts = load_facts(
-<a href=#159 id=159 data-nosnippet>159</a>        unique_files.files,
-<a href=#160 id=160 data-nosnippet>160</a>        <span class="kw-2">&amp;</span>request.options.limits,
-<a href=#161 id=161 data-nosnippet>161</a>        <span class="kw-2">&amp;</span>parser_options,
-<a href=#162 id=162 data-nosnippet>162</a>        cache,
-<a href=#163 id=163 data-nosnippet>163</a>        cancel,
-<a href=#164 id=164 data-nosnippet>164</a>    )<span class="question-mark">?</span>;
-<a href=#165 id=165 data-nosnippet>165</a>    <span class="kw">let </span>facts_us = elapsed_us(facts_started.elapsed());
-<a href=#166 id=166 data-nosnippet>166</a>
-<a href=#167 id=167 data-nosnippet>167</a>    <span class="kw">let </span>graph = evaluate_graph(
-<a href=#168 id=168 data-nosnippet>168</a>        <span class="kw-2">&amp;</span>request,
-<a href=#169 id=169 data-nosnippet>169</a>        <span class="kw-2">&amp;</span>file_facts,
-<a href=#170 id=170 data-nosnippet>170</a>        <span class="kw-2">&amp;</span>unique_files.fact_keys,
-<a href=#171 id=171 data-nosnippet>171</a>        <span class="kw-2">&amp;</span>parser_options,
-<a href=#172 id=172 data-nosnippet>172</a>    );
-<a href=#173 id=173 data-nosnippet>173</a>    <span class="prelude-val">Ok</span>(build_report(
-<a href=#174 id=174 data-nosnippet>174</a>        request,
-<a href=#175 id=175 data-nosnippet>175</a>        graph,
-<a href=#176 id=176 data-nosnippet>176</a>        <span class="kw-2">&amp;</span>EvaluationContext {
-<a href=#177 id=177 data-nosnippet>177</a>            started,
-<a href=#178 id=178 data-nosnippet>178</a>            cache_before,
-<a href=#179 id=179 data-nosnippet>179</a>            facts_us,
-<a href=#180 id=180 data-nosnippet>180</a>            unique_files_analyzed,
-<a href=#181 id=181 data-nosnippet>181</a>            unique_source_bytes,
-<a href=#182 id=182 data-nosnippet>182</a>        },
-<a href=#183 id=183 data-nosnippet>183</a>        cache.metadata(),
-<a href=#184 id=184 data-nosnippet>184</a>    ))
-<a href=#185 id=185 data-nosnippet>185</a>}
-<a href=#186 id=186 data-nosnippet>186</a>
-<a href=#187 id=187 data-nosnippet>187</a><span class="kw">struct </span>EvaluationContext {
-<a href=#188 id=188 data-nosnippet>188</a>    started: Instant,
-<a href=#189 id=189 data-nosnippet>189</a>    cache_before: CacheMetadata,
-<a href=#190 id=190 data-nosnippet>190</a>    facts_us: u64,
-<a href=#191 id=191 data-nosnippet>191</a>    unique_files_analyzed: usize,
-<a href=#192 id=192 data-nosnippet>192</a>    unique_source_bytes: usize,
-<a href=#193 id=193 data-nosnippet>193</a>}
-<a href=#194 id=194 data-nosnippet>194</a>
-<a href=#195 id=195 data-nosnippet>195</a><span class="kw">fn </span>build_report(
-<a href=#196 id=196 data-nosnippet>196</a>    request: SenseRequest,
-<a href=#197 id=197 data-nosnippet>197</a>    graph: GraphEvaluation,
-<a href=#198 id=198 data-nosnippet>198</a>    context: <span class="kw-2">&amp;</span>EvaluationContext,
-<a href=#199 id=199 data-nosnippet>199</a>    cache_after: CacheMetadata,
-<a href=#200 id=200 data-nosnippet>200</a>) -&gt; SenseReport {
-<a href=#201 id=201 data-nosnippet>201</a>    <span class="kw">let </span>GraphEvaluation {
-<a href=#202 id=202 data-nosnippet>202</a>        before_projection,
-<a href=#203 id=203 data-nosnippet>203</a>        after_projection,
-<a href=#204 id=204 data-nosnippet>204</a>        introduced_cycles,
-<a href=#205 id=205 data-nosnippet>205</a>        introduced_directory_cycles,
-<a href=#206 id=206 data-nosnippet>206</a>        introduced_duplicates,
-<a href=#207 id=207 data-nosnippet>207</a>        interface_findings,
-<a href=#208 id=208 data-nosnippet>208</a>        findings_truncated,
-<a href=#209 id=209 data-nosnippet>209</a>        dedup_coverage,
-<a href=#210 id=210 data-nosnippet>210</a>        dedup_issues,
-<a href=#211 id=211 data-nosnippet>211</a>        observations,
-<a href=#212 id=212 data-nosnippet>212</a>        resolution_us,
-<a href=#213 id=213 data-nosnippet>213</a>        cycles_us,
-<a href=#214 id=214 data-nosnippet>214</a>        observations_us,
-<a href=#215 id=215 data-nosnippet>215</a>        dedup_us,
-<a href=#216 id=216 data-nosnippet>216</a>    } = graph;
-<a href=#217 id=217 data-nosnippet>217</a>    <span class="kw">let </span>truncation = ReportTruncation {
-<a href=#218 id=218 data-nosnippet>218</a>        findings: findings_truncated,
-<a href=#219 id=219 data-nosnippet>219</a>        observations: observations.truncated,
-<a href=#220 id=220 data-nosnippet>220</a>        impact: observations.impact_truncated,
-<a href=#221 id=221 data-nosnippet>221</a>    };
-<a href=#222 id=222 data-nosnippet>222</a>    <span class="kw">let </span>status = sense_status(StatusInputs {
-<a href=#223 id=223 data-nosnippet>223</a>        before: <span class="kw-2">&amp;</span>before_projection,
-<a href=#224 id=224 data-nosnippet>224</a>        after: <span class="kw-2">&amp;</span>after_projection,
-<a href=#225 id=225 data-nosnippet>225</a>        has_findings: !introduced_cycles.is_empty()
-<a href=#226 id=226 data-nosnippet>226</a>            || !introduced_directory_cycles.is_empty()
-<a href=#227 id=227 data-nosnippet>227</a>            || !introduced_duplicates.is_empty()
-<a href=#228 id=228 data-nosnippet>228</a>            || !interface_findings.is_empty(),
-<a href=#229 id=229 data-nosnippet>229</a>        truncation,
-<a href=#230 id=230 data-nosnippet>230</a>        dedup: <span class="kw-2">&amp;</span>dedup_coverage,
-<a href=#231 id=231 data-nosnippet>231</a>    });
-<a href=#232 id=232 data-nosnippet>232</a>    <span class="kw">let </span>before = graph_summary(
-<a href=#233 id=233 data-nosnippet>233</a>        <span class="kw-2">&amp;</span>request.before,
-<a href=#234 id=234 data-nosnippet>234</a>        <span class="kw-2">&amp;</span>request.go_modules.before,
-<a href=#235 id=235 data-nosnippet>235</a>        before_projection,
-<a href=#236 id=236 data-nosnippet>236</a>        <span class="bool-val">false</span>,
-<a href=#237 id=237 data-nosnippet>237</a>    );
-<a href=#238 id=238 data-nosnippet>238</a>    <span class="kw">let </span>after = graph_summary(
-<a href=#239 id=239 data-nosnippet>239</a>        <span class="kw-2">&amp;</span>request.after,
-<a href=#240 id=240 data-nosnippet>240</a>        <span class="kw-2">&amp;</span>request.go_modules.after,
-<a href=#241 id=241 data-nosnippet>241</a>        after_projection,
-<a href=#242 id=242 data-nosnippet>242</a>        request.options.include_edges,
-<a href=#243 id=243 data-nosnippet>243</a>    );
-<a href=#244 id=244 data-nosnippet>244</a>    <span class="kw">let </span><span class="kw-2">mut </span>issues = report_issues(IssueInputs {
-<a href=#245 id=245 data-nosnippet>245</a>        findings_truncated: truncation.findings,
-<a href=#246 id=246 data-nosnippet>246</a>        observations_truncated: truncation.observations,
-<a href=#247 id=247 data-nosnippet>247</a>        impact_truncated: truncation.impact,
-<a href=#248 id=248 data-nosnippet>248</a>        dedup: <span class="kw-2">&amp;</span>dedup_coverage,
-<a href=#249 id=249 data-nosnippet>249</a>        dedup_issues: <span class="kw-2">&amp;</span>dedup_issues,
-<a href=#250 id=250 data-nosnippet>250</a>        before: <span class="kw-2">&amp;</span>before,
-<a href=#251 id=251 data-nosnippet>251</a>        after: <span class="kw-2">&amp;</span>after,
-<a href=#252 id=252 data-nosnippet>252</a>    });
-<a href=#253 id=253 data-nosnippet>253</a>
-<a href=#254 id=254 data-nosnippet>254</a>    SenseReport {
-<a href=#255 id=255 data-nosnippet>255</a>        status: export_status(status, <span class="kw-2">&amp;</span>after, <span class="kw-2">&amp;mut </span>issues),
-<a href=#256 id=256 data-nosnippet>256</a>        issues,
-<a href=#257 id=257 data-nosnippet>257</a>        introduced_cycles,
-<a href=#258 id=258 data-nosnippet>258</a>        introduced_directory_cycles,
-<a href=#259 id=259 data-nosnippet>259</a>        introduced_duplicates,
-<a href=#260 id=260 data-nosnippet>260</a>        interface_findings,
-<a href=#261 id=261 data-nosnippet>261</a>        documentation_requirements: Vec::new(),
-<a href=#262 id=262 data-nosnippet>262</a>        findings_truncated,
-<a href=#263 id=263 data-nosnippet>263</a>        dedup_coverage,
-<a href=#264 id=264 data-nosnippet>264</a>        documentation_coverage: DocumentationCoverage::default(),
-<a href=#265 id=265 data-nosnippet>265</a>        observations,
-<a href=#266 id=266 data-nosnippet>266</a>        effective_policy: effective_policy(<span class="kw-2">&amp;</span>request.options),
-<a href=#267 id=267 data-nosnippet>267</a>        before,
-<a href=#268 id=268 data-nosnippet>268</a>        after,
-<a href=#269 id=269 data-nosnippet>269</a>        changed_files: request
-<a href=#270 id=270 data-nosnippet>270</a>            .changed_paths
-<a href=#271 id=271 data-nosnippet>271</a>            .len()
-<a href=#272 id=272 data-nosnippet>272</a>            .saturating_add(request.unsupported_changed_files)
-<a href=#273 id=273 data-nosnippet>273</a>            .saturating_add(request.dependency_metadata_changed_files),
-<a href=#274 id=274 data-nosnippet>274</a>        valid_as_of: request.valid_as_of,
-<a href=#275 id=275 data-nosnippet>275</a>        provider: ProviderMetadata::default(),
-<a href=#276 id=276 data-nosnippet>276</a>        timing: SenseTiming {
-<a href=#277 id=277 data-nosnippet>277</a>            total_us: elapsed_us(context.started.elapsed()),
-<a href=#278 id=278 data-nosnippet>278</a>            facts_us: context.facts_us,
-<a href=#279 id=279 data-nosnippet>279</a>            resolution_us,
-<a href=#280 id=280 data-nosnippet>280</a>            cycles_us,
-<a href=#281 id=281 data-nosnippet>281</a>            observations_us,
-<a href=#282 id=282 data-nosnippet>282</a>            dedup_us,
-<a href=#283 id=283 data-nosnippet>283</a>            unique_files_analyzed: context.unique_files_analyzed,
-<a href=#284 id=284 data-nosnippet>284</a>            unique_source_bytes: context.unique_source_bytes,
-<a href=#285 id=285 data-nosnippet>285</a>            ..SenseTiming::default()
-<a href=#286 id=286 data-nosnippet>286</a>        },
-<a href=#287 id=287 data-nosnippet>287</a>        cache: metadata_delta(<span class="kw-2">&amp;</span>context.cache_before, cache_after),
-<a href=#288 id=288 data-nosnippet>288</a>    }
-<a href=#289 id=289 data-nosnippet>289</a>}
-<a href=#290 id=290 data-nosnippet>290</a>
-<a href=#291 id=291 data-nosnippet>291</a><span class="kw">fn </span>export_status(
-<a href=#292 id=292 data-nosnippet>292</a>    status: SenseStatus,
-<a href=#293 id=293 data-nosnippet>293</a>    after: <span class="kw-2">&amp;</span>GraphViewSummary,
-<a href=#294 id=294 data-nosnippet>294</a>    issues: <span class="kw-2">&amp;mut </span>Vec&lt;SenseIssue&gt;,
-<a href=#295 id=295 data-nosnippet>295</a>) -&gt; SenseStatus {
-<a href=#296 id=296 data-nosnippet>296</a>    <span class="kw">if </span>after
-<a href=#297 id=297 data-nosnippet>297</a>        .graph
-<a href=#298 id=298 data-nosnippet>298</a>        .as_ref()
-<a href=#299 id=299 data-nosnippet>299</a>        .is_some_and(<span class="kw">super</span>::export::GraphExport::truncated)
-<a href=#300 id=300 data-nosnippet>300</a>    {
-<a href=#301 id=301 data-nosnippet>301</a>        issues.push(SenseIssue::new(
-<a href=#302 id=302 data-nosnippet>302</a>            <span class="string">"output_truncated"</span>,
-<a href=#303 id=303 data-nosnippet>303</a>            <span class="string">"sense graph exceeded the output byte bound"</span>,
-<a href=#304 id=304 data-nosnippet>304</a>        ));
-<a href=#305 id=305 data-nosnippet>305</a>        SenseStatus::Incomplete
-<a href=#306 id=306 data-nosnippet>306</a>    } <span class="kw">else </span>{
-<a href=#307 id=307 data-nosnippet>307</a>        status
-<a href=#308 id=308 data-nosnippet>308</a>    }
-<a href=#309 id=309 data-nosnippet>309</a>}
-<a href=#310 id=310 data-nosnippet>310</a>
-<a href=#311 id=311 data-nosnippet>311</a><span class="kw">struct </span>GraphEvaluation {
-<a href=#312 id=312 data-nosnippet>312</a>    before_projection: Projection,
-<a href=#313 id=313 data-nosnippet>313</a>    after_projection: Projection,
-<a href=#314 id=314 data-nosnippet>314</a>    introduced_cycles: Vec&lt;IntroducedCycle&gt;,
-<a href=#315 id=315 data-nosnippet>315</a>    introduced_directory_cycles: Vec&lt;IntroducedDirectoryCycle&gt;,
-<a href=#316 id=316 data-nosnippet>316</a>    introduced_duplicates: Vec&lt;IntroducedDuplicate&gt;,
-<a href=#317 id=317 data-nosnippet>317</a>    interface_findings: Vec&lt;InterfaceFinding&gt;,
-<a href=#318 id=318 data-nosnippet>318</a>    findings_truncated: bool,
-<a href=#319 id=319 data-nosnippet>319</a>    dedup_coverage: DedupCoverage,
-<a href=#320 id=320 data-nosnippet>320</a>    dedup_issues: Vec&lt;SenseIssue&gt;,
-<a href=#321 id=321 data-nosnippet>321</a>    observations: SenseObservations,
-<a href=#322 id=322 data-nosnippet>322</a>    resolution_us: u64,
-<a href=#323 id=323 data-nosnippet>323</a>    cycles_us: u64,
-<a href=#324 id=324 data-nosnippet>324</a>    observations_us: u64,
-<a href=#325 id=325 data-nosnippet>325</a>    dedup_us: u64,
-<a href=#326 id=326 data-nosnippet>326</a>}
-<a href=#327 id=327 data-nosnippet>327</a>
-<a href=#328 id=328 data-nosnippet>328</a><span class="kw">fn </span>evaluate_graph(
-<a href=#329 id=329 data-nosnippet>329</a>    request: <span class="kw-2">&amp;</span>SenseRequest,
-<a href=#330 id=330 data-nosnippet>330</a>    file_facts: <span class="kw-2">&amp;</span>facts::FactMap,
-<a href=#331 id=331 data-nosnippet>331</a>    fact_keys: <span class="kw-2">&amp;</span>FactKeyLookup,
-<a href=#332 id=332 data-nosnippet>332</a>    parser_options: <span class="kw-2">&amp;</span>[u8],
-<a href=#333 id=333 data-nosnippet>333</a>) -&gt; GraphEvaluation {
-<a href=#334 id=334 data-nosnippet>334</a>    <span class="kw">let </span>resolution_started = Instant::now();
-<a href=#335 id=335 data-nosnippet>335</a>    <span class="kw">let </span>(<span class="kw-2">mut </span>before_projection, <span class="kw-2">mut </span>after_projection, logical_changed_paths) =
-<a href=#336 id=336 data-nosnippet>336</a>        resolver::project_pair(resolver::PairInput {
-<a href=#337 id=337 data-nosnippet>337</a>            before: <span class="kw-2">&amp;</span>request.before,
-<a href=#338 id=338 data-nosnippet>338</a>            after: <span class="kw-2">&amp;</span>request.after,
-<a href=#339 id=339 data-nosnippet>339</a>            file_facts,
-<a href=#340 id=340 data-nosnippet>340</a>            parser_options,
-<a href=#341 id=341 data-nosnippet>341</a>            interface_paths: <span class="kw-2">&amp;</span>request.changed_paths,
-<a href=#342 id=342 data-nosnippet>342</a>            go_modules: <span class="kw-2">&amp;</span>request.go_modules,
-<a href=#343 id=343 data-nosnippet>343</a>        });
-<a href=#344 id=344 data-nosnippet>344</a>    add_unsupported_coverage(<span class="kw-2">&amp;mut </span>before_projection, request.before_unsupported_files);
-<a href=#345 id=345 data-nosnippet>345</a>    add_unsupported_coverage(<span class="kw-2">&amp;mut </span>after_projection, request.after_unsupported_files);
-<a href=#346 id=346 data-nosnippet>346</a>    <span class="kw">let </span>resolution_us = elapsed_us(resolution_started.elapsed());
-<a href=#347 id=347 data-nosnippet>347</a>    <span class="kw">let </span>views_match = request.before.id() == request.after.id()
-<a href=#348 id=348 data-nosnippet>348</a>        &amp;&amp; request.go_modules.before == request.go_modules.after;
-<a href=#349 id=349 data-nosnippet>349</a>    <span class="kw">let </span>continuity = <span class="kw">if </span>views_match {
-<a href=#350 id=350 data-nosnippet>350</a>        BTreeMap::new()
-<a href=#351 id=351 data-nosnippet>351</a>    } <span class="kw">else </span>{
-<a href=#352 id=352 data-nosnippet>352</a>        exact_path_continuity(<span class="kw-2">&amp;</span>request.before, <span class="kw-2">&amp;</span>request.after)
-<a href=#353 id=353 data-nosnippet>353</a>    };
-<a href=#354 id=354 data-nosnippet>354</a>    <span class="kw">let </span>cycles_started = Instant::now();
-<a href=#355 id=355 data-nosnippet>355</a>    <span class="kw">let </span>canonical_before =
-<a href=#356 id=356 data-nosnippet>356</a>        (!continuity.is_empty()).then(|| canonicalize(<span class="kw-2">&amp;</span>before_projection, <span class="kw-2">&amp;</span>continuity));
-<a href=#357 id=357 data-nosnippet>357</a>    <span class="kw">let </span>comparison_before = canonical_before.as_ref().unwrap_or(<span class="kw-2">&amp;</span>before_projection);
-<a href=#358 id=358 data-nosnippet>358</a>    <span class="kw">let </span><span class="kw-2">mut </span>introduced_cycles = <span class="kw">if </span>views_match {
-<a href=#359 id=359 data-nosnippet>359</a>        Vec::new()
-<a href=#360 id=360 data-nosnippet>360</a>    } <span class="kw">else </span>{
-<a href=#361 id=361 data-nosnippet>361</a>        introduced_cycles(
-<a href=#362 id=362 data-nosnippet>362</a>            comparison_before,
-<a href=#363 id=363 data-nosnippet>363</a>            <span class="kw-2">&amp;</span>after_projection,
-<a href=#364 id=364 data-nosnippet>364</a>            request.options.block_structural_cycles,
-<a href=#365 id=365 data-nosnippet>365</a>        )
-<a href=#366 id=366 data-nosnippet>366</a>    };
-<a href=#367 id=367 data-nosnippet>367</a>    <span class="kw">let </span>cycle_count = introduced_cycles.len();
-<a href=#368 id=368 data-nosnippet>368</a>    introduced_cycles.truncate(MAX_SENSE_FINDINGS);
-<a href=#369 id=369 data-nosnippet>369</a>    <span class="kw">let </span><span class="kw-2">mut </span>introduced_directory_cycles =
-<a href=#370 id=370 data-nosnippet>370</a>        collect_directory_cycles(views_match, request, <span class="kw-2">&amp;</span>before_projection, <span class="kw-2">&amp;</span>after_projection);
-<a href=#371 id=371 data-nosnippet>371</a>    <span class="kw">let </span>directory_cycle_count = introduced_directory_cycles.len();
-<a href=#372 id=372 data-nosnippet>372</a>    <span class="kw">let </span>directory_cycle_budget = MAX_SENSE_FINDINGS.saturating_sub(introduced_cycles.len());
-<a href=#373 id=373 data-nosnippet>373</a>    introduced_directory_cycles.truncate(directory_cycle_budget);
-<a href=#374 id=374 data-nosnippet>374</a>    <span class="kw">let </span>cycles_us = elapsed_us(cycles_started.elapsed());
-<a href=#375 id=375 data-nosnippet>375</a>    <span class="kw">let </span>observations_started = Instant::now();
-<a href=#376 id=376 data-nosnippet>376</a>    <span class="kw">let </span>metrics = collect_metrics(
-<a href=#377 id=377 data-nosnippet>377</a>        request,
-<a href=#378 id=378 data-nosnippet>378</a>        comparison_before,
-<a href=#379 id=379 data-nosnippet>379</a>        <span class="kw-2">&amp;</span>after_projection,
-<a href=#380 id=380 data-nosnippet>380</a>        <span class="kw-2">&amp;</span>logical_changed_paths,
-<a href=#381 id=381 data-nosnippet>381</a>        <span class="kw-2">&amp;</span>continuity,
-<a href=#382 id=382 data-nosnippet>382</a>    );
-<a href=#383 id=383 data-nosnippet>383</a>    <span class="kw">let </span>observations_us = elapsed_us(observations_started.elapsed());
-<a href=#384 id=384 data-nosnippet>384</a>    <span class="kw">let </span>dedup_started = Instant::now();
-<a href=#385 id=385 data-nosnippet>385</a>    <span class="kw">let </span><span class="kw-2">mut </span>dedup = dedup::introduced_duplicates(DedupInputs {
-<a href=#386 id=386 data-nosnippet>386</a>        before: <span class="kw-2">&amp;</span>request.before,
-<a href=#387 id=387 data-nosnippet>387</a>        after: <span class="kw-2">&amp;</span>request.after,
-<a href=#388 id=388 data-nosnippet>388</a>        file_facts,
-<a href=#389 id=389 data-nosnippet>389</a>        fact_keys,
-<a href=#390 id=390 data-nosnippet>390</a>        changed_paths: <span class="kw-2">&amp;</span>request.changed_paths,
-<a href=#391 id=391 data-nosnippet>391</a>        continuity: <span class="kw-2">&amp;</span>continuity,
-<a href=#392 id=392 data-nosnippet>392</a>        minimum_identical_bytes: request.options.minimum_identical_bytes,
-<a href=#393 id=393 data-nosnippet>393</a>        finding_limit: directory_cycle_budget.saturating_sub(introduced_directory_cycles.len()),
-<a href=#394 id=394 data-nosnippet>394</a>    });
-<a href=#395 id=395 data-nosnippet>395</a>    <span class="kw">let </span>dedup_us = elapsed_us(dedup_started.elapsed());
-<a href=#396 id=396 data-nosnippet>396</a>    <span class="kw">let </span><span class="kw-2">mut </span>interface_findings = metrics.interface_findings;
-<a href=#397 id=397 data-nosnippet>397</a>    <span class="kw">let </span>interface_count = interface_findings.len();
-<a href=#398 id=398 data-nosnippet>398</a>    <span class="kw">let </span>interface_budget = directory_cycle_budget
-<a href=#399 id=399 data-nosnippet>399</a>        .saturating_sub(introduced_directory_cycles.len())
-<a href=#400 id=400 data-nosnippet>400</a>        .saturating_sub(dedup.findings.len());
-<a href=#401 id=401 data-nosnippet>401</a>    interface_findings.truncate(interface_budget);
-<a href=#402 id=402 data-nosnippet>402</a>    <span class="kw">let </span>findings_truncated = cycle_count &gt; MAX_SENSE_FINDINGS
-<a href=#403 id=403 data-nosnippet>403</a>        || directory_cycle_count &gt; directory_cycle_budget
-<a href=#404 id=404 data-nosnippet>404</a>        || dedup.findings_truncated
-<a href=#405 id=405 data-nosnippet>405</a>        || interface_count &gt; interface_budget;
-<a href=#406 id=406 data-nosnippet>406</a>    GraphEvaluation {
-<a href=#407 id=407 data-nosnippet>407</a>        before_projection,
-<a href=#408 id=408 data-nosnippet>408</a>        after_projection,
-<a href=#409 id=409 data-nosnippet>409</a>        introduced_cycles,
-<a href=#410 id=410 data-nosnippet>410</a>        introduced_directory_cycles,
-<a href=#411 id=411 data-nosnippet>411</a>        introduced_duplicates: std::mem::take(<span class="kw-2">&amp;mut </span>dedup.findings),
-<a href=#412 id=412 data-nosnippet>412</a>        interface_findings,
-<a href=#413 id=413 data-nosnippet>413</a>        findings_truncated,
-<a href=#414 id=414 data-nosnippet>414</a>        dedup_coverage: dedup.coverage,
-<a href=#415 id=415 data-nosnippet>415</a>        dedup_issues: dedup.issues,
-<a href=#416 id=416 data-nosnippet>416</a>        observations: metrics.observations,
-<a href=#417 id=417 data-nosnippet>417</a>        resolution_us,
-<a href=#418 id=418 data-nosnippet>418</a>        cycles_us,
-<a href=#419 id=419 data-nosnippet>419</a>        observations_us,
-<a href=#420 id=420 data-nosnippet>420</a>        dedup_us,
-<a href=#421 id=421 data-nosnippet>421</a>    }
-<a href=#422 id=422 data-nosnippet>422</a>}
-<a href=#423 id=423 data-nosnippet>423</a>
-<a href=#424 id=424 data-nosnippet>424</a><span class="kw">fn </span>collect_directory_cycles(
-<a href=#425 id=425 data-nosnippet>425</a>    views_match: bool,
-<a href=#426 id=426 data-nosnippet>426</a>    request: <span class="kw-2">&amp;</span>SenseRequest,
-<a href=#427 id=427 data-nosnippet>427</a>    before: <span class="kw-2">&amp;</span>Projection,
-<a href=#428 id=428 data-nosnippet>428</a>    after: <span class="kw-2">&amp;</span>Projection,
-<a href=#429 id=429 data-nosnippet>429</a>) -&gt; Vec&lt;IntroducedDirectoryCycle&gt; {
-<a href=#430 id=430 data-nosnippet>430</a>    <span class="kw">if </span>views_match || !request.options.block_directory_cycles {
-<a href=#431 id=431 data-nosnippet>431</a>        <span class="kw">return </span>Vec::new();
-<a href=#432 id=432 data-nosnippet>432</a>    }
-<a href=#433 id=433 data-nosnippet>433</a>    directory_cycles::introduced_directory_cycles(before, after)
-<a href=#434 id=434 data-nosnippet>434</a>}
-<a href=#435 id=435 data-nosnippet>435</a>
-<a href=#436 id=436 data-nosnippet>436</a><span class="kw">fn </span>collect_metrics(
-<a href=#437 id=437 data-nosnippet>437</a>    request: <span class="kw-2">&amp;</span>SenseRequest,
-<a href=#438 id=438 data-nosnippet>438</a>    before: <span class="kw-2">&amp;</span>Projection,
-<a href=#439 id=439 data-nosnippet>439</a>    after: <span class="kw-2">&amp;</span>Projection,
-<a href=#440 id=440 data-nosnippet>440</a>    changed_paths: <span class="kw-2">&amp;</span>BTreeSet&lt;RepoPath&gt;,
-<a href=#441 id=441 data-nosnippet>441</a>    continuity: <span class="kw-2">&amp;</span>BTreeMap&lt;RepoPath, RepoPath&gt;,
-<a href=#442 id=442 data-nosnippet>442</a>) -&gt; metrics::MetricResults {
-<a href=#443 id=443 data-nosnippet>443</a>    <span class="kw">let </span><span class="kw-2">mut </span>results = metrics::collect(metrics::MetricInputs {
-<a href=#444 id=444 data-nosnippet>444</a>        before,
-<a href=#445 id=445 data-nosnippet>445</a>        after,
-<a href=#446 id=446 data-nosnippet>446</a>        changed_paths,
-<a href=#447 id=447 data-nosnippet>447</a>        continuity,
-<a href=#448 id=448 data-nosnippet>448</a>        high_impact_threshold: request.options.high_impact_threshold,
-<a href=#449 id=449 data-nosnippet>449</a>        important_max_dependency_targets: request.options.important_max_dependency_targets,
-<a href=#450 id=450 data-nosnippet>450</a>        max_dependency_targets: request.options.max_dependency_targets,
-<a href=#451 id=451 data-nosnippet>451</a>        max_edge_selectors: request.options.max_edge_selectors,
-<a href=#452 id=452 data-nosnippet>452</a>        max_module_exports: request.options.max_module_exports,
-<a href=#453 id=453 data-nosnippet>453</a>        max_shape_members: request.options.max_shape_members,
-<a href=#454 id=454 data-nosnippet>454</a>    });
-<a href=#455 id=455 data-nosnippet>455</a>    <span class="kw">if </span>request.before.id() != request.after.id()
-<a href=#456 id=456 data-nosnippet>456</a>        || request.go_modules.before != request.go_modules.after
-<a href=#457 id=457 data-nosnippet>457</a>    {
-<a href=#458 id=458 data-nosnippet>458</a>        <span class="kw">let </span>drag = drag::collect(DragInputs {
-<a href=#459 id=459 data-nosnippet>459</a>            before,
-<a href=#460 id=460 data-nosnippet>460</a>            after,
-<a href=#461 id=461 data-nosnippet>461</a>            before_snapshot: <span class="kw-2">&amp;</span>request.before,
-<a href=#462 id=462 data-nosnippet>462</a>            after_snapshot: <span class="kw-2">&amp;</span>request.after,
-<a href=#463 id=463 data-nosnippet>463</a>            changed_paths,
-<a href=#464 id=464 data-nosnippet>464</a>            continuity,
-<a href=#465 id=465 data-nosnippet>465</a>            important_fan_in: request.options.high_impact_threshold,
-<a href=#466 id=466 data-nosnippet>466</a>            important_max_file_lines: request.options.important_max_file_lines,
-<a href=#467 id=467 data-nosnippet>467</a>            important_max_dependency_targets: request.options.important_max_dependency_targets,
-<a href=#468 id=468 data-nosnippet>468</a>            max_reachable_dependents: request.options.max_reachable_dependents,
-<a href=#469 id=469 data-nosnippet>469</a>        });
-<a href=#470 id=470 data-nosnippet>470</a>        results.observations.impact_truncated |= drag.impact_truncated;
-<a href=#471 id=471 data-nosnippet>471</a>        results.interface_findings.extend(drag.findings);
-<a href=#472 id=472 data-nosnippet>472</a>        results.interface_findings.sort();
-<a href=#473 id=473 data-nosnippet>473</a>    }
-<a href=#474 id=474 data-nosnippet>474</a>    results
-<a href=#475 id=475 data-nosnippet>475</a>}
-<a href=#476 id=476 data-nosnippet>476</a>
-<a href=#477 id=477 data-nosnippet>477</a><span class="kw">fn </span>add_unsupported_coverage(projection: <span class="kw-2">&amp;mut </span>Projection, files: usize) {
-<a href=#478 id=478 data-nosnippet>478</a>    projection.coverage.files = projection.coverage.files.saturating_add(files);
-<a href=#479 id=479 data-nosnippet>479</a>    projection.coverage.unsupported_files =
-<a href=#480 id=480 data-nosnippet>480</a>        projection.coverage.unsupported_files.saturating_add(files);
-<a href=#481 id=481 data-nosnippet>481</a>    projection.interface_coverage.files = projection.interface_coverage.files.saturating_add(files);
-<a href=#482 id=482 data-nosnippet>482</a>    projection.interface_coverage.unsupported_files = projection
-<a href=#483 id=483 data-nosnippet>483</a>        .interface_coverage
-<a href=#484 id=484 data-nosnippet>484</a>        .unsupported_files
-<a href=#485 id=485 data-nosnippet>485</a>        .saturating_add(files);
-<a href=#486 id=486 data-nosnippet>486</a>}
-<a href=#487 id=487 data-nosnippet>487</a>
-<a href=#488 id=488 data-nosnippet>488</a><span class="attr">#[derive(Clone, Copy)]
-<a href=#489 id=489 data-nosnippet>489</a></span><span class="kw">struct </span>IssueInputs&lt;<span class="lifetime">'a</span>&gt; {
-<a href=#490 id=490 data-nosnippet>490</a>    findings_truncated: bool,
-<a href=#491 id=491 data-nosnippet>491</a>    observations_truncated: bool,
-<a href=#492 id=492 data-nosnippet>492</a>    impact_truncated: bool,
-<a href=#493 id=493 data-nosnippet>493</a>    dedup: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>DedupCoverage,
-<a href=#494 id=494 data-nosnippet>494</a>    dedup_issues: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>[SenseIssue],
-<a href=#495 id=495 data-nosnippet>495</a>    before: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>GraphViewSummary,
-<a href=#496 id=496 data-nosnippet>496</a>    after: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>GraphViewSummary,
-<a href=#497 id=497 data-nosnippet>497</a>}
-<a href=#498 id=498 data-nosnippet>498</a>
-<a href=#499 id=499 data-nosnippet>499</a><span class="kw">fn </span>report_issues(inputs: IssueInputs&lt;<span class="lifetime">'_</span>&gt;) -&gt; Vec&lt;SenseIssue&gt; {
-<a href=#500 id=500 data-nosnippet>500</a>    <span class="kw">let </span><span class="kw-2">mut </span>issues = Vec::new();
-<a href=#501 id=501 data-nosnippet>501</a>    <span class="kw">if </span>inputs.findings_truncated {
-<a href=#502 id=502 data-nosnippet>502</a>        issues.push(SenseIssue::new(
-<a href=#503 id=503 data-nosnippet>503</a>            <span class="string">"findings_truncated"</span>,
-<a href=#504 id=504 data-nosnippet>504</a>            <span class="string">"sense findings exceeded the report bound"</span>,
-<a href=#505 id=505 data-nosnippet>505</a>        ));
-<a href=#506 id=506 data-nosnippet>506</a>    }
-<a href=#507 id=507 data-nosnippet>507</a>    <span class="kw">if </span>inputs.observations_truncated {
+<a href=#105 id=105 data-nosnippet>105</a><span class="kw">pub struct </span>SenseEngine {
+<a href=#106 id=106 data-nosnippet>106</a>    cache: Arc&lt;<span class="kw">dyn </span>FactCache&gt;,
+<a href=#107 id=107 data-nosnippet>107</a>}
+<a href=#108 id=108 data-nosnippet>108</a>
+<a href=#109 id=109 data-nosnippet>109</a><span class="kw">impl </span>Default <span class="kw">for </span>SenseEngine {
+<a href=#110 id=110 data-nosnippet>110</a>    <span class="kw">fn </span>default() -&gt; <span class="self">Self </span>{
+<a href=#111 id=111 data-nosnippet>111</a>        <span class="self">Self</span>::new()
+<a href=#112 id=112 data-nosnippet>112</a>    }
+<a href=#113 id=113 data-nosnippet>113</a>}
+<a href=#114 id=114 data-nosnippet>114</a>
+<a href=#115 id=115 data-nosnippet>115</a><span class="kw">impl </span>SenseEngine {
+<a href=#116 id=116 data-nosnippet>116</a>    <span class="attr">#[must_use]
+<a href=#117 id=117 data-nosnippet>117</a>    </span><span class="kw">pub fn </span>new() -&gt; <span class="self">Self </span>{
+<a href=#118 id=118 data-nosnippet>118</a>        <span class="self">Self </span>{
+<a href=#119 id=119 data-nosnippet>119</a>            cache: Arc::new(MemoryFactCache::new()),
+<a href=#120 id=120 data-nosnippet>120</a>        }
+<a href=#121 id=121 data-nosnippet>121</a>    }
+<a href=#122 id=122 data-nosnippet>122</a>
+<a href=#123 id=123 data-nosnippet>123</a>    <span class="attr">#[must_use]
+<a href=#124 id=124 data-nosnippet>124</a>    </span><span class="kw">pub fn </span>with_cache(cache: Arc&lt;<span class="kw">dyn </span>FactCache&gt;) -&gt; <span class="self">Self </span>{
+<a href=#125 id=125 data-nosnippet>125</a>        <span class="self">Self </span>{ cache }
+<a href=#126 id=126 data-nosnippet>126</a>    }
+<a href=#127 id=127 data-nosnippet>127</a>
+<a href=#128 id=128 data-nosnippet>128</a>    <span class="doccomment">/// Evaluates a request-local dependency projection and comparison.
+<a href=#129 id=129 data-nosnippet>129</a>    ///
+<a href=#130 id=130 data-nosnippet>130</a>    /// # Errors
+<a href=#131 id=131 data-nosnippet>131</a>    ///
+<a href=#132 id=132 data-nosnippet>132</a>    /// Returns an error when fact analysis, deterministic cache publication, or worker execution
+<a href=#133 id=133 data-nosnippet>133</a>    /// fails.
+<a href=#134 id=134 data-nosnippet>134</a>    </span><span class="kw">pub async fn </span>evaluate(
+<a href=#135 id=135 data-nosnippet>135</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
+<a href=#136 id=136 data-nosnippet>136</a>        request: SenseRequest,
+<a href=#137 id=137 data-nosnippet>137</a>        cancel: CancelToken,
+<a href=#138 id=138 data-nosnippet>138</a>    ) -&gt; anyhow::Result&lt;SenseReport&gt; {
+<a href=#139 id=139 data-nosnippet>139</a>        <span class="kw">let </span>cache = Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.cache);
+<a href=#140 id=140 data-nosnippet>140</a>        tokio::task::spawn_blocking(<span class="kw">move </span>|| evaluate_blocking(request, cache.as_ref(), <span class="kw-2">&amp;</span>cancel))
+<a href=#141 id=141 data-nosnippet>141</a>            .<span class="kw">await</span><span class="question-mark">?
+<a href=#142 id=142 data-nosnippet>142</a>    </span>}
+<a href=#143 id=143 data-nosnippet>143</a>}
+<a href=#144 id=144 data-nosnippet>144</a>
+<a href=#145 id=145 data-nosnippet>145</a><span class="kw">fn </span>evaluate_blocking(
+<a href=#146 id=146 data-nosnippet>146</a>    request: SenseRequest,
+<a href=#147 id=147 data-nosnippet>147</a>    cache: <span class="kw-2">&amp;</span><span class="kw">dyn </span>FactCache,
+<a href=#148 id=148 data-nosnippet>148</a>    cancel: <span class="kw-2">&amp;</span>CancelToken,
+<a href=#149 id=149 data-nosnippet>149</a>) -&gt; anyhow::Result&lt;SenseReport&gt; {
+<a href=#150 id=150 data-nosnippet>150</a>    <span class="kw">let </span>started = Instant::now();
+<a href=#151 id=151 data-nosnippet>151</a>    <span class="kw">let </span>parser_options = serde_json::to_vec(<span class="kw-2">&amp;</span>request.options.limits)<span class="question-mark">?</span>;
+<a href=#152 id=152 data-nosnippet>152</a>    <span class="kw">let </span>unique_files = unique_files(<span class="kw-2">&amp;</span>request.before, <span class="kw-2">&amp;</span>request.after, <span class="kw-2">&amp;</span>parser_options);
+<a href=#153 id=153 data-nosnippet>153</a>    <span class="kw">let </span>unique_source_bytes = unique_files
+<a href=#154 id=154 data-nosnippet>154</a>        .files
+<a href=#155 id=155 data-nosnippet>155</a>        .values()
+<a href=#156 id=156 data-nosnippet>156</a>        .map(|file| file.bytes.len())
+<a href=#157 id=157 data-nosnippet>157</a>        .sum::&lt;usize&gt;();
+<a href=#158 id=158 data-nosnippet>158</a>    <span class="kw">let </span>unique_files_analyzed = unique_files.files.len();
+<a href=#159 id=159 data-nosnippet>159</a>    <span class="kw">let </span>cache_before = cache.metadata();
+<a href=#160 id=160 data-nosnippet>160</a>
+<a href=#161 id=161 data-nosnippet>161</a>    <span class="kw">let </span>facts_started = Instant::now();
+<a href=#162 id=162 data-nosnippet>162</a>    <span class="kw">let </span>file_facts = load_facts(
+<a href=#163 id=163 data-nosnippet>163</a>        unique_files.files,
+<a href=#164 id=164 data-nosnippet>164</a>        <span class="kw-2">&amp;</span>request.options.limits,
+<a href=#165 id=165 data-nosnippet>165</a>        <span class="kw-2">&amp;</span>parser_options,
+<a href=#166 id=166 data-nosnippet>166</a>        cache,
+<a href=#167 id=167 data-nosnippet>167</a>        cancel,
+<a href=#168 id=168 data-nosnippet>168</a>    )<span class="question-mark">?</span>;
+<a href=#169 id=169 data-nosnippet>169</a>    <span class="kw">let </span>facts_us = elapsed_us(facts_started.elapsed());
+<a href=#170 id=170 data-nosnippet>170</a>
+<a href=#171 id=171 data-nosnippet>171</a>    <span class="kw">let </span>graph = evaluate_graph(
+<a href=#172 id=172 data-nosnippet>172</a>        <span class="kw-2">&amp;</span>request,
+<a href=#173 id=173 data-nosnippet>173</a>        <span class="kw-2">&amp;</span>file_facts,
+<a href=#174 id=174 data-nosnippet>174</a>        <span class="kw-2">&amp;</span>unique_files.fact_keys,
+<a href=#175 id=175 data-nosnippet>175</a>        <span class="kw-2">&amp;</span>parser_options,
+<a href=#176 id=176 data-nosnippet>176</a>    );
+<a href=#177 id=177 data-nosnippet>177</a>    <span class="prelude-val">Ok</span>(build_report(
+<a href=#178 id=178 data-nosnippet>178</a>        request,
+<a href=#179 id=179 data-nosnippet>179</a>        graph,
+<a href=#180 id=180 data-nosnippet>180</a>        <span class="kw-2">&amp;</span>EvaluationContext {
+<a href=#181 id=181 data-nosnippet>181</a>            started,
+<a href=#182 id=182 data-nosnippet>182</a>            cache_before,
+<a href=#183 id=183 data-nosnippet>183</a>            facts_us,
+<a href=#184 id=184 data-nosnippet>184</a>            unique_files_analyzed,
+<a href=#185 id=185 data-nosnippet>185</a>            unique_source_bytes,
+<a href=#186 id=186 data-nosnippet>186</a>        },
+<a href=#187 id=187 data-nosnippet>187</a>        cache.metadata(),
+<a href=#188 id=188 data-nosnippet>188</a>    ))
+<a href=#189 id=189 data-nosnippet>189</a>}
+<a href=#190 id=190 data-nosnippet>190</a>
+<a href=#191 id=191 data-nosnippet>191</a><span class="kw">struct </span>EvaluationContext {
+<a href=#192 id=192 data-nosnippet>192</a>    started: Instant,
+<a href=#193 id=193 data-nosnippet>193</a>    cache_before: CacheMetadata,
+<a href=#194 id=194 data-nosnippet>194</a>    facts_us: u64,
+<a href=#195 id=195 data-nosnippet>195</a>    unique_files_analyzed: usize,
+<a href=#196 id=196 data-nosnippet>196</a>    unique_source_bytes: usize,
+<a href=#197 id=197 data-nosnippet>197</a>}
+<a href=#198 id=198 data-nosnippet>198</a>
+<a href=#199 id=199 data-nosnippet>199</a><span class="kw">fn </span>build_report(
+<a href=#200 id=200 data-nosnippet>200</a>    request: SenseRequest,
+<a href=#201 id=201 data-nosnippet>201</a>    graph: GraphEvaluation,
+<a href=#202 id=202 data-nosnippet>202</a>    context: <span class="kw-2">&amp;</span>EvaluationContext,
+<a href=#203 id=203 data-nosnippet>203</a>    cache_after: CacheMetadata,
+<a href=#204 id=204 data-nosnippet>204</a>) -&gt; SenseReport {
+<a href=#205 id=205 data-nosnippet>205</a>    <span class="kw">let </span>GraphEvaluation {
+<a href=#206 id=206 data-nosnippet>206</a>        before_projection,
+<a href=#207 id=207 data-nosnippet>207</a>        after_projection,
+<a href=#208 id=208 data-nosnippet>208</a>        introduced_cycles,
+<a href=#209 id=209 data-nosnippet>209</a>        introduced_directory_cycles,
+<a href=#210 id=210 data-nosnippet>210</a>        introduced_duplicates,
+<a href=#211 id=211 data-nosnippet>211</a>        interface_findings,
+<a href=#212 id=212 data-nosnippet>212</a>        findings_truncated,
+<a href=#213 id=213 data-nosnippet>213</a>        dedup_coverage,
+<a href=#214 id=214 data-nosnippet>214</a>        dedup_issues,
+<a href=#215 id=215 data-nosnippet>215</a>        observations,
+<a href=#216 id=216 data-nosnippet>216</a>        resolution_us,
+<a href=#217 id=217 data-nosnippet>217</a>        cycles_us,
+<a href=#218 id=218 data-nosnippet>218</a>        observations_us,
+<a href=#219 id=219 data-nosnippet>219</a>        dedup_us,
+<a href=#220 id=220 data-nosnippet>220</a>    } = graph;
+<a href=#221 id=221 data-nosnippet>221</a>    <span class="kw">let </span>truncation = ReportTruncation {
+<a href=#222 id=222 data-nosnippet>222</a>        findings: findings_truncated,
+<a href=#223 id=223 data-nosnippet>223</a>        observations: observations.truncated,
+<a href=#224 id=224 data-nosnippet>224</a>        impact: observations.impact_truncated,
+<a href=#225 id=225 data-nosnippet>225</a>    };
+<a href=#226 id=226 data-nosnippet>226</a>    <span class="kw">let </span>status = sense_status(StatusInputs {
+<a href=#227 id=227 data-nosnippet>227</a>        before: <span class="kw-2">&amp;</span>before_projection,
+<a href=#228 id=228 data-nosnippet>228</a>        after: <span class="kw-2">&amp;</span>after_projection,
+<a href=#229 id=229 data-nosnippet>229</a>        has_findings: !introduced_cycles.is_empty()
+<a href=#230 id=230 data-nosnippet>230</a>            || !introduced_directory_cycles.is_empty()
+<a href=#231 id=231 data-nosnippet>231</a>            || !introduced_duplicates.is_empty()
+<a href=#232 id=232 data-nosnippet>232</a>            || !interface_findings.is_empty(),
+<a href=#233 id=233 data-nosnippet>233</a>        truncation,
+<a href=#234 id=234 data-nosnippet>234</a>        dedup: <span class="kw-2">&amp;</span>dedup_coverage,
+<a href=#235 id=235 data-nosnippet>235</a>    });
+<a href=#236 id=236 data-nosnippet>236</a>    <span class="kw">let </span>before = graph_summary(
+<a href=#237 id=237 data-nosnippet>237</a>        <span class="kw-2">&amp;</span>request.before,
+<a href=#238 id=238 data-nosnippet>238</a>        <span class="kw-2">&amp;</span>request.go_modules.before,
+<a href=#239 id=239 data-nosnippet>239</a>        before_projection,
+<a href=#240 id=240 data-nosnippet>240</a>        <span class="bool-val">false</span>,
+<a href=#241 id=241 data-nosnippet>241</a>    );
+<a href=#242 id=242 data-nosnippet>242</a>    <span class="kw">let </span>after = graph_summary(
+<a href=#243 id=243 data-nosnippet>243</a>        <span class="kw-2">&amp;</span>request.after,
+<a href=#244 id=244 data-nosnippet>244</a>        <span class="kw-2">&amp;</span>request.go_modules.after,
+<a href=#245 id=245 data-nosnippet>245</a>        after_projection,
+<a href=#246 id=246 data-nosnippet>246</a>        request.options.include_edges,
+<a href=#247 id=247 data-nosnippet>247</a>    );
+<a href=#248 id=248 data-nosnippet>248</a>    <span class="kw">let </span><span class="kw-2">mut </span>issues = report_issues(IssueInputs {
+<a href=#249 id=249 data-nosnippet>249</a>        findings_truncated: truncation.findings,
+<a href=#250 id=250 data-nosnippet>250</a>        observations_truncated: truncation.observations,
+<a href=#251 id=251 data-nosnippet>251</a>        impact_truncated: truncation.impact,
+<a href=#252 id=252 data-nosnippet>252</a>        dedup: <span class="kw-2">&amp;</span>dedup_coverage,
+<a href=#253 id=253 data-nosnippet>253</a>        dedup_issues: <span class="kw-2">&amp;</span>dedup_issues,
+<a href=#254 id=254 data-nosnippet>254</a>        before: <span class="kw-2">&amp;</span>before,
+<a href=#255 id=255 data-nosnippet>255</a>        after: <span class="kw-2">&amp;</span>after,
+<a href=#256 id=256 data-nosnippet>256</a>    });
+<a href=#257 id=257 data-nosnippet>257</a>
+<a href=#258 id=258 data-nosnippet>258</a>    SenseReport {
+<a href=#259 id=259 data-nosnippet>259</a>        status: export_status(status, <span class="kw-2">&amp;</span>after, <span class="kw-2">&amp;mut </span>issues),
+<a href=#260 id=260 data-nosnippet>260</a>        issues,
+<a href=#261 id=261 data-nosnippet>261</a>        introduced_cycles,
+<a href=#262 id=262 data-nosnippet>262</a>        introduced_directory_cycles,
+<a href=#263 id=263 data-nosnippet>263</a>        introduced_duplicates,
+<a href=#264 id=264 data-nosnippet>264</a>        interface_findings,
+<a href=#265 id=265 data-nosnippet>265</a>        documentation_requirements: Vec::new(),
+<a href=#266 id=266 data-nosnippet>266</a>        findings_truncated,
+<a href=#267 id=267 data-nosnippet>267</a>        dedup_coverage,
+<a href=#268 id=268 data-nosnippet>268</a>        documentation_coverage: DocumentationCoverage::default(),
+<a href=#269 id=269 data-nosnippet>269</a>        observations,
+<a href=#270 id=270 data-nosnippet>270</a>        effective_policy: effective_policy(<span class="kw-2">&amp;</span>request.options),
+<a href=#271 id=271 data-nosnippet>271</a>        before,
+<a href=#272 id=272 data-nosnippet>272</a>        after,
+<a href=#273 id=273 data-nosnippet>273</a>        changed_files: request
+<a href=#274 id=274 data-nosnippet>274</a>            .changed_paths
+<a href=#275 id=275 data-nosnippet>275</a>            .len()
+<a href=#276 id=276 data-nosnippet>276</a>            .saturating_add(request.unsupported_changed_files)
+<a href=#277 id=277 data-nosnippet>277</a>            .saturating_add(request.dependency_metadata_changed_files),
+<a href=#278 id=278 data-nosnippet>278</a>        valid_as_of: request.valid_as_of,
+<a href=#279 id=279 data-nosnippet>279</a>        provider: ProviderMetadata::default(),
+<a href=#280 id=280 data-nosnippet>280</a>        timing: SenseTiming {
+<a href=#281 id=281 data-nosnippet>281</a>            total_us: elapsed_us(context.started.elapsed()),
+<a href=#282 id=282 data-nosnippet>282</a>            facts_us: context.facts_us,
+<a href=#283 id=283 data-nosnippet>283</a>            resolution_us,
+<a href=#284 id=284 data-nosnippet>284</a>            cycles_us,
+<a href=#285 id=285 data-nosnippet>285</a>            observations_us,
+<a href=#286 id=286 data-nosnippet>286</a>            dedup_us,
+<a href=#287 id=287 data-nosnippet>287</a>            unique_files_analyzed: context.unique_files_analyzed,
+<a href=#288 id=288 data-nosnippet>288</a>            unique_source_bytes: context.unique_source_bytes,
+<a href=#289 id=289 data-nosnippet>289</a>            ..SenseTiming::default()
+<a href=#290 id=290 data-nosnippet>290</a>        },
+<a href=#291 id=291 data-nosnippet>291</a>        cache: metadata_delta(<span class="kw-2">&amp;</span>context.cache_before, cache_after),
+<a href=#292 id=292 data-nosnippet>292</a>    }
+<a href=#293 id=293 data-nosnippet>293</a>}
+<a href=#294 id=294 data-nosnippet>294</a>
+<a href=#295 id=295 data-nosnippet>295</a><span class="kw">fn </span>export_status(
+<a href=#296 id=296 data-nosnippet>296</a>    status: SenseStatus,
+<a href=#297 id=297 data-nosnippet>297</a>    after: <span class="kw-2">&amp;</span>GraphViewSummary,
+<a href=#298 id=298 data-nosnippet>298</a>    issues: <span class="kw-2">&amp;mut </span>Vec&lt;SenseIssue&gt;,
+<a href=#299 id=299 data-nosnippet>299</a>) -&gt; SenseStatus {
+<a href=#300 id=300 data-nosnippet>300</a>    <span class="kw">if </span>after
+<a href=#301 id=301 data-nosnippet>301</a>        .graph
+<a href=#302 id=302 data-nosnippet>302</a>        .as_ref()
+<a href=#303 id=303 data-nosnippet>303</a>        .is_some_and(<span class="kw">super</span>::export::GraphExport::truncated)
+<a href=#304 id=304 data-nosnippet>304</a>    {
+<a href=#305 id=305 data-nosnippet>305</a>        issues.push(SenseIssue::new(
+<a href=#306 id=306 data-nosnippet>306</a>            <span class="string">"output_truncated"</span>,
+<a href=#307 id=307 data-nosnippet>307</a>            <span class="string">"sense graph exceeded the output byte bound"</span>,
+<a href=#308 id=308 data-nosnippet>308</a>        ));
+<a href=#309 id=309 data-nosnippet>309</a>        SenseStatus::Incomplete
+<a href=#310 id=310 data-nosnippet>310</a>    } <span class="kw">else </span>{
+<a href=#311 id=311 data-nosnippet>311</a>        status
+<a href=#312 id=312 data-nosnippet>312</a>    }
+<a href=#313 id=313 data-nosnippet>313</a>}
+<a href=#314 id=314 data-nosnippet>314</a>
+<a href=#315 id=315 data-nosnippet>315</a><span class="kw">struct </span>GraphEvaluation {
+<a href=#316 id=316 data-nosnippet>316</a>    before_projection: Projection,
+<a href=#317 id=317 data-nosnippet>317</a>    after_projection: Projection,
+<a href=#318 id=318 data-nosnippet>318</a>    introduced_cycles: Vec&lt;IntroducedCycle&gt;,
+<a href=#319 id=319 data-nosnippet>319</a>    introduced_directory_cycles: Vec&lt;IntroducedDirectoryCycle&gt;,
+<a href=#320 id=320 data-nosnippet>320</a>    introduced_duplicates: Vec&lt;IntroducedDuplicate&gt;,
+<a href=#321 id=321 data-nosnippet>321</a>    interface_findings: Vec&lt;InterfaceFinding&gt;,
+<a href=#322 id=322 data-nosnippet>322</a>    findings_truncated: bool,
+<a href=#323 id=323 data-nosnippet>323</a>    dedup_coverage: DedupCoverage,
+<a href=#324 id=324 data-nosnippet>324</a>    dedup_issues: Vec&lt;SenseIssue&gt;,
+<a href=#325 id=325 data-nosnippet>325</a>    observations: SenseObservations,
+<a href=#326 id=326 data-nosnippet>326</a>    resolution_us: u64,
+<a href=#327 id=327 data-nosnippet>327</a>    cycles_us: u64,
+<a href=#328 id=328 data-nosnippet>328</a>    observations_us: u64,
+<a href=#329 id=329 data-nosnippet>329</a>    dedup_us: u64,
+<a href=#330 id=330 data-nosnippet>330</a>}
+<a href=#331 id=331 data-nosnippet>331</a>
+<a href=#332 id=332 data-nosnippet>332</a><span class="kw">fn </span>evaluate_graph(
+<a href=#333 id=333 data-nosnippet>333</a>    request: <span class="kw-2">&amp;</span>SenseRequest,
+<a href=#334 id=334 data-nosnippet>334</a>    file_facts: <span class="kw-2">&amp;</span>facts::FactMap,
+<a href=#335 id=335 data-nosnippet>335</a>    fact_keys: <span class="kw-2">&amp;</span>FactKeyLookup,
+<a href=#336 id=336 data-nosnippet>336</a>    parser_options: <span class="kw-2">&amp;</span>[u8],
+<a href=#337 id=337 data-nosnippet>337</a>) -&gt; GraphEvaluation {
+<a href=#338 id=338 data-nosnippet>338</a>    <span class="kw">let </span>resolution_started = Instant::now();
+<a href=#339 id=339 data-nosnippet>339</a>    <span class="kw">let </span>(<span class="kw-2">mut </span>before_projection, <span class="kw-2">mut </span>after_projection, logical_changed_paths) =
+<a href=#340 id=340 data-nosnippet>340</a>        resolver::project_pair(resolver::PairInput {
+<a href=#341 id=341 data-nosnippet>341</a>            before: <span class="kw-2">&amp;</span>request.before,
+<a href=#342 id=342 data-nosnippet>342</a>            after: <span class="kw-2">&amp;</span>request.after,
+<a href=#343 id=343 data-nosnippet>343</a>            file_facts,
+<a href=#344 id=344 data-nosnippet>344</a>            parser_options,
+<a href=#345 id=345 data-nosnippet>345</a>            interface_paths: <span class="kw-2">&amp;</span>request.changed_paths,
+<a href=#346 id=346 data-nosnippet>346</a>            go_modules: <span class="kw-2">&amp;</span>request.go_modules,
+<a href=#347 id=347 data-nosnippet>347</a>        });
+<a href=#348 id=348 data-nosnippet>348</a>    add_unsupported_coverage(<span class="kw-2">&amp;mut </span>before_projection, request.before_unsupported_files);
+<a href=#349 id=349 data-nosnippet>349</a>    add_unsupported_coverage(<span class="kw-2">&amp;mut </span>after_projection, request.after_unsupported_files);
+<a href=#350 id=350 data-nosnippet>350</a>    <span class="kw">let </span>resolution_us = elapsed_us(resolution_started.elapsed());
+<a href=#351 id=351 data-nosnippet>351</a>    <span class="kw">let </span>views_match = request.before.id() == request.after.id()
+<a href=#352 id=352 data-nosnippet>352</a>        &amp;&amp; request.go_modules.before == request.go_modules.after;
+<a href=#353 id=353 data-nosnippet>353</a>    <span class="kw">let </span>continuity = <span class="kw">if </span>views_match {
+<a href=#354 id=354 data-nosnippet>354</a>        BTreeMap::new()
+<a href=#355 id=355 data-nosnippet>355</a>    } <span class="kw">else </span>{
+<a href=#356 id=356 data-nosnippet>356</a>        exact_path_continuity(<span class="kw-2">&amp;</span>request.before, <span class="kw-2">&amp;</span>request.after)
+<a href=#357 id=357 data-nosnippet>357</a>    };
+<a href=#358 id=358 data-nosnippet>358</a>    <span class="kw">let </span>cycles_started = Instant::now();
+<a href=#359 id=359 data-nosnippet>359</a>    <span class="kw">let </span>canonical_before =
+<a href=#360 id=360 data-nosnippet>360</a>        (!continuity.is_empty()).then(|| canonicalize(<span class="kw-2">&amp;</span>before_projection, <span class="kw-2">&amp;</span>continuity));
+<a href=#361 id=361 data-nosnippet>361</a>    <span class="kw">let </span>comparison_before = canonical_before.as_ref().unwrap_or(<span class="kw-2">&amp;</span>before_projection);
+<a href=#362 id=362 data-nosnippet>362</a>    <span class="kw">let </span><span class="kw-2">mut </span>introduced_cycles = <span class="kw">if </span>views_match {
+<a href=#363 id=363 data-nosnippet>363</a>        Vec::new()
+<a href=#364 id=364 data-nosnippet>364</a>    } <span class="kw">else </span>{
+<a href=#365 id=365 data-nosnippet>365</a>        introduced_cycles(
+<a href=#366 id=366 data-nosnippet>366</a>            comparison_before,
+<a href=#367 id=367 data-nosnippet>367</a>            <span class="kw-2">&amp;</span>after_projection,
+<a href=#368 id=368 data-nosnippet>368</a>            request.options.block_structural_cycles,
+<a href=#369 id=369 data-nosnippet>369</a>        )
+<a href=#370 id=370 data-nosnippet>370</a>    };
+<a href=#371 id=371 data-nosnippet>371</a>    <span class="kw">let </span>cycle_count = introduced_cycles.len();
+<a href=#372 id=372 data-nosnippet>372</a>    introduced_cycles.truncate(MAX_SENSE_FINDINGS);
+<a href=#373 id=373 data-nosnippet>373</a>    <span class="kw">let </span><span class="kw-2">mut </span>introduced_directory_cycles =
+<a href=#374 id=374 data-nosnippet>374</a>        collect_directory_cycles(views_match, request, <span class="kw-2">&amp;</span>before_projection, <span class="kw-2">&amp;</span>after_projection);
+<a href=#375 id=375 data-nosnippet>375</a>    <span class="kw">let </span>directory_cycle_count = introduced_directory_cycles.len();
+<a href=#376 id=376 data-nosnippet>376</a>    <span class="kw">let </span>directory_cycle_budget = MAX_SENSE_FINDINGS.saturating_sub(introduced_cycles.len());
+<a href=#377 id=377 data-nosnippet>377</a>    introduced_directory_cycles.truncate(directory_cycle_budget);
+<a href=#378 id=378 data-nosnippet>378</a>    <span class="kw">let </span>cycles_us = elapsed_us(cycles_started.elapsed());
+<a href=#379 id=379 data-nosnippet>379</a>    <span class="kw">let </span>observations_started = Instant::now();
+<a href=#380 id=380 data-nosnippet>380</a>    <span class="kw">let </span>metrics = collect_metrics(
+<a href=#381 id=381 data-nosnippet>381</a>        request,
+<a href=#382 id=382 data-nosnippet>382</a>        comparison_before,
+<a href=#383 id=383 data-nosnippet>383</a>        <span class="kw-2">&amp;</span>after_projection,
+<a href=#384 id=384 data-nosnippet>384</a>        <span class="kw-2">&amp;</span>logical_changed_paths,
+<a href=#385 id=385 data-nosnippet>385</a>        <span class="kw-2">&amp;</span>continuity,
+<a href=#386 id=386 data-nosnippet>386</a>    );
+<a href=#387 id=387 data-nosnippet>387</a>    <span class="kw">let </span>observations_us = elapsed_us(observations_started.elapsed());
+<a href=#388 id=388 data-nosnippet>388</a>    <span class="kw">let </span>dedup_started = Instant::now();
+<a href=#389 id=389 data-nosnippet>389</a>    <span class="kw">let </span><span class="kw-2">mut </span>dedup = dedup::introduced_duplicates(DedupInputs {
+<a href=#390 id=390 data-nosnippet>390</a>        before: <span class="kw-2">&amp;</span>request.before,
+<a href=#391 id=391 data-nosnippet>391</a>        after: <span class="kw-2">&amp;</span>request.after,
+<a href=#392 id=392 data-nosnippet>392</a>        file_facts,
+<a href=#393 id=393 data-nosnippet>393</a>        fact_keys,
+<a href=#394 id=394 data-nosnippet>394</a>        changed_paths: <span class="kw-2">&amp;</span>request.changed_paths,
+<a href=#395 id=395 data-nosnippet>395</a>        continuity: <span class="kw-2">&amp;</span>continuity,
+<a href=#396 id=396 data-nosnippet>396</a>        minimum_identical_bytes: request.options.minimum_identical_bytes,
+<a href=#397 id=397 data-nosnippet>397</a>        finding_limit: directory_cycle_budget.saturating_sub(introduced_directory_cycles.len()),
+<a href=#398 id=398 data-nosnippet>398</a>    });
+<a href=#399 id=399 data-nosnippet>399</a>    <span class="kw">let </span>dedup_us = elapsed_us(dedup_started.elapsed());
+<a href=#400 id=400 data-nosnippet>400</a>    <span class="kw">let </span><span class="kw-2">mut </span>interface_findings = metrics.interface_findings;
+<a href=#401 id=401 data-nosnippet>401</a>    <span class="kw">let </span>interface_count = interface_findings.len();
+<a href=#402 id=402 data-nosnippet>402</a>    <span class="kw">let </span>interface_budget = directory_cycle_budget
+<a href=#403 id=403 data-nosnippet>403</a>        .saturating_sub(introduced_directory_cycles.len())
+<a href=#404 id=404 data-nosnippet>404</a>        .saturating_sub(dedup.findings.len());
+<a href=#405 id=405 data-nosnippet>405</a>    interface_findings.truncate(interface_budget);
+<a href=#406 id=406 data-nosnippet>406</a>    <span class="kw">let </span>findings_truncated = cycle_count &gt; MAX_SENSE_FINDINGS
+<a href=#407 id=407 data-nosnippet>407</a>        || directory_cycle_count &gt; directory_cycle_budget
+<a href=#408 id=408 data-nosnippet>408</a>        || dedup.findings_truncated
+<a href=#409 id=409 data-nosnippet>409</a>        || interface_count &gt; interface_budget;
+<a href=#410 id=410 data-nosnippet>410</a>    GraphEvaluation {
+<a href=#411 id=411 data-nosnippet>411</a>        before_projection,
+<a href=#412 id=412 data-nosnippet>412</a>        after_projection,
+<a href=#413 id=413 data-nosnippet>413</a>        introduced_cycles,
+<a href=#414 id=414 data-nosnippet>414</a>        introduced_directory_cycles,
+<a href=#415 id=415 data-nosnippet>415</a>        introduced_duplicates: std::mem::take(<span class="kw-2">&amp;mut </span>dedup.findings),
+<a href=#416 id=416 data-nosnippet>416</a>        interface_findings,
+<a href=#417 id=417 data-nosnippet>417</a>        findings_truncated,
+<a href=#418 id=418 data-nosnippet>418</a>        dedup_coverage: dedup.coverage,
+<a href=#419 id=419 data-nosnippet>419</a>        dedup_issues: dedup.issues,
+<a href=#420 id=420 data-nosnippet>420</a>        observations: metrics.observations,
+<a href=#421 id=421 data-nosnippet>421</a>        resolution_us,
+<a href=#422 id=422 data-nosnippet>422</a>        cycles_us,
+<a href=#423 id=423 data-nosnippet>423</a>        observations_us,
+<a href=#424 id=424 data-nosnippet>424</a>        dedup_us,
+<a href=#425 id=425 data-nosnippet>425</a>    }
+<a href=#426 id=426 data-nosnippet>426</a>}
+<a href=#427 id=427 data-nosnippet>427</a>
+<a href=#428 id=428 data-nosnippet>428</a><span class="kw">fn </span>collect_directory_cycles(
+<a href=#429 id=429 data-nosnippet>429</a>    views_match: bool,
+<a href=#430 id=430 data-nosnippet>430</a>    request: <span class="kw-2">&amp;</span>SenseRequest,
+<a href=#431 id=431 data-nosnippet>431</a>    before: <span class="kw-2">&amp;</span>Projection,
+<a href=#432 id=432 data-nosnippet>432</a>    after: <span class="kw-2">&amp;</span>Projection,
+<a href=#433 id=433 data-nosnippet>433</a>) -&gt; Vec&lt;IntroducedDirectoryCycle&gt; {
+<a href=#434 id=434 data-nosnippet>434</a>    <span class="kw">if </span>views_match || !request.options.block_directory_cycles {
+<a href=#435 id=435 data-nosnippet>435</a>        <span class="kw">return </span>Vec::new();
+<a href=#436 id=436 data-nosnippet>436</a>    }
+<a href=#437 id=437 data-nosnippet>437</a>    directory_cycles::introduced_directory_cycles(before, after)
+<a href=#438 id=438 data-nosnippet>438</a>}
+<a href=#439 id=439 data-nosnippet>439</a>
+<a href=#440 id=440 data-nosnippet>440</a><span class="kw">fn </span>collect_metrics(
+<a href=#441 id=441 data-nosnippet>441</a>    request: <span class="kw-2">&amp;</span>SenseRequest,
+<a href=#442 id=442 data-nosnippet>442</a>    before: <span class="kw-2">&amp;</span>Projection,
+<a href=#443 id=443 data-nosnippet>443</a>    after: <span class="kw-2">&amp;</span>Projection,
+<a href=#444 id=444 data-nosnippet>444</a>    changed_paths: <span class="kw-2">&amp;</span>BTreeSet&lt;RepoPath&gt;,
+<a href=#445 id=445 data-nosnippet>445</a>    continuity: <span class="kw-2">&amp;</span>BTreeMap&lt;RepoPath, RepoPath&gt;,
+<a href=#446 id=446 data-nosnippet>446</a>) -&gt; metrics::MetricResults {
+<a href=#447 id=447 data-nosnippet>447</a>    <span class="kw">let </span><span class="kw-2">mut </span>results = metrics::collect(metrics::MetricInputs {
+<a href=#448 id=448 data-nosnippet>448</a>        before,
+<a href=#449 id=449 data-nosnippet>449</a>        after,
+<a href=#450 id=450 data-nosnippet>450</a>        changed_paths,
+<a href=#451 id=451 data-nosnippet>451</a>        continuity,
+<a href=#452 id=452 data-nosnippet>452</a>        high_impact_threshold: request.options.high_impact_threshold,
+<a href=#453 id=453 data-nosnippet>453</a>        important_max_dependency_targets: request.options.important_max_dependency_targets,
+<a href=#454 id=454 data-nosnippet>454</a>        max_dependency_targets: request.options.max_dependency_targets,
+<a href=#455 id=455 data-nosnippet>455</a>        max_edge_selectors: request.options.max_edge_selectors,
+<a href=#456 id=456 data-nosnippet>456</a>        max_module_exports: request.options.max_module_exports,
+<a href=#457 id=457 data-nosnippet>457</a>        max_shape_members: request.options.max_shape_members,
+<a href=#458 id=458 data-nosnippet>458</a>    });
+<a href=#459 id=459 data-nosnippet>459</a>    <span class="kw">if </span>request.before.id() != request.after.id()
+<a href=#460 id=460 data-nosnippet>460</a>        || request.go_modules.before != request.go_modules.after
+<a href=#461 id=461 data-nosnippet>461</a>    {
+<a href=#462 id=462 data-nosnippet>462</a>        <span class="kw">let </span>drag = drag::collect(DragInputs {
+<a href=#463 id=463 data-nosnippet>463</a>            before,
+<a href=#464 id=464 data-nosnippet>464</a>            after,
+<a href=#465 id=465 data-nosnippet>465</a>            before_snapshot: <span class="kw-2">&amp;</span>request.before,
+<a href=#466 id=466 data-nosnippet>466</a>            after_snapshot: <span class="kw-2">&amp;</span>request.after,
+<a href=#467 id=467 data-nosnippet>467</a>            changed_paths,
+<a href=#468 id=468 data-nosnippet>468</a>            continuity,
+<a href=#469 id=469 data-nosnippet>469</a>            important_fan_in: request.options.high_impact_threshold,
+<a href=#470 id=470 data-nosnippet>470</a>            important_max_file_lines: request.options.important_max_file_lines,
+<a href=#471 id=471 data-nosnippet>471</a>            max_growing_file_lines: request.options.max_growing_file_lines,
+<a href=#472 id=472 data-nosnippet>472</a>            max_directory_files: request.options.max_directory_files,
+<a href=#473 id=473 data-nosnippet>473</a>            important_max_dependency_targets: request.options.important_max_dependency_targets,
+<a href=#474 id=474 data-nosnippet>474</a>            max_reachable_dependents: request.options.max_reachable_dependents,
+<a href=#475 id=475 data-nosnippet>475</a>        });
+<a href=#476 id=476 data-nosnippet>476</a>        results.observations.impact_truncated |= drag.impact_truncated;
+<a href=#477 id=477 data-nosnippet>477</a>        results.interface_findings.extend(drag.findings);
+<a href=#478 id=478 data-nosnippet>478</a>        results.interface_findings.sort();
+<a href=#479 id=479 data-nosnippet>479</a>    }
+<a href=#480 id=480 data-nosnippet>480</a>    results
+<a href=#481 id=481 data-nosnippet>481</a>}
+<a href=#482 id=482 data-nosnippet>482</a>
+<a href=#483 id=483 data-nosnippet>483</a><span class="kw">fn </span>add_unsupported_coverage(projection: <span class="kw-2">&amp;mut </span>Projection, files: usize) {
+<a href=#484 id=484 data-nosnippet>484</a>    projection.coverage.files = projection.coverage.files.saturating_add(files);
+<a href=#485 id=485 data-nosnippet>485</a>    projection.coverage.unsupported_files =
+<a href=#486 id=486 data-nosnippet>486</a>        projection.coverage.unsupported_files.saturating_add(files);
+<a href=#487 id=487 data-nosnippet>487</a>    projection.interface_coverage.files = projection.interface_coverage.files.saturating_add(files);
+<a href=#488 id=488 data-nosnippet>488</a>    projection.interface_coverage.unsupported_files = projection
+<a href=#489 id=489 data-nosnippet>489</a>        .interface_coverage
+<a href=#490 id=490 data-nosnippet>490</a>        .unsupported_files
+<a href=#491 id=491 data-nosnippet>491</a>        .saturating_add(files);
+<a href=#492 id=492 data-nosnippet>492</a>}
+<a href=#493 id=493 data-nosnippet>493</a>
+<a href=#494 id=494 data-nosnippet>494</a><span class="attr">#[derive(Clone, Copy)]
+<a href=#495 id=495 data-nosnippet>495</a></span><span class="kw">struct </span>IssueInputs&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#496 id=496 data-nosnippet>496</a>    findings_truncated: bool,
+<a href=#497 id=497 data-nosnippet>497</a>    observations_truncated: bool,
+<a href=#498 id=498 data-nosnippet>498</a>    impact_truncated: bool,
+<a href=#499 id=499 data-nosnippet>499</a>    dedup: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>DedupCoverage,
+<a href=#500 id=500 data-nosnippet>500</a>    dedup_issues: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>[SenseIssue],
+<a href=#501 id=501 data-nosnippet>501</a>    before: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>GraphViewSummary,
+<a href=#502 id=502 data-nosnippet>502</a>    after: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>GraphViewSummary,
+<a href=#503 id=503 data-nosnippet>503</a>}
+<a href=#504 id=504 data-nosnippet>504</a>
+<a href=#505 id=505 data-nosnippet>505</a><span class="kw">fn </span>report_issues(inputs: IssueInputs&lt;<span class="lifetime">'_</span>&gt;) -&gt; Vec&lt;SenseIssue&gt; {
+<a href=#506 id=506 data-nosnippet>506</a>    <span class="kw">let </span><span class="kw-2">mut </span>issues = Vec::new();
+<a href=#507 id=507 data-nosnippet>507</a>    <span class="kw">if </span>inputs.findings_truncated {
 <a href=#508 id=508 data-nosnippet>508</a>        issues.push(SenseIssue::new(
-<a href=#509 id=509 data-nosnippet>509</a>            <span class="string">"observations_truncated"</span>,
-<a href=#510 id=510 data-nosnippet>510</a>            <span class="string">"sense observations exceeded the report bound"</span>,
+<a href=#509 id=509 data-nosnippet>509</a>            <span class="string">"findings_truncated"</span>,
+<a href=#510 id=510 data-nosnippet>510</a>            <span class="string">"sense findings exceeded the report bound"</span>,
 <a href=#511 id=511 data-nosnippet>511</a>        ));
 <a href=#512 id=512 data-nosnippet>512</a>    }
-<a href=#513 id=513 data-nosnippet>513</a>    <span class="kw">if </span>inputs.impact_truncated {
+<a href=#513 id=513 data-nosnippet>513</a>    <span class="kw">if </span>inputs.observations_truncated {
 <a href=#514 id=514 data-nosnippet>514</a>        issues.push(SenseIssue::new(
-<a href=#515 id=515 data-nosnippet>515</a>            <span class="string">"impact_truncated"</span>,
-<a href=#516 id=516 data-nosnippet>516</a>            <span class="string">"reverse-impact traversal reached its request-wide edge-visit bound"</span>,
+<a href=#515 id=515 data-nosnippet>515</a>            <span class="string">"observations_truncated"</span>,
+<a href=#516 id=516 data-nosnippet>516</a>            <span class="string">"sense observations exceeded the report bound"</span>,
 <a href=#517 id=517 data-nosnippet>517</a>        ));
 <a href=#518 id=518 data-nosnippet>518</a>    }
-<a href=#519 id=519 data-nosnippet>519</a>    <span class="kw">if </span>incomplete_summary(inputs.before) || incomplete_summary(inputs.after) {
+<a href=#519 id=519 data-nosnippet>519</a>    <span class="kw">if </span>inputs.impact_truncated {
 <a href=#520 id=520 data-nosnippet>520</a>        issues.push(SenseIssue::new(
-<a href=#521 id=521 data-nosnippet>521</a>            <span class="string">"graph_truncated"</span>,
-<a href=#522 id=522 data-nosnippet>522</a>            <span class="string">"dependency/interface facts or confirmed edges/selectors exceeded a resource bound"</span>,
+<a href=#521 id=521 data-nosnippet>521</a>            <span class="string">"impact_truncated"</span>,
+<a href=#522 id=522 data-nosnippet>522</a>            <span class="string">"reverse-impact traversal reached its request-wide edge-visit bound"</span>,
 <a href=#523 id=523 data-nosnippet>523</a>        ));
 <a href=#524 id=524 data-nosnippet>524</a>    }
-<a href=#525 id=525 data-nosnippet>525</a>    <span class="kw">if </span>incomplete_dedup(inputs.dedup) {
-<a href=#526 id=526 data-nosnippet>526</a>        <span class="kw">if </span>inputs.dedup_issues.is_empty() {
-<a href=#527 id=527 data-nosnippet>527</a>            issues.push(SenseIssue::new(
-<a href=#528 id=528 data-nosnippet>528</a>                <span class="string">"dedup_truncated"</span>,
-<a href=#529 id=529 data-nosnippet>529</a>                <span class="string">"duplicate fingerprint extraction, request collection, or exact comparison exceeded a resource bound"</span>,
-<a href=#530 id=530 data-nosnippet>530</a>            ));
-<a href=#531 id=531 data-nosnippet>531</a>        } <span class="kw">else </span>{
-<a href=#532 id=532 data-nosnippet>532</a>            issues.extend_from_slice(inputs.dedup_issues);
-<a href=#533 id=533 data-nosnippet>533</a>        }
-<a href=#534 id=534 data-nosnippet>534</a>    }
-<a href=#535 id=535 data-nosnippet>535</a>    issues
-<a href=#536 id=536 data-nosnippet>536</a>}
-<a href=#537 id=537 data-nosnippet>537</a>
-<a href=#538 id=538 data-nosnippet>538</a><span class="kw">fn </span>incomplete_summary(summary: <span class="kw-2">&amp;</span>GraphViewSummary) -&gt; bool {
-<a href=#539 id=539 data-nosnippet>539</a>    summary.coverage.truncated_files &gt; <span class="number">0
-<a href=#540 id=540 data-nosnippet>540</a>        </span>|| summary.coverage.configuration_errors &gt; <span class="number">0
-<a href=#541 id=541 data-nosnippet>541</a>        </span>|| summary.coverage.edges_truncated
-<a href=#542 id=542 data-nosnippet>542</a>        || summary.interface_coverage.truncated_files &gt; <span class="number">0
-<a href=#543 id=543 data-nosnippet>543</a>        </span>|| summary.interface_coverage.selectors_truncated
-<a href=#544 id=544 data-nosnippet>544</a>}
-<a href=#545 id=545 data-nosnippet>545</a>
-<a href=#546 id=546 data-nosnippet>546</a><span class="kw">struct </span>UniqueFiles {
-<a href=#547 id=547 data-nosnippet>547</a>    files: BTreeMap&lt;FileFactKey, SourceFile&gt;,
-<a href=#548 id=548 data-nosnippet>548</a>    fact_keys: FactKeyLookup,
-<a href=#549 id=549 data-nosnippet>549</a>}
-<a href=#550 id=550 data-nosnippet>550</a>
-<a href=#551 id=551 data-nosnippet>551</a><span class="kw">fn </span>unique_files(
-<a href=#552 id=552 data-nosnippet>552</a>    before: <span class="kw-2">&amp;</span>SourceSnapshot,
-<a href=#553 id=553 data-nosnippet>553</a>    after: <span class="kw-2">&amp;</span>SourceSnapshot,
-<a href=#554 id=554 data-nosnippet>554</a>    parser_options: <span class="kw-2">&amp;</span>[u8],
-<a href=#555 id=555 data-nosnippet>555</a>) -&gt; UniqueFiles {
-<a href=#556 id=556 data-nosnippet>556</a>    <span class="kw">let </span><span class="kw-2">mut </span>files = BTreeMap::new();
-<a href=#557 id=557 data-nosnippet>557</a>    <span class="kw">let </span><span class="kw-2">mut </span>fact_keys = FactKeyLookup::new();
-<a href=#558 id=558 data-nosnippet>558</a>    <span class="kw">for </span>file <span class="kw">in </span>before.files().chain(after.files()) {
-<a href=#559 id=559 data-nosnippet>559</a>        <span class="kw">let </span>key = facts::key(file, parser_options);
-<a href=#560 id=560 data-nosnippet>560</a>        files.insert(key, file.clone());
-<a href=#561 id=561 data-nosnippet>561</a>        fact_keys
-<a href=#562 id=562 data-nosnippet>562</a>            .entry(file.content_id)
-<a href=#563 id=563 data-nosnippet>563</a>            .or_default()
-<a href=#564 id=564 data-nosnippet>564</a>            .insert(file.language_mode.clone(), key);
-<a href=#565 id=565 data-nosnippet>565</a>    }
-<a href=#566 id=566 data-nosnippet>566</a>    UniqueFiles { files, fact_keys }
-<a href=#567 id=567 data-nosnippet>567</a>}
-<a href=#568 id=568 data-nosnippet>568</a>
-<a href=#569 id=569 data-nosnippet>569</a><span class="kw">fn </span>load_facts(
-<a href=#570 id=570 data-nosnippet>570</a>    files: BTreeMap&lt;FileFactKey, SourceFile&gt;,
-<a href=#571 id=571 data-nosnippet>571</a>    limits: <span class="kw-2">&amp;</span>RuleLimits,
-<a href=#572 id=572 data-nosnippet>572</a>    parser_options: <span class="kw-2">&amp;</span>[u8],
-<a href=#573 id=573 data-nosnippet>573</a>    cache: <span class="kw-2">&amp;</span><span class="kw">dyn </span>FactCache,
-<a href=#574 id=574 data-nosnippet>574</a>    cancel: <span class="kw-2">&amp;</span>CancelToken,
-<a href=#575 id=575 data-nosnippet>575</a>) -&gt; anyhow::Result&lt;facts::FactMap&gt; {
-<a href=#576 id=576 data-nosnippet>576</a>    <span class="kw">let </span>files = files.into_iter().collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;();
-<a href=#577 id=577 data-nosnippet>577</a>    <span class="kw">let </span>load = |(key, file): (FileFactKey, SourceFile)| {
-<a href=#578 id=578 data-nosnippet>578</a>        <span class="kw">let </span>facts = <span class="kw">match </span>facts::load(<span class="kw-2">&amp;</span>file, limits, parser_options, cache, cancel) {
-<a href=#579 id=579 data-nosnippet>579</a>            <span class="prelude-val">Ok</span>(facts) =&gt; facts,
-<a href=#580 id=580 data-nosnippet>580</a>            <span class="prelude-val">Err</span>(AnalysisError::Unsupported(<span class="kw">_</span>)) =&gt; Arc::new(unsupported_facts()),
-<a href=#581 id=581 data-nosnippet>581</a>            <span class="prelude-val">Err</span>(error) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(anyhow::Error::new(error)),
-<a href=#582 id=582 data-nosnippet>582</a>        };
-<a href=#583 id=583 data-nosnippet>583</a>        <span class="prelude-val">Ok</span>((key, facts))
-<a href=#584 id=584 data-nosnippet>584</a>    };
-<a href=#585 id=585 data-nosnippet>585</a>    <span class="kw">let </span>loaded = <span class="kw">if </span>files.len() &lt; PARALLEL_FILE_THRESHOLD {
-<a href=#586 id=586 data-nosnippet>586</a>        files.into_iter().map(load).collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;()
-<a href=#587 id=587 data-nosnippet>587</a>    } <span class="kw">else </span>{
-<a href=#588 id=588 data-nosnippet>588</a>        <span class="kw">match </span>worker_pool() {
-<a href=#589 id=589 data-nosnippet>589</a>            <span class="prelude-val">Some</span>(pool) =&gt; pool.install(|| files.into_par_iter().map(load).collect()),
-<a href=#590 id=590 data-nosnippet>590</a>            <span class="prelude-val">None </span>=&gt; files.into_iter().map(load).collect(),
-<a href=#591 id=591 data-nosnippet>591</a>        }
-<a href=#592 id=592 data-nosnippet>592</a>    };
-<a href=#593 id=593 data-nosnippet>593</a>    loaded.into_iter().collect()
-<a href=#594 id=594 data-nosnippet>594</a>}
-<a href=#595 id=595 data-nosnippet>595</a>
-<a href=#596 id=596 data-nosnippet>596</a><span class="kw">fn </span>unsupported_facts() -&gt; FileFacts {
-<a href=#597 id=597 data-nosnippet>597</a>    FileFacts {
-<a href=#598 id=598 data-nosnippet>598</a>        dependencies: DependencyFacts {
-<a href=#599 id=599 data-nosnippet>599</a>            status: DependencyExtractionStatus::Unsupported,
-<a href=#600 id=600 data-nosnippet>600</a>            ..DependencyFacts::default()
-<a href=#601 id=601 data-nosnippet>601</a>        },
-<a href=#602 id=602 data-nosnippet>602</a>        ..FileFacts::default()
-<a href=#603 id=603 data-nosnippet>603</a>    }
-<a href=#604 id=604 data-nosnippet>604</a>}
-<a href=#605 id=605 data-nosnippet>605</a>
-<a href=#606 id=606 data-nosnippet>606</a><span class="kw">fn </span>graph_summary(
-<a href=#607 id=607 data-nosnippet>607</a>    snapshot: <span class="kw-2">&amp;</span>SourceSnapshot,
-<a href=#608 id=608 data-nosnippet>608</a>    module_files: <span class="kw-2">&amp;</span>BTreeMap&lt;RepoPath, Arc&lt;[u8]&gt;&gt;,
-<a href=#609 id=609 data-nosnippet>609</a>    projection: Projection,
-<a href=#610 id=610 data-nosnippet>610</a>    include_edges: bool,
-<a href=#611 id=611 data-nosnippet>611</a>) -&gt; GraphViewSummary {
-<a href=#612 id=612 data-nosnippet>612</a>    <span class="kw">let </span>runtime_edges = projection.runtime_edges().count();
-<a href=#613 id=613 data-nosnippet>613</a>    <span class="kw">let </span>structural_edges = projection
-<a href=#614 id=614 data-nosnippet>614</a>        .edges
-<a href=#615 id=615 data-nosnippet>615</a>        .iter()
-<a href=#616 id=616 data-nosnippet>616</a>        .filter(|edge| edge.kind == EdgeKind::Structural)
-<a href=#617 id=617 data-nosnippet>617</a>        .count();
-<a href=#618 id=618 data-nosnippet>618</a>    <span class="kw">let </span>interface_edges = projection.interface_edges.len();
-<a href=#619 id=619 data-nosnippet>619</a>    GraphViewSummary {
-<a href=#620 id=620 data-nosnippet>620</a>        graph: include_edges.then(|| <span class="kw">super</span>::export::GraphExport::from_projection(<span class="kw-2">&amp;</span>projection)),
-<a href=#621 id=621 data-nosnippet>621</a>        view_id: graph_view_id(snapshot, module_files),
-<a href=#622 id=622 data-nosnippet>622</a>        files: projection.coverage.files,
-<a href=#623 id=623 data-nosnippet>623</a>        runtime_edges,
-<a href=#624 id=624 data-nosnippet>624</a>        type_only_edges: projection
-<a href=#625 id=625 data-nosnippet>625</a>            .edges
-<a href=#626 id=626 data-nosnippet>626</a>            .len()
-<a href=#627 id=627 data-nosnippet>627</a>            .saturating_sub(runtime_edges)
-<a href=#628 id=628 data-nosnippet>628</a>            .saturating_sub(structural_edges),
-<a href=#629 id=629 data-nosnippet>629</a>        structural_edges,
-<a href=#630 id=630 data-nosnippet>630</a>        coverage: projection.coverage,
-<a href=#631 id=631 data-nosnippet>631</a>        resolution_gaps: projection.resolution_gaps.into_iter().collect(),
-<a href=#632 id=632 data-nosnippet>632</a>        resolution_gaps_truncated: projection.resolution_gaps_truncated,
-<a href=#633 id=633 data-nosnippet>633</a>        interface_edges,
-<a href=#634 id=634 data-nosnippet>634</a>        interface_coverage: projection.interface_coverage,
-<a href=#635 id=635 data-nosnippet>635</a>    }
-<a href=#636 id=636 data-nosnippet>636</a>}
-<a href=#637 id=637 data-nosnippet>637</a>
-<a href=#638 id=638 data-nosnippet>638</a><span class="kw">fn </span>graph_view_id(
-<a href=#639 id=639 data-nosnippet>639</a>    snapshot: <span class="kw-2">&amp;</span>SourceSnapshot,
-<a href=#640 id=640 data-nosnippet>640</a>    module_files: <span class="kw-2">&amp;</span>BTreeMap&lt;RepoPath, Arc&lt;[u8]&gt;&gt;,
-<a href=#641 id=641 data-nosnippet>641</a>) -&gt; String {
-<a href=#642 id=642 data-nosnippet>642</a>    <span class="kw">if </span>module_files.is_empty() {
-<a href=#643 id=643 data-nosnippet>643</a>        <span class="kw">return </span>snapshot.id().hex();
-<a href=#644 id=644 data-nosnippet>644</a>    }
-<a href=#645 id=645 data-nosnippet>645</a>    <span class="kw">let </span><span class="kw-2">mut </span>manifest = Vec::new();
-<a href=#646 id=646 data-nosnippet>646</a>    <span class="kw">for </span>(path, bytes) <span class="kw">in </span>module_files {
-<a href=#647 id=647 data-nosnippet>647</a>        manifest.extend_from_slice(<span class="kw-2">&amp;</span>(path.as_bytes().len() <span class="kw">as </span>u64).to_be_bytes());
-<a href=#648 id=648 data-nosnippet>648</a>        manifest.extend_from_slice(path.as_bytes());
-<a href=#649 id=649 data-nosnippet>649</a>        manifest.extend_from_slice(ContentId::of(bytes).as_bytes());
+<a href=#525 id=525 data-nosnippet>525</a>    <span class="kw">if </span>incomplete_summary(inputs.before) || incomplete_summary(inputs.after) {
+<a href=#526 id=526 data-nosnippet>526</a>        issues.push(SenseIssue::new(
+<a href=#527 id=527 data-nosnippet>527</a>            <span class="string">"graph_truncated"</span>,
+<a href=#528 id=528 data-nosnippet>528</a>            <span class="string">"dependency/interface facts or confirmed edges/selectors exceeded a resource bound"</span>,
+<a href=#529 id=529 data-nosnippet>529</a>        ));
+<a href=#530 id=530 data-nosnippet>530</a>    }
+<a href=#531 id=531 data-nosnippet>531</a>    <span class="kw">if </span>incomplete_dedup(inputs.dedup) {
+<a href=#532 id=532 data-nosnippet>532</a>        <span class="kw">if </span>inputs.dedup_issues.is_empty() {
+<a href=#533 id=533 data-nosnippet>533</a>            issues.push(SenseIssue::new(
+<a href=#534 id=534 data-nosnippet>534</a>                <span class="string">"dedup_truncated"</span>,
+<a href=#535 id=535 data-nosnippet>535</a>                <span class="string">"duplicate fingerprint extraction, request collection, or exact comparison exceeded a resource bound"</span>,
+<a href=#536 id=536 data-nosnippet>536</a>            ));
+<a href=#537 id=537 data-nosnippet>537</a>        } <span class="kw">else </span>{
+<a href=#538 id=538 data-nosnippet>538</a>            issues.extend_from_slice(inputs.dedup_issues);
+<a href=#539 id=539 data-nosnippet>539</a>        }
+<a href=#540 id=540 data-nosnippet>540</a>    }
+<a href=#541 id=541 data-nosnippet>541</a>    issues
+<a href=#542 id=542 data-nosnippet>542</a>}
+<a href=#543 id=543 data-nosnippet>543</a>
+<a href=#544 id=544 data-nosnippet>544</a><span class="kw">fn </span>incomplete_summary(summary: <span class="kw-2">&amp;</span>GraphViewSummary) -&gt; bool {
+<a href=#545 id=545 data-nosnippet>545</a>    summary.coverage.truncated_files &gt; <span class="number">0
+<a href=#546 id=546 data-nosnippet>546</a>        </span>|| summary.coverage.configuration_errors &gt; <span class="number">0
+<a href=#547 id=547 data-nosnippet>547</a>        </span>|| summary.coverage.edges_truncated
+<a href=#548 id=548 data-nosnippet>548</a>        || summary.interface_coverage.truncated_files &gt; <span class="number">0
+<a href=#549 id=549 data-nosnippet>549</a>        </span>|| summary.interface_coverage.selectors_truncated
+<a href=#550 id=550 data-nosnippet>550</a>}
+<a href=#551 id=551 data-nosnippet>551</a>
+<a href=#552 id=552 data-nosnippet>552</a><span class="kw">struct </span>UniqueFiles {
+<a href=#553 id=553 data-nosnippet>553</a>    files: BTreeMap&lt;FileFactKey, SourceFile&gt;,
+<a href=#554 id=554 data-nosnippet>554</a>    fact_keys: FactKeyLookup,
+<a href=#555 id=555 data-nosnippet>555</a>}
+<a href=#556 id=556 data-nosnippet>556</a>
+<a href=#557 id=557 data-nosnippet>557</a><span class="kw">fn </span>unique_files(
+<a href=#558 id=558 data-nosnippet>558</a>    before: <span class="kw-2">&amp;</span>SourceSnapshot,
+<a href=#559 id=559 data-nosnippet>559</a>    after: <span class="kw-2">&amp;</span>SourceSnapshot,
+<a href=#560 id=560 data-nosnippet>560</a>    parser_options: <span class="kw-2">&amp;</span>[u8],
+<a href=#561 id=561 data-nosnippet>561</a>) -&gt; UniqueFiles {
+<a href=#562 id=562 data-nosnippet>562</a>    <span class="kw">let </span><span class="kw-2">mut </span>files = BTreeMap::new();
+<a href=#563 id=563 data-nosnippet>563</a>    <span class="kw">let </span><span class="kw-2">mut </span>fact_keys = FactKeyLookup::new();
+<a href=#564 id=564 data-nosnippet>564</a>    <span class="kw">for </span>file <span class="kw">in </span>before.files().chain(after.files()) {
+<a href=#565 id=565 data-nosnippet>565</a>        <span class="kw">let </span>key = facts::key(file, parser_options);
+<a href=#566 id=566 data-nosnippet>566</a>        files.insert(key, file.clone());
+<a href=#567 id=567 data-nosnippet>567</a>        fact_keys
+<a href=#568 id=568 data-nosnippet>568</a>            .entry(file.content_id)
+<a href=#569 id=569 data-nosnippet>569</a>            .or_default()
+<a href=#570 id=570 data-nosnippet>570</a>            .insert(file.language_mode.clone(), key);
+<a href=#571 id=571 data-nosnippet>571</a>    }
+<a href=#572 id=572 data-nosnippet>572</a>    UniqueFiles { files, fact_keys }
+<a href=#573 id=573 data-nosnippet>573</a>}
+<a href=#574 id=574 data-nosnippet>574</a>
+<a href=#575 id=575 data-nosnippet>575</a><span class="kw">fn </span>load_facts(
+<a href=#576 id=576 data-nosnippet>576</a>    files: BTreeMap&lt;FileFactKey, SourceFile&gt;,
+<a href=#577 id=577 data-nosnippet>577</a>    limits: <span class="kw-2">&amp;</span>RuleLimits,
+<a href=#578 id=578 data-nosnippet>578</a>    parser_options: <span class="kw-2">&amp;</span>[u8],
+<a href=#579 id=579 data-nosnippet>579</a>    cache: <span class="kw-2">&amp;</span><span class="kw">dyn </span>FactCache,
+<a href=#580 id=580 data-nosnippet>580</a>    cancel: <span class="kw-2">&amp;</span>CancelToken,
+<a href=#581 id=581 data-nosnippet>581</a>) -&gt; anyhow::Result&lt;facts::FactMap&gt; {
+<a href=#582 id=582 data-nosnippet>582</a>    <span class="kw">let </span>files = files.into_iter().collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;();
+<a href=#583 id=583 data-nosnippet>583</a>    <span class="kw">let </span>load = |(key, file): (FileFactKey, SourceFile)| {
+<a href=#584 id=584 data-nosnippet>584</a>        <span class="kw">let </span>facts = <span class="kw">match </span>facts::load(<span class="kw-2">&amp;</span>file, limits, parser_options, cache, cancel) {
+<a href=#585 id=585 data-nosnippet>585</a>            <span class="prelude-val">Ok</span>(facts) =&gt; facts,
+<a href=#586 id=586 data-nosnippet>586</a>            <span class="prelude-val">Err</span>(AnalysisError::Unsupported(<span class="kw">_</span>)) =&gt; Arc::new(unsupported_facts()),
+<a href=#587 id=587 data-nosnippet>587</a>            <span class="prelude-val">Err</span>(error) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(anyhow::Error::new(error)),
+<a href=#588 id=588 data-nosnippet>588</a>        };
+<a href=#589 id=589 data-nosnippet>589</a>        <span class="prelude-val">Ok</span>((key, facts))
+<a href=#590 id=590 data-nosnippet>590</a>    };
+<a href=#591 id=591 data-nosnippet>591</a>    <span class="kw">let </span>loaded = <span class="kw">if </span>files.len() &lt; PARALLEL_FILE_THRESHOLD {
+<a href=#592 id=592 data-nosnippet>592</a>        files.into_iter().map(load).collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;()
+<a href=#593 id=593 data-nosnippet>593</a>    } <span class="kw">else </span>{
+<a href=#594 id=594 data-nosnippet>594</a>        <span class="kw">match </span>worker_pool() {
+<a href=#595 id=595 data-nosnippet>595</a>            <span class="prelude-val">Some</span>(pool) =&gt; pool.install(|| files.into_par_iter().map(load).collect()),
+<a href=#596 id=596 data-nosnippet>596</a>            <span class="prelude-val">None </span>=&gt; files.into_iter().map(load).collect(),
+<a href=#597 id=597 data-nosnippet>597</a>        }
+<a href=#598 id=598 data-nosnippet>598</a>    };
+<a href=#599 id=599 data-nosnippet>599</a>    loaded.into_iter().collect()
+<a href=#600 id=600 data-nosnippet>600</a>}
+<a href=#601 id=601 data-nosnippet>601</a>
+<a href=#602 id=602 data-nosnippet>602</a><span class="kw">fn </span>unsupported_facts() -&gt; FileFacts {
+<a href=#603 id=603 data-nosnippet>603</a>    FileFacts {
+<a href=#604 id=604 data-nosnippet>604</a>        dependencies: DependencyFacts {
+<a href=#605 id=605 data-nosnippet>605</a>            status: DependencyExtractionStatus::Unsupported,
+<a href=#606 id=606 data-nosnippet>606</a>            ..DependencyFacts::default()
+<a href=#607 id=607 data-nosnippet>607</a>        },
+<a href=#608 id=608 data-nosnippet>608</a>        ..FileFacts::default()
+<a href=#609 id=609 data-nosnippet>609</a>    }
+<a href=#610 id=610 data-nosnippet>610</a>}
+<a href=#611 id=611 data-nosnippet>611</a>
+<a href=#612 id=612 data-nosnippet>612</a><span class="kw">fn </span>graph_summary(
+<a href=#613 id=613 data-nosnippet>613</a>    snapshot: <span class="kw-2">&amp;</span>SourceSnapshot,
+<a href=#614 id=614 data-nosnippet>614</a>    module_files: <span class="kw-2">&amp;</span>BTreeMap&lt;RepoPath, Arc&lt;[u8]&gt;&gt;,
+<a href=#615 id=615 data-nosnippet>615</a>    projection: Projection,
+<a href=#616 id=616 data-nosnippet>616</a>    include_edges: bool,
+<a href=#617 id=617 data-nosnippet>617</a>) -&gt; GraphViewSummary {
+<a href=#618 id=618 data-nosnippet>618</a>    <span class="kw">let </span>runtime_edges = projection.runtime_edges().count();
+<a href=#619 id=619 data-nosnippet>619</a>    <span class="kw">let </span>structural_edges = projection
+<a href=#620 id=620 data-nosnippet>620</a>        .edges
+<a href=#621 id=621 data-nosnippet>621</a>        .iter()
+<a href=#622 id=622 data-nosnippet>622</a>        .filter(|edge| edge.kind == EdgeKind::Structural)
+<a href=#623 id=623 data-nosnippet>623</a>        .count();
+<a href=#624 id=624 data-nosnippet>624</a>    <span class="kw">let </span>interface_edges = projection.interface_edges.len();
+<a href=#625 id=625 data-nosnippet>625</a>    GraphViewSummary {
+<a href=#626 id=626 data-nosnippet>626</a>        graph: include_edges.then(|| <span class="kw">super</span>::export::GraphExport::from_projection(<span class="kw-2">&amp;</span>projection)),
+<a href=#627 id=627 data-nosnippet>627</a>        view_id: graph_view_id(snapshot, module_files),
+<a href=#628 id=628 data-nosnippet>628</a>        files: projection.coverage.files,
+<a href=#629 id=629 data-nosnippet>629</a>        runtime_edges,
+<a href=#630 id=630 data-nosnippet>630</a>        type_only_edges: projection
+<a href=#631 id=631 data-nosnippet>631</a>            .edges
+<a href=#632 id=632 data-nosnippet>632</a>            .len()
+<a href=#633 id=633 data-nosnippet>633</a>            .saturating_sub(runtime_edges)
+<a href=#634 id=634 data-nosnippet>634</a>            .saturating_sub(structural_edges),
+<a href=#635 id=635 data-nosnippet>635</a>        structural_edges,
+<a href=#636 id=636 data-nosnippet>636</a>        coverage: projection.coverage,
+<a href=#637 id=637 data-nosnippet>637</a>        resolution_gaps: projection.resolution_gaps.into_iter().collect(),
+<a href=#638 id=638 data-nosnippet>638</a>        resolution_gaps_truncated: projection.resolution_gaps_truncated,
+<a href=#639 id=639 data-nosnippet>639</a>        interface_edges,
+<a href=#640 id=640 data-nosnippet>640</a>        interface_coverage: projection.interface_coverage,
+<a href=#641 id=641 data-nosnippet>641</a>    }
+<a href=#642 id=642 data-nosnippet>642</a>}
+<a href=#643 id=643 data-nosnippet>643</a>
+<a href=#644 id=644 data-nosnippet>644</a><span class="kw">fn </span>graph_view_id(
+<a href=#645 id=645 data-nosnippet>645</a>    snapshot: <span class="kw-2">&amp;</span>SourceSnapshot,
+<a href=#646 id=646 data-nosnippet>646</a>    module_files: <span class="kw-2">&amp;</span>BTreeMap&lt;RepoPath, Arc&lt;[u8]&gt;&gt;,
+<a href=#647 id=647 data-nosnippet>647</a>) -&gt; String {
+<a href=#648 id=648 data-nosnippet>648</a>    <span class="kw">if </span>module_files.is_empty() {
+<a href=#649 id=649 data-nosnippet>649</a>        <span class="kw">return </span>snapshot.id().hex();
 <a href=#650 id=650 data-nosnippet>650</a>    }
-<a href=#651 id=651 data-nosnippet>651</a>    hex::encode(hash_domain(
-<a href=#652 id=652 data-nosnippet>652</a>        <span class="string">"sense-graph-view/v1"</span>,
-<a href=#653 id=653 data-nosnippet>653</a>        <span class="kw-2">&amp;</span>[snapshot.id().hex().as_bytes(), <span class="kw-2">&amp;</span>manifest],
-<a href=#654 id=654 data-nosnippet>654</a>    ))
-<a href=#655 id=655 data-nosnippet>655</a>}
-<a href=#656 id=656 data-nosnippet>656</a>
-<a href=#657 id=657 data-nosnippet>657</a><span class="attr">#[derive(Clone, Copy)]
-<a href=#658 id=658 data-nosnippet>658</a></span><span class="kw">struct </span>StatusInputs&lt;<span class="lifetime">'a</span>&gt; {
-<a href=#659 id=659 data-nosnippet>659</a>    before: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>Projection,
-<a href=#660 id=660 data-nosnippet>660</a>    after: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>Projection,
-<a href=#661 id=661 data-nosnippet>661</a>    has_findings: bool,
-<a href=#662 id=662 data-nosnippet>662</a>    truncation: ReportTruncation,
-<a href=#663 id=663 data-nosnippet>663</a>    dedup: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>DedupCoverage,
-<a href=#664 id=664 data-nosnippet>664</a>}
-<a href=#665 id=665 data-nosnippet>665</a>
-<a href=#666 id=666 data-nosnippet>666</a><span class="attr">#[derive(Clone, Copy)]
-<a href=#667 id=667 data-nosnippet>667</a></span><span class="kw">struct </span>ReportTruncation {
-<a href=#668 id=668 data-nosnippet>668</a>    findings: bool,
-<a href=#669 id=669 data-nosnippet>669</a>    observations: bool,
-<a href=#670 id=670 data-nosnippet>670</a>    impact: bool,
-<a href=#671 id=671 data-nosnippet>671</a>}
-<a href=#672 id=672 data-nosnippet>672</a>
-<a href=#673 id=673 data-nosnippet>673</a><span class="kw">fn </span>sense_status(inputs: StatusInputs&lt;<span class="lifetime">'_</span>&gt;) -&gt; SenseStatus {
-<a href=#674 id=674 data-nosnippet>674</a>    <span class="kw">if </span>status_incomplete(<span class="kw-2">&amp;</span>inputs) {
-<a href=#675 id=675 data-nosnippet>675</a>        SenseStatus::Incomplete
-<a href=#676 id=676 data-nosnippet>676</a>    } <span class="kw">else if </span>status_partial(<span class="kw-2">&amp;</span>inputs) {
-<a href=#677 id=677 data-nosnippet>677</a>        SenseStatus::Partial
-<a href=#678 id=678 data-nosnippet>678</a>    } <span class="kw">else if </span>inputs.has_findings {
-<a href=#679 id=679 data-nosnippet>679</a>        SenseStatus::Findings
-<a href=#680 id=680 data-nosnippet>680</a>    } <span class="kw">else </span>{
-<a href=#681 id=681 data-nosnippet>681</a>        SenseStatus::Clean
-<a href=#682 id=682 data-nosnippet>682</a>    }
-<a href=#683 id=683 data-nosnippet>683</a>}
-<a href=#684 id=684 data-nosnippet>684</a>
-<a href=#685 id=685 data-nosnippet>685</a><span class="kw">fn </span>status_incomplete(inputs: <span class="kw-2">&amp;</span>StatusInputs&lt;<span class="lifetime">'_</span>&gt;) -&gt; bool {
-<a href=#686 id=686 data-nosnippet>686</a>    inputs.truncation.findings
-<a href=#687 id=687 data-nosnippet>687</a>        || inputs.truncation.observations
-<a href=#688 id=688 data-nosnippet>688</a>        || incomplete_coverage(inputs.before)
-<a href=#689 id=689 data-nosnippet>689</a>        || incomplete_coverage(inputs.after)
-<a href=#690 id=690 data-nosnippet>690</a>        || incomplete_dedup(inputs.dedup)
-<a href=#691 id=691 data-nosnippet>691</a>}
-<a href=#692 id=692 data-nosnippet>692</a>
-<a href=#693 id=693 data-nosnippet>693</a><span class="kw">fn </span>status_partial(inputs: <span class="kw-2">&amp;</span>StatusInputs&lt;<span class="lifetime">'_</span>&gt;) -&gt; bool {
-<a href=#694 id=694 data-nosnippet>694</a>    inputs.truncation.impact
-<a href=#695 id=695 data-nosnippet>695</a>        || partial_coverage(inputs.before)
-<a href=#696 id=696 data-nosnippet>696</a>        || partial_coverage(inputs.after)
-<a href=#697 id=697 data-nosnippet>697</a>        || partial_dedup(inputs.dedup)
-<a href=#698 id=698 data-nosnippet>698</a>}
-<a href=#699 id=699 data-nosnippet>699</a>
-<a href=#700 id=700 data-nosnippet>700</a><span class="kw">fn </span>incomplete_dedup(coverage: <span class="kw-2">&amp;</span>DedupCoverage) -&gt; bool {
-<a href=#701 id=701 data-nosnippet>701</a>    coverage.before.truncated_files &gt; <span class="number">0
-<a href=#702 id=702 data-nosnippet>702</a>        </span>|| coverage.after.truncated_files &gt; <span class="number">0
-<a href=#703 id=703 data-nosnippet>703</a>        </span>|| coverage.before.request_truncated
-<a href=#704 id=704 data-nosnippet>704</a>        || coverage.after.request_truncated
-<a href=#705 id=705 data-nosnippet>705</a>        || coverage.before.malformed_evidence
-<a href=#706 id=706 data-nosnippet>706</a>        || coverage.after.malformed_evidence
-<a href=#707 id=707 data-nosnippet>707</a>}
-<a href=#708 id=708 data-nosnippet>708</a>
-<a href=#709 id=709 data-nosnippet>709</a><span class="kw">fn </span>partial_dedup(coverage: <span class="kw-2">&amp;</span>DedupCoverage) -&gt; bool {
-<a href=#710 id=710 data-nosnippet>710</a>    coverage.before.unsupported_files &gt; <span class="number">0
-<a href=#711 id=711 data-nosnippet>711</a>        </span>|| coverage.after.unsupported_files &gt; <span class="number">0
-<a href=#712 id=712 data-nosnippet>712</a>        </span>|| coverage.before.parser_failed_files &gt; <span class="number">0
-<a href=#713 id=713 data-nosnippet>713</a>        </span>|| coverage.after.parser_failed_files &gt; <span class="number">0
-<a href=#714 id=714 data-nosnippet>714</a></span>}
-<a href=#715 id=715 data-nosnippet>715</a>
-<a href=#716 id=716 data-nosnippet>716</a><span class="kw">fn </span>incomplete_coverage(projection: <span class="kw-2">&amp;</span>Projection) -&gt; bool {
-<a href=#717 id=717 data-nosnippet>717</a>    projection.coverage.truncated_files &gt; <span class="number">0
-<a href=#718 id=718 data-nosnippet>718</a>        </span>|| projection.coverage.configuration_errors &gt; <span class="number">0
-<a href=#719 id=719 data-nosnippet>719</a>        </span>|| projection.coverage.edges_truncated
-<a href=#720 id=720 data-nosnippet>720</a>        || projection.interface_coverage.truncated_files &gt; <span class="number">0
-<a href=#721 id=721 data-nosnippet>721</a>        </span>|| projection.interface_coverage.truncated_public_surfaces &gt; <span class="number">0
-<a href=#722 id=722 data-nosnippet>722</a>        </span>|| projection.interface_coverage.selectors_truncated
-<a href=#723 id=723 data-nosnippet>723</a>}
-<a href=#724 id=724 data-nosnippet>724</a>
-<a href=#725 id=725 data-nosnippet>725</a><span class="kw">fn </span>partial_coverage(projection: <span class="kw-2">&amp;</span>Projection) -&gt; bool {
-<a href=#726 id=726 data-nosnippet>726</a>    <span class="kw">let </span>coverage = <span class="kw-2">&amp;</span>projection.coverage;
-<a href=#727 id=727 data-nosnippet>727</a>    coverage.unsupported_files &gt; <span class="number">0
-<a href=#728 id=728 data-nosnippet>728</a>        </span>|| coverage.parser_failed_files &gt; <span class="number">0
-<a href=#729 id=729 data-nosnippet>729</a>        </span>|| coverage.node_builtin_references &gt; <span class="number">0
-<a href=#730 id=730 data-nosnippet>730</a>        </span>|| coverage.external_references &gt; <span class="number">0
-<a href=#731 id=731 data-nosnippet>731</a>        </span>|| coverage.ambiguous_references &gt; <span class="number">0
-<a href=#732 id=732 data-nosnippet>732</a>        </span>|| coverage.unresolved_references &gt; <span class="number">0
-<a href=#733 id=733 data-nosnippet>733</a>        </span>|| coverage.unsupported_dynamic_references &gt; <span class="number">0
-<a href=#734 id=734 data-nosnippet>734</a>        </span>|| partial_interface_coverage(projection)
-<a href=#735 id=735 data-nosnippet>735</a>}
-<a href=#736 id=736 data-nosnippet>736</a>
-<a href=#737 id=737 data-nosnippet>737</a><span class="kw">fn </span>partial_interface_coverage(projection: <span class="kw-2">&amp;</span>Projection) -&gt; bool {
-<a href=#738 id=738 data-nosnippet>738</a>    projection.interface_coverage.partial_files &gt; <span class="number">0
-<a href=#739 id=739 data-nosnippet>739</a>        </span>|| projection.interface_coverage.unsupported_files &gt; <span class="number">0
-<a href=#740 id=740 data-nosnippet>740</a>        </span>|| projection.interface_coverage.parser_failed_files &gt; <span class="number">0
-<a href=#741 id=741 data-nosnippet>741</a>        </span>|| projection.interface_coverage.partial_public_surfaces &gt; <span class="number">0
-<a href=#742 id=742 data-nosnippet>742</a>        </span>|| projection.interface_coverage.unsupported_public_surfaces &gt; <span class="number">0
-<a href=#743 id=743 data-nosnippet>743</a></span>}
-<a href=#744 id=744 data-nosnippet>744</a>
-<a href=#745 id=745 data-nosnippet>745</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>effective_policy(options: <span class="kw-2">&amp;</span>SenseOptions) -&gt; EffectiveSensePolicy {
-<a href=#746 id=746 data-nosnippet>746</a>    EffectiveSensePolicy {
-<a href=#747 id=747 data-nosnippet>747</a>        minimum_identical_bytes: options.minimum_identical_bytes,
-<a href=#748 id=748 data-nosnippet>748</a>        minimum_callable_tokens: MIN_DEDUP_CALLABLE_TOKENS,
-<a href=#749 id=749 data-nosnippet>749</a>        minimum_region_tokens: MIN_DEDUP_REGION_TOKENS,
-<a href=#750 id=750 data-nosnippet>750</a>        max_dependency_targets: options.max_dependency_targets,
-<a href=#751 id=751 data-nosnippet>751</a>        max_edge_selectors: options.max_edge_selectors,
-<a href=#752 id=752 data-nosnippet>752</a>        max_module_exports: options.max_module_exports,
-<a href=#753 id=753 data-nosnippet>753</a>        max_shape_members: options.max_shape_members,
-<a href=#754 id=754 data-nosnippet>754</a>        important_fan_in: options.high_impact_threshold,
-<a href=#755 id=755 data-nosnippet>755</a>        important_max_file_lines: options.important_max_file_lines,
-<a href=#756 id=756 data-nosnippet>756</a>        important_max_dependency_targets: options.important_max_dependency_targets,
-<a href=#757 id=757 data-nosnippet>757</a>        max_reachable_dependents: options.max_reachable_dependents,
-<a href=#758 id=758 data-nosnippet>758</a>        block_structural_cycles: options.block_structural_cycles,
-<a href=#759 id=759 data-nosnippet>759</a>        block_directory_cycles: options.block_directory_cycles,
-<a href=#760 id=760 data-nosnippet>760</a>        max_document_lines: options.max_document_lines,
-<a href=#761 id=761 data-nosnippet>761</a>        max_bindings_per_document: options.max_bindings_per_document,
-<a href=#762 id=762 data-nosnippet>762</a>        documentation_registry: <span class="kw">crate</span>::documentation::DOCUMENTATION_REGISTRY_PATH.into(),
-<a href=#763 id=763 data-nosnippet>763</a>        excluded_paths: Vec::new(),
-<a href=#764 id=764 data-nosnippet>764</a>    }
-<a href=#765 id=765 data-nosnippet>765</a>}
-<a href=#766 id=766 data-nosnippet>766</a>
-<a href=#767 id=767 data-nosnippet>767</a><span class="kw">fn </span>elapsed_us(duration: Duration) -&gt; u64 {
-<a href=#768 id=768 data-nosnippet>768</a>    u64::try_from(duration.as_micros()).unwrap_or(u64::MAX)
-<a href=#769 id=769 data-nosnippet>769</a>}
-<a href=#770 id=770 data-nosnippet>770</a>
-<a href=#771 id=771 data-nosnippet>771</a><span class="attr">#[cfg(test)]
-<a href=#772 id=772 data-nosnippet>772</a></span><span class="kw">mod </span>tests {
-<a href=#773 id=773 data-nosnippet>773</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
-<a href=#774 id=774 data-nosnippet>774</a>    <span class="kw">use </span><span class="kw">crate</span>::model::Language;
-<a href=#775 id=775 data-nosnippet>775</a>
-<a href=#776 id=776 data-nosnippet>776</a>    <span class="kw">fn </span>source(path: <span class="kw-2">&amp;</span>str, source: <span class="kw-2">&amp;</span>str) -&gt; SourceFile {
-<a href=#777 id=777 data-nosnippet>777</a>        SourceFile::new(
-<a href=#778 id=778 data-nosnippet>778</a>            RepoPath::from_protocol(path).unwrap(),
-<a href=#779 id=779 data-nosnippet>779</a>            source.as_bytes(),
-<a href=#780 id=780 data-nosnippet>780</a>            Language::TypeScript,
-<a href=#781 id=781 data-nosnippet>781</a>            <span class="string">"typescript"</span>.into(),
-<a href=#782 id=782 data-nosnippet>782</a>        )
-<a href=#783 id=783 data-nosnippet>783</a>    }
-<a href=#784 id=784 data-nosnippet>784</a>
-<a href=#785 id=785 data-nosnippet>785</a>    <span class="kw">fn </span>request(
-<a href=#786 id=786 data-nosnippet>786</a>        before: Arc&lt;SourceSnapshot&gt;,
-<a href=#787 id=787 data-nosnippet>787</a>        after: Arc&lt;SourceSnapshot&gt;,
-<a href=#788 id=788 data-nosnippet>788</a>        changed_paths: <span class="kw">impl </span>IntoIterator&lt;Item = <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt;,
-<a href=#789 id=789 data-nosnippet>789</a>    ) -&gt; SenseRequest {
-<a href=#790 id=790 data-nosnippet>790</a>        SenseRequest {
-<a href=#791 id=791 data-nosnippet>791</a>            before,
-<a href=#792 id=792 data-nosnippet>792</a>            after,
-<a href=#793 id=793 data-nosnippet>793</a>            changed_paths: changed_paths
-<a href=#794 id=794 data-nosnippet>794</a>                .into_iter()
-<a href=#795 id=795 data-nosnippet>795</a>                .map(|path| RepoPath::from_protocol(path).unwrap())
-<a href=#796 id=796 data-nosnippet>796</a>                .collect(),
-<a href=#797 id=797 data-nosnippet>797</a>            before_unsupported_files: <span class="number">0</span>,
-<a href=#798 id=798 data-nosnippet>798</a>            after_unsupported_files: <span class="number">0</span>,
-<a href=#799 id=799 data-nosnippet>799</a>            unsupported_changed_files: <span class="number">0</span>,
-<a href=#800 id=800 data-nosnippet>800</a>            dependency_metadata_changed_files: <span class="number">0</span>,
-<a href=#801 id=801 data-nosnippet>801</a>            go_modules: GoModuleViews::default(),
-<a href=#802 id=802 data-nosnippet>802</a>            valid_as_of: <span class="string">"test"</span>.into(),
-<a href=#803 id=803 data-nosnippet>803</a>            options: SenseOptions::default(),
-<a href=#804 id=804 data-nosnippet>804</a>        }
-<a href=#805 id=805 data-nosnippet>805</a>    }
-<a href=#806 id=806 data-nosnippet>806</a>
-<a href=#807 id=807 data-nosnippet>807</a>    <span class="attr">#[tokio::test]
-<a href=#808 id=808 data-nosnippet>808</a>    </span><span class="kw">async fn </span>reports_only_an_introduced_runtime_cycle_as_a_finding() {
-<a href=#809 id=809 data-nosnippet>809</a>        <span class="kw">let </span>before = Arc::new(SourceSnapshot::new([
-<a href=#810 id=810 data-nosnippet>810</a>            source(<span class="string">"a.ts"</span>, <span class="string">"import './b';\n"</span>),
-<a href=#811 id=811 data-nosnippet>811</a>            source(<span class="string">"b.ts"</span>, <span class="string">"export const b = 1;\n"</span>),
-<a href=#812 id=812 data-nosnippet>812</a>        ]));
-<a href=#813 id=813 data-nosnippet>813</a>        <span class="kw">let </span>after = Arc::new(SourceSnapshot::new([
-<a href=#814 id=814 data-nosnippet>814</a>            source(<span class="string">"a.ts"</span>, <span class="string">"import './b';\n"</span>),
-<a href=#815 id=815 data-nosnippet>815</a>            source(<span class="string">"b.ts"</span>, <span class="string">"import './a';\nexport const b = 1;\n"</span>),
-<a href=#816 id=816 data-nosnippet>816</a>        ]));
-<a href=#817 id=817 data-nosnippet>817</a>        <span class="kw">let </span>report = SenseEngine::new()
-<a href=#818 id=818 data-nosnippet>818</a>            .evaluate(request(before, after, [<span class="string">"b.ts"</span>]), CancelToken::new())
-<a href=#819 id=819 data-nosnippet>819</a>            .<span class="kw">await
-<a href=#820 id=820 data-nosnippet>820</a>            </span>.unwrap();
-<a href=#821 id=821 data-nosnippet>821</a>
-<a href=#822 id=822 data-nosnippet>822</a>        <span class="macro">assert_eq!</span>(report.status, SenseStatus::Findings);
-<a href=#823 id=823 data-nosnippet>823</a>        <span class="macro">assert_eq!</span>(report.introduced_cycles.len(), <span class="number">1</span>);
-<a href=#824 id=824 data-nosnippet>824</a>        <span class="macro">assert_eq!</span>(report.introduced_cycles[<span class="number">0</span>].member_count, <span class="number">2</span>);
-<a href=#825 id=825 data-nosnippet>825</a>        <span class="macro">assert_eq!</span>(report.cache.misses, <span class="number">3</span>);
-<a href=#826 id=826 data-nosnippet>826</a>    }
-<a href=#827 id=827 data-nosnippet>827</a>
-<a href=#828 id=828 data-nosnippet>828</a>    <span class="attr">#[tokio::test]
-<a href=#829 id=829 data-nosnippet>829</a>    </span><span class="kw">async fn </span>type_only_cycle_is_nonblocking() {
-<a href=#830 id=830 data-nosnippet>830</a>        <span class="kw">let </span>empty = Arc::new(SourceSnapshot::new([]));
-<a href=#831 id=831 data-nosnippet>831</a>        <span class="kw">let </span>after = Arc::new(SourceSnapshot::new([
-<a href=#832 id=832 data-nosnippet>832</a>            source(<span class="string">"a.ts"</span>, <span class="string">"import type { B } from './b';\n"</span>),
-<a href=#833 id=833 data-nosnippet>833</a>            source(<span class="string">"b.ts"</span>, <span class="string">"import type { A } from './a';\n"</span>),
-<a href=#834 id=834 data-nosnippet>834</a>        ]));
-<a href=#835 id=835 data-nosnippet>835</a>        <span class="kw">let </span>report = SenseEngine::new()
-<a href=#836 id=836 data-nosnippet>836</a>            .evaluate(request(empty, after, [<span class="string">"a.ts"</span>, <span class="string">"b.ts"</span>]), CancelToken::new())
-<a href=#837 id=837 data-nosnippet>837</a>            .<span class="kw">await
-<a href=#838 id=838 data-nosnippet>838</a>            </span>.unwrap();
-<a href=#839 id=839 data-nosnippet>839</a>
-<a href=#840 id=840 data-nosnippet>840</a>        <span class="macro">assert_eq!</span>(report.status, SenseStatus::Clean);
-<a href=#841 id=841 data-nosnippet>841</a>        <span class="macro">assert!</span>(report.introduced_cycles.is_empty());
-<a href=#842 id=842 data-nosnippet>842</a>        <span class="macro">assert_eq!</span>(report.after.type_only_edges, <span class="number">2</span>);
-<a href=#843 id=843 data-nosnippet>843</a>    }
-<a href=#844 id=844 data-nosnippet>844</a>}
+<a href=#651 id=651 data-nosnippet>651</a>    <span class="kw">let </span><span class="kw-2">mut </span>manifest = Vec::new();
+<a href=#652 id=652 data-nosnippet>652</a>    <span class="kw">for </span>(path, bytes) <span class="kw">in </span>module_files {
+<a href=#653 id=653 data-nosnippet>653</a>        manifest.extend_from_slice(<span class="kw-2">&amp;</span>(path.as_bytes().len() <span class="kw">as </span>u64).to_be_bytes());
+<a href=#654 id=654 data-nosnippet>654</a>        manifest.extend_from_slice(path.as_bytes());
+<a href=#655 id=655 data-nosnippet>655</a>        manifest.extend_from_slice(ContentId::of(bytes).as_bytes());
+<a href=#656 id=656 data-nosnippet>656</a>    }
+<a href=#657 id=657 data-nosnippet>657</a>    hex::encode(hash_domain(
+<a href=#658 id=658 data-nosnippet>658</a>        <span class="string">"sense-graph-view/v1"</span>,
+<a href=#659 id=659 data-nosnippet>659</a>        <span class="kw-2">&amp;</span>[snapshot.id().hex().as_bytes(), <span class="kw-2">&amp;</span>manifest],
+<a href=#660 id=660 data-nosnippet>660</a>    ))
+<a href=#661 id=661 data-nosnippet>661</a>}
+<a href=#662 id=662 data-nosnippet>662</a>
+<a href=#663 id=663 data-nosnippet>663</a><span class="attr">#[derive(Clone, Copy)]
+<a href=#664 id=664 data-nosnippet>664</a></span><span class="kw">struct </span>StatusInputs&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#665 id=665 data-nosnippet>665</a>    before: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>Projection,
+<a href=#666 id=666 data-nosnippet>666</a>    after: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>Projection,
+<a href=#667 id=667 data-nosnippet>667</a>    has_findings: bool,
+<a href=#668 id=668 data-nosnippet>668</a>    truncation: ReportTruncation,
+<a href=#669 id=669 data-nosnippet>669</a>    dedup: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>DedupCoverage,
+<a href=#670 id=670 data-nosnippet>670</a>}
+<a href=#671 id=671 data-nosnippet>671</a>
+<a href=#672 id=672 data-nosnippet>672</a><span class="attr">#[derive(Clone, Copy)]
+<a href=#673 id=673 data-nosnippet>673</a></span><span class="kw">struct </span>ReportTruncation {
+<a href=#674 id=674 data-nosnippet>674</a>    findings: bool,
+<a href=#675 id=675 data-nosnippet>675</a>    observations: bool,
+<a href=#676 id=676 data-nosnippet>676</a>    impact: bool,
+<a href=#677 id=677 data-nosnippet>677</a>}
+<a href=#678 id=678 data-nosnippet>678</a>
+<a href=#679 id=679 data-nosnippet>679</a><span class="kw">fn </span>sense_status(inputs: StatusInputs&lt;<span class="lifetime">'_</span>&gt;) -&gt; SenseStatus {
+<a href=#680 id=680 data-nosnippet>680</a>    <span class="kw">if </span>status_incomplete(<span class="kw-2">&amp;</span>inputs) {
+<a href=#681 id=681 data-nosnippet>681</a>        SenseStatus::Incomplete
+<a href=#682 id=682 data-nosnippet>682</a>    } <span class="kw">else if </span>status_partial(<span class="kw-2">&amp;</span>inputs) {
+<a href=#683 id=683 data-nosnippet>683</a>        SenseStatus::Partial
+<a href=#684 id=684 data-nosnippet>684</a>    } <span class="kw">else if </span>inputs.has_findings {
+<a href=#685 id=685 data-nosnippet>685</a>        SenseStatus::Findings
+<a href=#686 id=686 data-nosnippet>686</a>    } <span class="kw">else </span>{
+<a href=#687 id=687 data-nosnippet>687</a>        SenseStatus::Clean
+<a href=#688 id=688 data-nosnippet>688</a>    }
+<a href=#689 id=689 data-nosnippet>689</a>}
+<a href=#690 id=690 data-nosnippet>690</a>
+<a href=#691 id=691 data-nosnippet>691</a><span class="kw">fn </span>status_incomplete(inputs: <span class="kw-2">&amp;</span>StatusInputs&lt;<span class="lifetime">'_</span>&gt;) -&gt; bool {
+<a href=#692 id=692 data-nosnippet>692</a>    inputs.truncation.findings
+<a href=#693 id=693 data-nosnippet>693</a>        || inputs.truncation.observations
+<a href=#694 id=694 data-nosnippet>694</a>        || incomplete_coverage(inputs.before)
+<a href=#695 id=695 data-nosnippet>695</a>        || incomplete_coverage(inputs.after)
+<a href=#696 id=696 data-nosnippet>696</a>        || incomplete_dedup(inputs.dedup)
+<a href=#697 id=697 data-nosnippet>697</a>}
+<a href=#698 id=698 data-nosnippet>698</a>
+<a href=#699 id=699 data-nosnippet>699</a><span class="kw">fn </span>status_partial(inputs: <span class="kw-2">&amp;</span>StatusInputs&lt;<span class="lifetime">'_</span>&gt;) -&gt; bool {
+<a href=#700 id=700 data-nosnippet>700</a>    inputs.truncation.impact
+<a href=#701 id=701 data-nosnippet>701</a>        || partial_coverage(inputs.before)
+<a href=#702 id=702 data-nosnippet>702</a>        || partial_coverage(inputs.after)
+<a href=#703 id=703 data-nosnippet>703</a>        || partial_dedup(inputs.dedup)
+<a href=#704 id=704 data-nosnippet>704</a>}
+<a href=#705 id=705 data-nosnippet>705</a>
+<a href=#706 id=706 data-nosnippet>706</a><span class="kw">fn </span>incomplete_dedup(coverage: <span class="kw-2">&amp;</span>DedupCoverage) -&gt; bool {
+<a href=#707 id=707 data-nosnippet>707</a>    coverage.before.truncated_files &gt; <span class="number">0
+<a href=#708 id=708 data-nosnippet>708</a>        </span>|| coverage.after.truncated_files &gt; <span class="number">0
+<a href=#709 id=709 data-nosnippet>709</a>        </span>|| coverage.before.request_truncated
+<a href=#710 id=710 data-nosnippet>710</a>        || coverage.after.request_truncated
+<a href=#711 id=711 data-nosnippet>711</a>        || coverage.before.malformed_evidence
+<a href=#712 id=712 data-nosnippet>712</a>        || coverage.after.malformed_evidence
+<a href=#713 id=713 data-nosnippet>713</a>}
+<a href=#714 id=714 data-nosnippet>714</a>
+<a href=#715 id=715 data-nosnippet>715</a><span class="kw">fn </span>partial_dedup(coverage: <span class="kw-2">&amp;</span>DedupCoverage) -&gt; bool {
+<a href=#716 id=716 data-nosnippet>716</a>    coverage.before.unsupported_files &gt; <span class="number">0
+<a href=#717 id=717 data-nosnippet>717</a>        </span>|| coverage.after.unsupported_files &gt; <span class="number">0
+<a href=#718 id=718 data-nosnippet>718</a>        </span>|| coverage.before.parser_failed_files &gt; <span class="number">0
+<a href=#719 id=719 data-nosnippet>719</a>        </span>|| coverage.after.parser_failed_files &gt; <span class="number">0
+<a href=#720 id=720 data-nosnippet>720</a></span>}
+<a href=#721 id=721 data-nosnippet>721</a>
+<a href=#722 id=722 data-nosnippet>722</a><span class="kw">fn </span>incomplete_coverage(projection: <span class="kw-2">&amp;</span>Projection) -&gt; bool {
+<a href=#723 id=723 data-nosnippet>723</a>    projection.coverage.truncated_files &gt; <span class="number">0
+<a href=#724 id=724 data-nosnippet>724</a>        </span>|| projection.coverage.configuration_errors &gt; <span class="number">0
+<a href=#725 id=725 data-nosnippet>725</a>        </span>|| projection.coverage.edges_truncated
+<a href=#726 id=726 data-nosnippet>726</a>        || projection.interface_coverage.truncated_files &gt; <span class="number">0
+<a href=#727 id=727 data-nosnippet>727</a>        </span>|| projection.interface_coverage.truncated_public_surfaces &gt; <span class="number">0
+<a href=#728 id=728 data-nosnippet>728</a>        </span>|| projection.interface_coverage.selectors_truncated
+<a href=#729 id=729 data-nosnippet>729</a>}
+<a href=#730 id=730 data-nosnippet>730</a>
+<a href=#731 id=731 data-nosnippet>731</a><span class="kw">fn </span>partial_coverage(projection: <span class="kw-2">&amp;</span>Projection) -&gt; bool {
+<a href=#732 id=732 data-nosnippet>732</a>    <span class="kw">let </span>coverage = <span class="kw-2">&amp;</span>projection.coverage;
+<a href=#733 id=733 data-nosnippet>733</a>    coverage.unsupported_files &gt; <span class="number">0
+<a href=#734 id=734 data-nosnippet>734</a>        </span>|| coverage.parser_failed_files &gt; <span class="number">0
+<a href=#735 id=735 data-nosnippet>735</a>        </span>|| coverage.node_builtin_references &gt; <span class="number">0
+<a href=#736 id=736 data-nosnippet>736</a>        </span>|| coverage.external_references &gt; <span class="number">0
+<a href=#737 id=737 data-nosnippet>737</a>        </span>|| coverage.ambiguous_references &gt; <span class="number">0
+<a href=#738 id=738 data-nosnippet>738</a>        </span>|| coverage.unresolved_references &gt; <span class="number">0
+<a href=#739 id=739 data-nosnippet>739</a>        </span>|| coverage.unsupported_dynamic_references &gt; <span class="number">0
+<a href=#740 id=740 data-nosnippet>740</a>        </span>|| partial_interface_coverage(projection)
+<a href=#741 id=741 data-nosnippet>741</a>}
+<a href=#742 id=742 data-nosnippet>742</a>
+<a href=#743 id=743 data-nosnippet>743</a><span class="kw">fn </span>partial_interface_coverage(projection: <span class="kw-2">&amp;</span>Projection) -&gt; bool {
+<a href=#744 id=744 data-nosnippet>744</a>    projection.interface_coverage.partial_files &gt; <span class="number">0
+<a href=#745 id=745 data-nosnippet>745</a>        </span>|| projection.interface_coverage.unsupported_files &gt; <span class="number">0
+<a href=#746 id=746 data-nosnippet>746</a>        </span>|| projection.interface_coverage.parser_failed_files &gt; <span class="number">0
+<a href=#747 id=747 data-nosnippet>747</a>        </span>|| projection.interface_coverage.partial_public_surfaces &gt; <span class="number">0
+<a href=#748 id=748 data-nosnippet>748</a>        </span>|| projection.interface_coverage.unsupported_public_surfaces &gt; <span class="number">0
+<a href=#749 id=749 data-nosnippet>749</a></span>}
+<a href=#750 id=750 data-nosnippet>750</a>
+<a href=#751 id=751 data-nosnippet>751</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>effective_policy(options: <span class="kw-2">&amp;</span>SenseOptions) -&gt; EffectiveSensePolicy {
+<a href=#752 id=752 data-nosnippet>752</a>    EffectiveSensePolicy {
+<a href=#753 id=753 data-nosnippet>753</a>        minimum_identical_bytes: options.minimum_identical_bytes,
+<a href=#754 id=754 data-nosnippet>754</a>        minimum_callable_tokens: MIN_DEDUP_CALLABLE_TOKENS,
+<a href=#755 id=755 data-nosnippet>755</a>        minimum_region_tokens: MIN_DEDUP_REGION_TOKENS,
+<a href=#756 id=756 data-nosnippet>756</a>        max_dependency_targets: options.max_dependency_targets,
+<a href=#757 id=757 data-nosnippet>757</a>        max_edge_selectors: options.max_edge_selectors,
+<a href=#758 id=758 data-nosnippet>758</a>        max_module_exports: options.max_module_exports,
+<a href=#759 id=759 data-nosnippet>759</a>        max_shape_members: options.max_shape_members,
+<a href=#760 id=760 data-nosnippet>760</a>        important_fan_in: options.high_impact_threshold,
+<a href=#761 id=761 data-nosnippet>761</a>        important_max_file_lines: options.important_max_file_lines,
+<a href=#762 id=762 data-nosnippet>762</a>        max_growing_file_lines: options.max_growing_file_lines,
+<a href=#763 id=763 data-nosnippet>763</a>        max_directory_files: options.max_directory_files,
+<a href=#764 id=764 data-nosnippet>764</a>        important_max_dependency_targets: options.important_max_dependency_targets,
+<a href=#765 id=765 data-nosnippet>765</a>        max_reachable_dependents: options.max_reachable_dependents,
+<a href=#766 id=766 data-nosnippet>766</a>        block_structural_cycles: options.block_structural_cycles,
+<a href=#767 id=767 data-nosnippet>767</a>        block_directory_cycles: options.block_directory_cycles,
+<a href=#768 id=768 data-nosnippet>768</a>        max_document_lines: options.max_document_lines,
+<a href=#769 id=769 data-nosnippet>769</a>        max_bindings_per_document: options.max_bindings_per_document,
+<a href=#770 id=770 data-nosnippet>770</a>        documentation_registry: <span class="kw">crate</span>::documentation::DOCUMENTATION_REGISTRY_PATH.into(),
+<a href=#771 id=771 data-nosnippet>771</a>        excluded_paths: Vec::new(),
+<a href=#772 id=772 data-nosnippet>772</a>    }
+<a href=#773 id=773 data-nosnippet>773</a>}
+<a href=#774 id=774 data-nosnippet>774</a>
+<a href=#775 id=775 data-nosnippet>775</a><span class="kw">fn </span>elapsed_us(duration: Duration) -&gt; u64 {
+<a href=#776 id=776 data-nosnippet>776</a>    u64::try_from(duration.as_micros()).unwrap_or(u64::MAX)
+<a href=#777 id=777 data-nosnippet>777</a>}
+<a href=#778 id=778 data-nosnippet>778</a>
+<a href=#779 id=779 data-nosnippet>779</a><span class="attr">#[cfg(test)]
+<a href=#780 id=780 data-nosnippet>780</a></span><span class="kw">mod </span>tests {
+<a href=#781 id=781 data-nosnippet>781</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#782 id=782 data-nosnippet>782</a>    <span class="kw">use </span><span class="kw">crate</span>::model::Language;
+<a href=#783 id=783 data-nosnippet>783</a>
+<a href=#784 id=784 data-nosnippet>784</a>    <span class="kw">fn </span>source(path: <span class="kw-2">&amp;</span>str, source: <span class="kw-2">&amp;</span>str) -&gt; SourceFile {
+<a href=#785 id=785 data-nosnippet>785</a>        SourceFile::new(
+<a href=#786 id=786 data-nosnippet>786</a>            RepoPath::from_protocol(path).unwrap(),
+<a href=#787 id=787 data-nosnippet>787</a>            source.as_bytes(),
+<a href=#788 id=788 data-nosnippet>788</a>            Language::TypeScript,
+<a href=#789 id=789 data-nosnippet>789</a>            <span class="string">"typescript"</span>.into(),
+<a href=#790 id=790 data-nosnippet>790</a>        )
+<a href=#791 id=791 data-nosnippet>791</a>    }
+<a href=#792 id=792 data-nosnippet>792</a>
+<a href=#793 id=793 data-nosnippet>793</a>    <span class="kw">fn </span>request(
+<a href=#794 id=794 data-nosnippet>794</a>        before: Arc&lt;SourceSnapshot&gt;,
+<a href=#795 id=795 data-nosnippet>795</a>        after: Arc&lt;SourceSnapshot&gt;,
+<a href=#796 id=796 data-nosnippet>796</a>        changed_paths: <span class="kw">impl </span>IntoIterator&lt;Item = <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt;,
+<a href=#797 id=797 data-nosnippet>797</a>    ) -&gt; SenseRequest {
+<a href=#798 id=798 data-nosnippet>798</a>        SenseRequest {
+<a href=#799 id=799 data-nosnippet>799</a>            before,
+<a href=#800 id=800 data-nosnippet>800</a>            after,
+<a href=#801 id=801 data-nosnippet>801</a>            changed_paths: changed_paths
+<a href=#802 id=802 data-nosnippet>802</a>                .into_iter()
+<a href=#803 id=803 data-nosnippet>803</a>                .map(|path| RepoPath::from_protocol(path).unwrap())
+<a href=#804 id=804 data-nosnippet>804</a>                .collect(),
+<a href=#805 id=805 data-nosnippet>805</a>            before_unsupported_files: <span class="number">0</span>,
+<a href=#806 id=806 data-nosnippet>806</a>            after_unsupported_files: <span class="number">0</span>,
+<a href=#807 id=807 data-nosnippet>807</a>            unsupported_changed_files: <span class="number">0</span>,
+<a href=#808 id=808 data-nosnippet>808</a>            dependency_metadata_changed_files: <span class="number">0</span>,
+<a href=#809 id=809 data-nosnippet>809</a>            go_modules: GoModuleViews::default(),
+<a href=#810 id=810 data-nosnippet>810</a>            valid_as_of: <span class="string">"test"</span>.into(),
+<a href=#811 id=811 data-nosnippet>811</a>            options: SenseOptions::default(),
+<a href=#812 id=812 data-nosnippet>812</a>        }
+<a href=#813 id=813 data-nosnippet>813</a>    }
+<a href=#814 id=814 data-nosnippet>814</a>
+<a href=#815 id=815 data-nosnippet>815</a>    <span class="attr">#[tokio::test]
+<a href=#816 id=816 data-nosnippet>816</a>    </span><span class="kw">async fn </span>reports_only_an_introduced_runtime_cycle_as_a_finding() {
+<a href=#817 id=817 data-nosnippet>817</a>        <span class="kw">let </span>before = Arc::new(SourceSnapshot::new([
+<a href=#818 id=818 data-nosnippet>818</a>            source(<span class="string">"a.ts"</span>, <span class="string">"import './b';\n"</span>),
+<a href=#819 id=819 data-nosnippet>819</a>            source(<span class="string">"b.ts"</span>, <span class="string">"export const b = 1;\n"</span>),
+<a href=#820 id=820 data-nosnippet>820</a>        ]));
+<a href=#821 id=821 data-nosnippet>821</a>        <span class="kw">let </span>after = Arc::new(SourceSnapshot::new([
+<a href=#822 id=822 data-nosnippet>822</a>            source(<span class="string">"a.ts"</span>, <span class="string">"import './b';\n"</span>),
+<a href=#823 id=823 data-nosnippet>823</a>            source(<span class="string">"b.ts"</span>, <span class="string">"import './a';\nexport const b = 1;\n"</span>),
+<a href=#824 id=824 data-nosnippet>824</a>        ]));
+<a href=#825 id=825 data-nosnippet>825</a>        <span class="kw">let </span>report = SenseEngine::new()
+<a href=#826 id=826 data-nosnippet>826</a>            .evaluate(request(before, after, [<span class="string">"b.ts"</span>]), CancelToken::new())
+<a href=#827 id=827 data-nosnippet>827</a>            .<span class="kw">await
+<a href=#828 id=828 data-nosnippet>828</a>            </span>.unwrap();
+<a href=#829 id=829 data-nosnippet>829</a>
+<a href=#830 id=830 data-nosnippet>830</a>        <span class="macro">assert_eq!</span>(report.status, SenseStatus::Findings);
+<a href=#831 id=831 data-nosnippet>831</a>        <span class="macro">assert_eq!</span>(report.introduced_cycles.len(), <span class="number">1</span>);
+<a href=#832 id=832 data-nosnippet>832</a>        <span class="macro">assert_eq!</span>(report.introduced_cycles[<span class="number">0</span>].member_count, <span class="number">2</span>);
+<a href=#833 id=833 data-nosnippet>833</a>        <span class="macro">assert_eq!</span>(report.cache.misses, <span class="number">3</span>);
+<a href=#834 id=834 data-nosnippet>834</a>    }
+<a href=#835 id=835 data-nosnippet>835</a>
+<a href=#836 id=836 data-nosnippet>836</a>    <span class="attr">#[tokio::test]
+<a href=#837 id=837 data-nosnippet>837</a>    </span><span class="kw">async fn </span>type_only_cycle_is_nonblocking() {
+<a href=#838 id=838 data-nosnippet>838</a>        <span class="kw">let </span>empty = Arc::new(SourceSnapshot::new([]));
+<a href=#839 id=839 data-nosnippet>839</a>        <span class="kw">let </span>after = Arc::new(SourceSnapshot::new([
+<a href=#840 id=840 data-nosnippet>840</a>            source(<span class="string">"a.ts"</span>, <span class="string">"import type { B } from './b';\n"</span>),
+<a href=#841 id=841 data-nosnippet>841</a>            source(<span class="string">"b.ts"</span>, <span class="string">"import type { A } from './a';\n"</span>),
+<a href=#842 id=842 data-nosnippet>842</a>        ]));
+<a href=#843 id=843 data-nosnippet>843</a>        <span class="kw">let </span>report = SenseEngine::new()
+<a href=#844 id=844 data-nosnippet>844</a>            .evaluate(request(empty, after, [<span class="string">"a.ts"</span>, <span class="string">"b.ts"</span>]), CancelToken::new())
+<a href=#845 id=845 data-nosnippet>845</a>            .<span class="kw">await
+<a href=#846 id=846 data-nosnippet>846</a>            </span>.unwrap();
+<a href=#847 id=847 data-nosnippet>847</a>
+<a href=#848 id=848 data-nosnippet>848</a>        <span class="macro">assert_eq!</span>(report.status, SenseStatus::Clean);
+<a href=#849 id=849 data-nosnippet>849</a>        <span class="macro">assert!</span>(report.introduced_cycles.is_empty());
+<a href=#850 id=850 data-nosnippet>850</a>        <span class="macro">assert_eq!</span>(report.after.type_only_edges, <span class="number">2</span>);
+<a href=#851 id=851 data-nosnippet>851</a>    }
+<a href=#852 id=852 data-nosnippet>852</a>}
 </code></pre></div></section></main></body></html>
