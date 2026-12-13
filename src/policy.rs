@@ -166,6 +166,7 @@ impl Policy {
             max_shape_members: self.sense.max_shape_members,
             max_document_lines: self.documentation.max_document_lines,
             max_bindings_per_document: self.documentation.max_bindings_per_document,
+            block_introduced_gaps: self.coverage.block_introduced_gaps,
         }
     }
 
@@ -257,7 +258,7 @@ impl Policy {
                 "sense.{name} exceeds the per-file fact bound"
             );
         }
-        self.targets.validate()?;
+        self.targets.validate(self.verify)?;
         self.providers.validate()?;
         validate_bindings(&self.documentation.bindings)?;
         ensure!(

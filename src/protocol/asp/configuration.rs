@@ -3,13 +3,17 @@
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::{limits::RuleLimits, policy::validate_verify};
+use crate::{
+    limits::RuleLimits,
+    policy::{PathVerifyOverride, validate_path_overrides, validate_verify},
+};
 
 use super::{ProviderProfile, RpcFailure, digest_json};
 
 #[derive(Clone, Debug)]
 pub(super) struct Configuration {
     pub(super) verify: RuleLimits,
+    pub(super) overrides: Vec<PathVerifyOverride>,
     pub(super) digest: String,
 }
 
@@ -17,6 +21,7 @@ pub(super) struct Configuration {
 #[serde(default, deny_unknown_fields)]
 struct FastConfiguration {
     verify: RuleLimits,
+    overrides: Vec<PathVerifyOverride>,
 }
 
 pub(super) fn resolve(
@@ -28,12 +33,14 @@ pub(super) fn resolve(
     let object = value
         .as_object()
         .ok_or_else(|| RpcFailure::input("configuration must be an object"))?;
-    let verify = if profile == ProviderProfile::Fast {
+    let (verify, overrides) = if profile == ProviderProfile::Fast {
         let settings: FastConfiguration = serde_json::from_value(value.clone())
             .map_err(|error| RpcFailure::input(format!("invalid configuration: {error}")))?;
         validate_verify(&settings.verify)
             .map_err(|error| RpcFailure::input(format!("invalid configuration: {error:#}")))?;
-        settings.verify
+        validate_path_overrides(&settings.overrides, settings.verify)
+            .map_err(|error| RpcFailure::input(format!("invalid configuration: {error:#}")))?;
+        (settings.verify, settings.overrides)
     } else {
         if !object.is_empty() {
             return Err(RpcFailure::input(format!(
@@ -44,10 +51,14 @@ pub(super) fn resolve(
                 profile.provider_id()
             )));
         }
-        RuleLimits::default()
+        (RuleLimits::default(), Vec::new())
     };
     let settings = if profile == ProviderProfile::Fast {
-        json!({ "verify": verify })
+        if overrides.is_empty() {
+            json!({ "verify": verify })
+        } else {
+            json!({ "verify": verify, "overrides": overrides })
+        }
     } else {
         empty
     };
@@ -56,7 +67,11 @@ pub(super) fn resolve(
         "capabilityVersion": super::CAPABILITY_VERSION,
         "configuration": settings
     }))?;
-    Ok(Configuration { verify, digest })
+    Ok(Configuration {
+        verify,
+        overrides,
+        digest,
+    })
 }
 
 /// Computes the identity a bundled provider must report for requested settings.

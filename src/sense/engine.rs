@@ -31,7 +31,8 @@ use super::{
     model::{
         DedupCoverage, DocumentationCoverage, EdgeKind, EffectiveSensePolicy, GraphViewSummary,
         InterfaceFinding, IntroducedCycle, IntroducedDirectoryCycle, IntroducedDuplicate,
-        Projection, SenseIssue, SenseObservations, SenseReport, SenseStatus, SenseTiming,
+        Projection, ResolutionGapEvidence, SenseIssue, SenseObservations, SenseReport, SenseStatus,
+        SenseTiming,
     },
     resolver,
 };
@@ -39,6 +40,10 @@ use super::{
 const PARALLEL_FILE_THRESHOLD: usize = 8;
 
 #[derive(Clone, Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "SenseOptions exposes independent opt-in policy toggles"
+)]
 pub struct SenseOptions {
     pub include_edges: bool,
     pub limits: RuleLimits,
@@ -57,6 +62,7 @@ pub struct SenseOptions {
     pub max_shape_members: usize,
     pub max_document_lines: usize,
     pub max_bindings_per_document: usize,
+    pub block_introduced_gaps: bool,
 }
 
 impl Default for SenseOptions {
@@ -79,6 +85,7 @@ impl Default for SenseOptions {
             max_shape_members: 20,
             max_document_lines: 0,
             max_bindings_per_document: 0,
+            block_introduced_gaps: false,
         }
     }
 }
@@ -209,6 +216,8 @@ fn build_report(
         introduced_directory_cycles,
         introduced_duplicates,
         interface_findings,
+        introduced_resolution_gaps,
+        resolution_gaps_truncated,
         findings_truncated,
         dedup_coverage,
         dedup_issues,
@@ -222,6 +231,7 @@ fn build_report(
         findings: findings_truncated,
         observations: observations.truncated,
         impact: observations.impact_truncated,
+        resolution_gaps: resolution_gaps_truncated,
     };
     let status = sense_status(StatusInputs {
         before: &before_projection,
@@ -229,7 +239,8 @@ fn build_report(
         has_findings: !introduced_cycles.is_empty()
             || !introduced_directory_cycles.is_empty()
             || !introduced_duplicates.is_empty()
-            || !interface_findings.is_empty(),
+            || !interface_findings.is_empty()
+            || !introduced_resolution_gaps.is_empty(),
         truncation,
         dedup: &dedup_coverage,
     });
@@ -246,9 +257,7 @@ fn build_report(
         request.options.include_edges,
     );
     let mut issues = report_issues(IssueInputs {
-        findings_truncated: truncation.findings,
-        observations_truncated: truncation.observations,
-        impact_truncated: truncation.impact,
+        truncation,
         dedup: &dedup_coverage,
         dedup_issues: &dedup_issues,
         before: &before,
@@ -262,6 +271,7 @@ fn build_report(
         introduced_directory_cycles,
         introduced_duplicates,
         interface_findings,
+        introduced_resolution_gaps,
         documentation_requirements: Vec::new(),
         findings_truncated,
         dedup_coverage,
@@ -319,6 +329,8 @@ struct GraphEvaluation {
     introduced_directory_cycles: Vec<IntroducedDirectoryCycle>,
     introduced_duplicates: Vec<IntroducedDuplicate>,
     interface_findings: Vec<InterfaceFinding>,
+    introduced_resolution_gaps: Vec<ResolutionGapEvidence>,
+    resolution_gaps_truncated: bool,
     findings_truncated: bool,
     dedup_coverage: DedupCoverage,
     dedup_issues: Vec<SenseIssue>,
@@ -359,22 +371,14 @@ fn evaluate_graph(
     let canonical_before =
         (!continuity.is_empty()).then(|| canonicalize(&before_projection, &continuity));
     let comparison_before = canonical_before.as_ref().unwrap_or(&before_projection);
-    let mut introduced_cycles = if views_match {
-        Vec::new()
-    } else {
-        introduced_cycles(
+    let (introduced_cycles, introduced_directory_cycles, directory_cycle_budget, cycles_truncated) =
+        collect_cycles(
+            views_match,
+            request,
+            &before_projection,
             comparison_before,
             &after_projection,
-            request.options.block_structural_cycles,
-        )
-    };
-    let cycle_count = introduced_cycles.len();
-    introduced_cycles.truncate(MAX_SENSE_FINDINGS);
-    let mut introduced_directory_cycles =
-        collect_directory_cycles(views_match, request, &before_projection, &after_projection);
-    let directory_cycle_count = introduced_directory_cycles.len();
-    let directory_cycle_budget = MAX_SENSE_FINDINGS.saturating_sub(introduced_cycles.len());
-    introduced_directory_cycles.truncate(directory_cycle_budget);
+        );
     let cycles_us = elapsed_us(cycles_started.elapsed());
     let observations_started = Instant::now();
     let metrics = collect_metrics(
@@ -403,10 +407,19 @@ fn evaluate_graph(
         .saturating_sub(introduced_directory_cycles.len())
         .saturating_sub(dedup.findings.len());
     interface_findings.truncate(interface_budget);
-    let findings_truncated = cycle_count > MAX_SENSE_FINDINGS
-        || directory_cycle_count > directory_cycle_budget
+    let gap_budget = interface_budget.saturating_sub(interface_findings.len());
+    let (introduced_resolution_gaps, gap_count, resolution_gaps_truncated) =
+        collect_introduced_gaps(
+            views_match,
+            request,
+            comparison_before,
+            &after_projection,
+            gap_budget,
+        );
+    let findings_truncated = cycles_truncated
         || dedup.findings_truncated
-        || interface_count > interface_budget;
+        || interface_count > interface_budget
+        || gap_count > gap_budget;
     GraphEvaluation {
         before_projection,
         after_projection,
@@ -414,6 +427,8 @@ fn evaluate_graph(
         introduced_directory_cycles,
         introduced_duplicates: std::mem::take(&mut dedup.findings),
         interface_findings,
+        introduced_resolution_gaps,
+        resolution_gaps_truncated,
         findings_truncated,
         dedup_coverage: dedup.coverage,
         dedup_issues: dedup.issues,
@@ -423,6 +438,37 @@ fn evaluate_graph(
         observations_us,
         dedup_us,
     }
+}
+
+fn collect_cycles(
+    views_match: bool,
+    request: &SenseRequest,
+    before: &Projection,
+    comparison_before: &Projection,
+    after: &Projection,
+) -> (
+    Vec<IntroducedCycle>,
+    Vec<IntroducedDirectoryCycle>,
+    usize,
+    bool,
+) {
+    let mut cycles = if views_match {
+        Vec::new()
+    } else {
+        introduced_cycles(
+            comparison_before,
+            after,
+            request.options.block_structural_cycles,
+        )
+    };
+    let cycle_count = cycles.len();
+    cycles.truncate(MAX_SENSE_FINDINGS);
+    let mut dir_cycles = collect_directory_cycles(views_match, request, before, after);
+    let dir_cycle_count = dir_cycles.len();
+    let dir_cycle_budget = MAX_SENSE_FINDINGS.saturating_sub(cycles.len());
+    dir_cycles.truncate(dir_cycle_budget);
+    let truncated = cycle_count > MAX_SENSE_FINDINGS || dir_cycle_count > dir_cycle_budget;
+    (cycles, dir_cycles, dir_cycle_budget, truncated)
 }
 
 fn collect_directory_cycles(
@@ -435,6 +481,27 @@ fn collect_directory_cycles(
         return Vec::new();
     }
     directory_cycles::introduced_directory_cycles(before, after)
+}
+
+fn collect_introduced_gaps(
+    views_match: bool,
+    request: &SenseRequest,
+    before: &Projection,
+    after: &Projection,
+    budget: usize,
+) -> (Vec<ResolutionGapEvidence>, usize, bool) {
+    if views_match || !request.options.block_introduced_gaps {
+        return (Vec::new(), 0, false);
+    }
+    let truncated = before.actionable_gaps_truncated || after.actionable_gaps_truncated;
+    let mut introduced = after
+        .actionable_gaps
+        .difference(&before.actionable_gaps)
+        .cloned()
+        .collect::<Vec<_>>();
+    let total = introduced.len();
+    introduced.truncate(budget);
+    (introduced, total, truncated)
 }
 
 fn collect_metrics(
@@ -493,9 +560,7 @@ fn add_unsupported_coverage(projection: &mut Projection, files: usize) {
 
 #[derive(Clone, Copy)]
 struct IssueInputs<'a> {
-    findings_truncated: bool,
-    observations_truncated: bool,
-    impact_truncated: bool,
+    truncation: ReportTruncation,
     dedup: &'a DedupCoverage,
     dedup_issues: &'a [SenseIssue],
     before: &'a GraphViewSummary,
@@ -504,22 +569,28 @@ struct IssueInputs<'a> {
 
 fn report_issues(inputs: IssueInputs<'_>) -> Vec<SenseIssue> {
     let mut issues = Vec::new();
-    if inputs.findings_truncated {
+    if inputs.truncation.findings {
         issues.push(SenseIssue::new(
             "findings_truncated",
             "sense findings exceeded the report bound",
         ));
     }
-    if inputs.observations_truncated {
+    if inputs.truncation.observations {
         issues.push(SenseIssue::new(
             "observations_truncated",
             "sense observations exceeded the report bound",
         ));
     }
-    if inputs.impact_truncated {
+    if inputs.truncation.impact {
         issues.push(SenseIssue::new(
             "impact_truncated",
             "reverse-impact traversal reached its request-wide edge-visit bound",
+        ));
+    }
+    if inputs.truncation.resolution_gaps {
+        issues.push(SenseIssue::new(
+            "resolution_gaps_truncated",
+            "actionable resolution gaps exceeded the request comparison bound",
         ));
     }
     if incomplete_summary(inputs.before) || incomplete_summary(inputs.after) {
@@ -670,10 +741,15 @@ struct StatusInputs<'a> {
 }
 
 #[derive(Clone, Copy)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag tracks an independent bounded truncation stage"
+)]
 struct ReportTruncation {
     findings: bool,
     observations: bool,
     impact: bool,
+    resolution_gaps: bool,
 }
 
 fn sense_status(inputs: StatusInputs<'_>) -> SenseStatus {
@@ -691,6 +767,7 @@ fn sense_status(inputs: StatusInputs<'_>) -> SenseStatus {
 fn status_incomplete(inputs: &StatusInputs<'_>) -> bool {
     inputs.truncation.findings
         || inputs.truncation.observations
+        || inputs.truncation.resolution_gaps
         || incomplete_coverage(inputs.before)
         || incomplete_coverage(inputs.after)
         || incomplete_dedup(inputs.dedup)
@@ -767,6 +844,7 @@ pub(super) fn effective_policy(options: &SenseOptions) -> EffectiveSensePolicy {
         block_directory_cycles: options.block_directory_cycles,
         max_document_lines: options.max_document_lines,
         max_bindings_per_document: options.max_bindings_per_document,
+        block_introduced_gaps: options.block_introduced_gaps,
         documentation_registry: crate::documentation::DOCUMENTATION_REGISTRY_PATH.into(),
         excluded_paths: Vec::new(),
     }

@@ -11,23 +11,29 @@ pub const MAX_TARGET_PATHS: usize = 256;
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct PathVerifyOverride {
+    pub paths: Vec<RepoPath>,
+    pub verify: VerifyOverride,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct TargetPolicy {
     pub exclude: Vec<RepoPath>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overrides: Vec<PathVerifyOverride>,
 }
 
 impl TargetPolicy {
     #[must_use]
     pub fn includes(&self, path: &RepoPath) -> bool {
-        !self.exclude.iter().any(|excluded| {
-            path == excluded
-                || path
-                    .as_bytes()
-                    .strip_prefix(excluded.as_bytes())
-                    .is_some_and(|suffix| suffix.starts_with(b"/"))
-        })
+        !self
+            .exclude
+            .iter()
+            .any(|excluded| path_matches_prefix(path, excluded))
     }
 
-    pub(super) fn validate(&self) -> Result<()> {
+    pub(super) fn validate(&self, base_verify: RuleLimits) -> Result<()> {
         ensure!(
             self.exclude.len() <= MAX_TARGET_PATHS,
             "targets.exclude exceeds {MAX_TARGET_PATHS} paths"
@@ -37,8 +43,48 @@ impl TargetPolicy {
             unique.len() == self.exclude.len(),
             "targets.exclude contains a duplicate path"
         );
+        validate_path_overrides(&self.overrides, base_verify)?;
         Ok(())
     }
+}
+
+pub(crate) fn path_matches_prefix(path: &RepoPath, prefix: &RepoPath) -> bool {
+    path == prefix
+        || path
+            .as_bytes()
+            .strip_prefix(prefix.as_bytes())
+            .is_some_and(|suffix| suffix.starts_with(b"/"))
+}
+
+pub(crate) fn validate_path_overrides(
+    overrides: &[PathVerifyOverride],
+    base_verify: RuleLimits,
+) -> Result<()> {
+    ensure!(
+        overrides.len() <= MAX_TARGET_PATHS,
+        "targets.overrides exceeds {MAX_TARGET_PATHS} entries"
+    );
+    let mut seen = BTreeSet::new();
+    for (index, entry) in overrides.iter().enumerate() {
+        ensure!(
+            !entry.paths.is_empty(),
+            "targets.overrides[{index}].paths must not be empty"
+        );
+        ensure!(
+            entry.paths.len() <= MAX_TARGET_PATHS,
+            "targets.overrides[{index}].paths exceeds {MAX_TARGET_PATHS} paths"
+        );
+        for path in &entry.paths {
+            ensure!(
+                seen.insert(path),
+                "targets.overrides contains duplicate path {path}"
+            );
+        }
+        let mut resolved = base_verify;
+        entry.verify.apply(&mut resolved);
+        super::validate_verify(&resolved)?;
+    }
+    Ok(())
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
@@ -157,6 +203,7 @@ pub struct DocumentationSettings {
 pub struct CoveragePolicy {
     pub allow_partial: bool,
     pub allow_node_builtins: bool,
+    pub block_introduced_gaps: bool,
 }
 
 macro_rules! override_fields {
@@ -166,7 +213,7 @@ macro_rules! override_fields {
         #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
         pub struct $name { $(#[serde(skip_serializing_if = "Option::is_none")] pub $field: Option<$type>,)+ }
         impl $name {
-            pub(super) fn apply(&self, target: &mut $target) {
+            pub(crate) fn apply(&self, target: &mut $target) {
                 $(if let Some(value) = &self.$field { target.$field.clone_from(value); })+
             }
         }
@@ -186,10 +233,13 @@ override_fields!(SenseOverride, SensePolicy, {
     max_edge_selectors: usize, max_module_exports: usize, max_shape_members: usize,
 });
 override_fields!(CoverageOverride, CoveragePolicy, {
-    allow_partial: bool, allow_node_builtins: bool,
+    allow_partial: bool, allow_node_builtins: bool, block_introduced_gaps: bool,
 });
 override_fields!(ProviderOverride, ProviderOptions, { roots: Vec<String> });
-override_fields!(TargetOverride, TargetPolicy, { exclude: Vec<RepoPath> });
+override_fields!(TargetOverride, TargetPolicy, {
+    exclude: Vec<RepoPath>,
+    overrides: Vec<PathVerifyOverride>,
+});
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields, rename_all = "kebab-case")]

@@ -192,6 +192,7 @@ fn sense_finding_count(report: &SenseReport) -> usize {
         .saturating_add(report.introduced_directory_cycles.len())
         .saturating_add(report.introduced_duplicates.len())
         .saturating_add(report.interface_findings.len())
+        .saturating_add(report.introduced_resolution_gaps.len())
         .saturating_add(report.documentation_requirements.len())
 }
 
@@ -206,6 +207,11 @@ fn sense_findings_feedback(report: &SenseReport, findings: usize) -> String {
         MAX_HOOK_FEEDBACK_ITEMS.saturating_sub(shown),
     );
     shown += append_interface_feedback(
+        &mut feedback,
+        report,
+        MAX_HOOK_FEEDBACK_ITEMS.saturating_sub(shown),
+    );
+    shown += append_gap_feedback(
         &mut feedback,
         report,
         MAX_HOOK_FEEDBACK_ITEMS.saturating_sub(shown),
@@ -294,6 +300,17 @@ fn append_interface_feedback(feedback: &mut String, report: &SenseReport, limit:
         );
     }
     report.interface_findings.len().min(limit)
+}
+
+fn append_gap_feedback(feedback: &mut String, report: &SenseReport, limit: usize) -> usize {
+    for gap in report.introduced_resolution_gaps.iter().take(limit) {
+        let _ = write!(
+            feedback,
+            "\n{}: sense.coverage.introduced_gap: introduced {:?} reference {:?}",
+            gap.path, gap.kind, gap.specifier,
+        );
+    }
+    report.introduced_resolution_gaps.len().min(limit)
 }
 
 fn append_documentation_feedback(

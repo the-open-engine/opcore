@@ -169,20 +169,27 @@ pub(super) fn canonicalize(
             })
             .collect(),
         coverage: projection.coverage.clone(),
-        resolution_gaps: projection
-            .resolution_gaps
-            .iter()
-            .map(|gap| super::model::ResolutionGapEvidence {
-                path: canonical_path(&gap.path),
-                specifier: gap.specifier.clone(),
-                kind: gap.kind,
-            })
-            .collect(),
+        resolution_gaps: canonicalize_gaps(&projection.resolution_gaps, &canonical_path),
         resolution_gaps_truncated: projection.resolution_gaps_truncated,
+        actionable_gaps: canonicalize_gaps(&projection.actionable_gaps, &canonical_path),
+        actionable_gaps_truncated: projection.actionable_gaps_truncated,
         interfaces,
         interface_edges,
         interface_coverage: projection.interface_coverage.clone(),
     }
+}
+
+fn canonicalize_gaps(
+    gaps: &BTreeSet<super::model::ResolutionGapEvidence>,
+    canonical_path: &impl Fn(&RepoPath) -> RepoPath,
+) -> BTreeSet<super::model::ResolutionGapEvidence> {
+    gaps.iter()
+        .map(|gap| super::model::ResolutionGapEvidence {
+            path: canonical_path(&gap.path),
+            specifier: gap.specifier.clone(),
+            kind: gap.kind,
+        })
+        .collect()
 }
 
 fn cyclic_components(projection: &Projection, include_structural: bool) -> Vec<BTreeSet<RepoPath>> {

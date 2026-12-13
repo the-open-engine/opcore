@@ -39,6 +39,7 @@ fn excluded_monorepo_subtree_is_filtered_before_source_count_and_content_bounds(
     fs::write(root.join("app.ts"), "export const answer = 42;\n").unwrap();
     let selected = repository.with_targets(&TargetPolicy {
         exclude: vec![path("generated")],
+        overrides: Vec::new(),
     });
     let worktree = selected
         .capture_from(GitScope::All, &[], None, None)
@@ -106,6 +107,7 @@ fn sense_retains_ancestor_go_module_metadata_and_immutable_docs_views() {
     fs::write(root.join("guide.md"), "dirty docs").unwrap();
     let selected = repository.with_targets(&TargetPolicy {
         exclude: vec![path("go.mod")],
+        overrides: Vec::new(),
     });
     let capture = selected
         .capture_tree_workspace("HEAD", Some("base"))

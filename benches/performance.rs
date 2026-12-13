@@ -27,6 +27,7 @@ fn request(view: Arc<SourceSnapshot>, count: usize) -> EvaluationRequest {
             .map(|index| RepoPath::from_protocol(&format!("src/file-{index}.ts")).unwrap())
             .collect::<BTreeSet<_>>(),
         limits: RuleLimits::default(),
+        path_overrides: Vec::new(),
         valid_as_of: "benchmark".into(),
         public_fingerprint_comparison: false,
     }

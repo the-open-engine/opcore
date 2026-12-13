@@ -337,6 +337,7 @@ async fn evaluate_capture(
                 },
                 paths: capture.paths.clone(),
                 limits: policy.policy.verify,
+                path_overrides: policy.policy.targets.overrides.clone(),
                 valid_as_of: policy.bind_valid_as_of(&capture.valid_as_of),
                 public_fingerprint_comparison: false,
             },

@@ -485,3 +485,75 @@ fn disabled_post_edit_workflow_skips_checks_without_affecting_pre_commit_or_ci()
     let ci = run(&fixture, "ci", &["--base", &base], false);
     assert_eq!(ci["verify"]["status"], "findings");
 }
+
+#[test]
+fn target_verify_overrides_apply_longest_matching_prefix_to_check_and_workflows() {
+    let fixture = RepositoryFixture::new(&[
+        ("src/app.ts", "export const ready = true;\n"),
+        ("tests/suite.ts", "export const ready = true;\n"),
+        ("tests/strict/case.ts", "export const ready = true;\n"),
+    ]);
+    configure(
+        &fixture,
+        &json!({
+            "schemaVersion": 1,
+            "verify": { "maxParameters": 2 },
+            "targets": {
+                "overrides": [
+                    { "paths": ["tests"], "verify": { "maxParameters": 6 } },
+                    { "paths": ["tests/strict"], "verify": { "maxParameters": 3 } }
+                ]
+            }
+        }),
+    );
+
+    // 5 parameters passes under `tests` (override max 6) while failing under `tests/strict` (max 3) and `src` (max 2).
+    fixture.write(
+        "tests/suite.ts",
+        "export function helper(a, b, c, d, e) { return a + b + c + d + e; }\n",
+    );
+    let ok = opcore(
+        fixture.repo(),
+        fixture.cache(),
+        "check",
+        &["--all", "--json"],
+    );
+    assert!(
+        ok.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ok.stderr)
+    );
+    let post = run(&fixture, "post-edit", &[], true);
+    assert_eq!(post["verify"]["status"], "clean");
+
+    // Longest-prefix override `tests/strict` (max 3) blocks a 4-parameter function.
+    fixture.write(
+        "tests/strict/case.ts",
+        "export function strictHelper(a, b, c, d) { return a + b + c + d; }\n",
+    );
+    let fail = opcore(
+        fixture.repo(),
+        fixture.cache(),
+        "check",
+        &["--all", "--json"],
+    );
+    assert!(!fail.status.success());
+    let json_fail = report(&fail);
+    assert_eq!(json_fail["diagnostics"].as_array().unwrap().len(), 1);
+    assert_eq!(json_fail["diagnostics"][0]["path"], "tests/strict/case.ts");
+
+    // Fast ASP provider via `--providers fast` honors the exact same per-path overrides.
+    let provider_fail = opcore(
+        fixture.repo(),
+        fixture.cache(),
+        "check",
+        &["--providers", "fast", "--json"],
+    );
+    assert!(!provider_fail.status.success());
+    let provider_json = report(&provider_fail);
+    let diags = provider_json["providers"][0]["assessment"]["diagnostics"]
+        .as_array()
+        .unwrap();
+    assert_eq!(diags.len(), 1, "{provider_json:#}");
+    assert_eq!(diags[0]["location"]["path"], "tests/strict/case.ts");
+}

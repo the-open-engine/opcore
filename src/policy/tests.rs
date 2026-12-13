@@ -249,6 +249,14 @@ fn semantic_digest_ignores_formatting_and_exclusions_are_literal_boundaries() {
         schema()["properties"]["documentation"]["properties"]["maxBindingsPerDocument"]["default"],
         0
     );
+    assert_eq!(
+        schema()["properties"]["coverage"]["properties"]["blockIntroducedGaps"]["default"],
+        false
+    );
+    assert_eq!(
+        schema()["properties"]["targets"]["properties"]["overrides"]["default"],
+        json!([])
+    );
     assert!(schema()["properties"]["workflows"]["properties"]["ci"]["properties"]["verify"]["properties"]["maxParameters"].get("default").is_none());
     assert_eq!(
         schema()["properties"]["workflows"]["properties"]["post-edit"]["properties"]["native"]["maxItems"],
@@ -364,6 +372,11 @@ fn rejects_unknown_duplicate_unsafe_and_oversized_policy() {
         r#"{"schemaVersion":1,"sense":{"blockDirectoryCycles":"yes"}}"#,
         r#"{"schemaVersion":1,"documentation":{"maxDocumentLines":4194305}}"#,
         r#"{"schemaVersion":1,"documentation":{"maxBindingsPerDocument":4097}}"#,
+        r#"{"schemaVersion":1,"coverage":{"blockIntroducedGaps":"yes"}}"#,
+        r#"{"schemaVersion":1,"targets":{"overrides":[{"paths":[],"verify":{"maxParameters":8}}]}}"#,
+        r#"{"schemaVersion":1,"targets":{"overrides":[{"paths":["../bad"],"verify":{"maxParameters":8}}]}}"#,
+        r#"{"schemaVersion":1,"targets":{"overrides":[{"paths":["tests"],"verify":{"maxParameters":8}},{"paths":["tests"],"verify":{"maxParameters":9}}]}}"#,
+        r#"{"schemaVersion":1,"targets":{"overrides":[{"paths":["tests"],"verify":{"maxFileLines":10,"maxFunctionLines":20}}]}}"#,
     ] {
         fs::write(root.path().join(POLICY_PATH), invalid).unwrap();
         assert!(PolicySnapshot::load(root.path()).is_err(), "{invalid}");
