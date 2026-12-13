@@ -26,7 +26,7 @@ fn assert_graph(report: &Value, files: &[&str], edges: &Value) {
     assert_eq!(after["edgesTruncated"], false);
     for (kind, count) in [
         ("runtime", "runtimeEdges"),
-        ("typeOnly", "typeOnlyEdges"),
+        ("type_only", "typeOnlyEdges"),
         ("structural", "structuralEdges"),
     ] {
         let actual = edges
@@ -76,7 +76,7 @@ fn exports_confirmed_node_rust_python_and_go_edges_and_isolated_files() {
         ],
         &json!([
             {"source": "a.ts", "target": "b.ts", "kind": "runtime"},
-            {"source": "a.ts", "target": "b.ts", "kind": "typeOnly"},
+            {"source": "a.ts", "target": "b.ts", "kind": "type_only"},
             {"source": "a/a.go", "target": "b/b.go", "kind": "runtime"},
             {"source": "pkg/a.py", "target": "pkg/b.py", "kind": "runtime"},
             {"source": "src/lib.rs", "target": "src/child.rs", "kind": "structural"},

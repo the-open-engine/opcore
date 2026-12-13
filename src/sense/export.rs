@@ -32,7 +32,7 @@ impl GraphExport {
                 target: edge.to.clone(),
                 kind: match edge.kind {
                     EdgeKind::Runtime => "runtime",
-                    EdgeKind::TypeOnly => "typeOnly",
+                    EdgeKind::TypeOnly => "type_only",
                     EdgeKind::Structural => "structural",
                 }
                 .into(),
@@ -141,7 +141,7 @@ mod tests {
                 .iter()
                 .map(|edge| edge.kind.as_str())
                 .collect::<Vec<_>>(),
-            ["runtime", "structural", "typeOnly"]
+            ["runtime", "structural", "type_only"]
         );
         for index in 0..2_100 {
             let mut bytes = format!("{index:04}").into_bytes();
