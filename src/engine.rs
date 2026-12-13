@@ -20,6 +20,7 @@ use crate::{
     },
     parallel::worker_pool,
     path::RepoPath,
+    policy::{PathVerifyOverride, path_matches_prefix},
     source::snapshot::SourceSnapshot,
 };
 
@@ -30,6 +31,7 @@ pub struct EvaluationRequest {
     pub comparison: Comparison,
     pub paths: BTreeSet<RepoPath>,
     pub limits: RuleLimits,
+    pub path_overrides: Vec<PathVerifyOverride>,
     pub valid_as_of: String,
     /// ASP requires literal set subtraction by the fingerprints it exposes on the wire.
     pub public_fingerprint_comparison: bool,
@@ -82,8 +84,14 @@ impl Engine {
             path_continuity,
             files_read,
         } = prepared;
-        let batch =
-            analyze_prepared(inputs, request.limits, Arc::clone(&self.cache), cancel).await?;
+        let batch = analyze_prepared(
+            inputs,
+            request.limits,
+            request.path_overrides.clone(),
+            Arc::clone(&self.cache),
+            cancel,
+        )
+        .await?;
         Ok(finalize_assessment(FinalAssessment {
             request,
             path_continuity,
@@ -186,27 +194,78 @@ fn path_continuity(
     }
 }
 
+struct CompiledPathOverride {
+    paths: Vec<RepoPath>,
+    limits: RuleLimits,
+    parser_options: Vec<u8>,
+}
+
+struct LimitsPlan {
+    default_limits: RuleLimits,
+    default_parser_options: Vec<u8>,
+    overrides: Vec<CompiledPathOverride>,
+}
+
+impl LimitsPlan {
+    fn build(default_limits: RuleLimits, overrides: &[PathVerifyOverride]) -> anyhow::Result<Self> {
+        let default_parser_options = serde_json::to_vec(&default_limits)?;
+        let mut compiled = Vec::with_capacity(overrides.len());
+        for entry in overrides {
+            let mut limits = default_limits;
+            entry.verify.apply(&mut limits);
+            let parser_options = serde_json::to_vec(&limits)?;
+            compiled.push(CompiledPathOverride {
+                paths: entry.paths.clone(),
+                limits,
+                parser_options,
+            });
+        }
+        Ok(Self {
+            default_limits,
+            default_parser_options,
+            overrides: compiled,
+        })
+    }
+
+    fn resolve(&self, path: &RepoPath) -> (&RuleLimits, &[u8]) {
+        let mut best: Option<(usize, &CompiledPathOverride)> = None;
+        for entry in &self.overrides {
+            for prefix in &entry.paths {
+                if path_matches_prefix(path, prefix) {
+                    let len = prefix.as_bytes().len();
+                    if best.is_none_or(|(best_len, _)| len > best_len) {
+                        best = Some((len, entry));
+                    }
+                }
+            }
+        }
+        match best {
+            Some((_, entry)) => (&entry.limits, &entry.parser_options),
+            None => (&self.default_limits, &self.default_parser_options),
+        }
+    }
+}
+
 async fn analyze_prepared(
     inputs: Vec<EvaluationInput>,
     limits: RuleLimits,
+    path_overrides: Vec<PathVerifyOverride>,
     cache: Arc<dyn FactCache>,
     cancel: CancelToken,
 ) -> anyhow::Result<AnalysisBatch> {
-    let parser_options = serde_json::to_vec(&limits)?;
-    tokio::task::spawn_blocking(move || {
-        run_analysis(inputs, &limits, &parser_options, cache.as_ref(), &cancel)
-    })
-    .await?
+    let plan = LimitsPlan::build(limits, &path_overrides)?;
+    tokio::task::spawn_blocking(move || run_analysis(inputs, &plan, cache.as_ref(), &cancel))
+        .await?
 }
 
 fn run_analysis(
     inputs: Vec<EvaluationInput>,
-    limits: &RuleLimits,
-    parser_options: &[u8],
+    plan: &LimitsPlan,
     cache: &dyn FactCache,
     cancel: &CancelToken,
 ) -> anyhow::Result<AnalysisBatch> {
-    let analyze = |input| {
+    let analyze = |input: EvaluationInput| {
+        let (limits, parser_options) = plan.resolve(&input.path);
         analyze_input(
             input,
             AnalysisContext {
@@ -883,6 +942,7 @@ mod tests {
                 comparison,
                 paths: BTreeSet::new(),
                 limits: RuleLimits::default(),
+                path_overrides: Vec::new(),
                 valid_as_of: "test".into(),
                 public_fingerprint_comparison: false,
             },
@@ -934,6 +994,7 @@ mod tests {
                     comparison: Comparison::Introduced,
                     paths,
                     limits: RuleLimits::default(),
+                    path_overrides: Vec::new(),
                     valid_as_of: "test".into(),
                     public_fingerprint_comparison: false,
                 },
@@ -961,6 +1022,7 @@ mod tests {
                     comparison: Comparison::All,
                     paths,
                     limits: RuleLimits::default(),
+                    path_overrides: Vec::new(),
                     valid_as_of: "cache-failure".into(),
                     public_fingerprint_comparison: false,
                 },
@@ -1043,6 +1105,7 @@ mod tests {
                     comparison: Comparison::Introduced,
                     paths: paths.clone(),
                     limits: RuleLimits::default(),
+                    path_overrides: Vec::new(),
                     valid_as_of: "rename".into(),
                     public_fingerprint_comparison: false,
                 },
@@ -1065,6 +1128,7 @@ mod tests {
                     comparison: Comparison::Introduced,
                     paths,
                     limits: RuleLimits::default(),
+                    path_overrides: Vec::new(),
                     valid_as_of: "duplicate".into(),
                     public_fingerprint_comparison: false,
                 },

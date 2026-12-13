@@ -12,9 +12,28 @@ pub fn schema() -> Value {
     for name in ["verify", "sense", "coverage"] {
         properties.insert(name.into(), scalar_section(&defaults[name]));
     }
+    let mut verify_override = scalar_section(&defaults["verify"]);
+    remove_override_defaults(&mut verify_override);
     properties.insert(
         "targets".into(),
-        object(json!({"exclude":path_list(false)})),
+        object(json!({
+            "exclude": path_list(false),
+            "overrides": {
+                "type": "array",
+                "maxItems": MAX_TARGET_PATHS,
+                "default": [],
+                "items": object(json!({
+                    "paths": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": MAX_TARGET_PATHS,
+                        "uniqueItems": true,
+                        "items": path()
+                    },
+                    "verify": verify_override
+                }))
+            }
+        })),
     );
     let provider = object(json!({"roots":path_list(true)}));
     let providers =

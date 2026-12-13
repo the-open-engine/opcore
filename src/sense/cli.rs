@@ -1119,6 +1119,7 @@ fn has_sense_findings(report: &SenseReport) -> bool {
         || !report.introduced_directory_cycles.is_empty()
         || !report.introduced_duplicates.is_empty()
         || !report.interface_findings.is_empty()
+        || !report.introduced_resolution_gaps.is_empty()
         || !report.documentation_requirements.is_empty()
 }
 
@@ -1192,6 +1193,7 @@ fn incomplete_report(code: &str, message: String, started: Instant) -> SenseRepo
         introduced_directory_cycles: Vec::new(),
         introduced_duplicates: Vec::new(),
         interface_findings: Vec::new(),
+        introduced_resolution_gaps: Vec::new(),
         documentation_requirements: Vec::new(),
         findings_truncated: false,
         dedup_coverage: DedupCoverage::default(),

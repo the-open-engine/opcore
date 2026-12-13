@@ -9,6 +9,7 @@ pub(super) fn validate(value: &Value) -> Result<()> {
     let mut defaults = serde_json::to_value(Policy::default())?;
     defaults["$schema"] = json!("");
     defaults["targets"]["exclude"] = json!(["path"]);
+    defaults["targets"]["overrides"] = json!([{"paths":["path"],"verify":defaults["verify"]}]);
     defaults["native"] = json!(["rust-native"]);
     defaults["documentation"]["bindings"] = json!([{"source":"path","document":"path"}]);
     let mut workflow = defaults.clone();
@@ -99,6 +100,7 @@ fn validate_string(value: &Value, pointer: &str) -> Result<()> {
 
 fn is_literal_path(pointer: &str) -> bool {
     pointer.contains("/targets/exclude/")
+        || (pointer.contains("/targets/overrides/") && pointer.contains("/paths/"))
         || (pointer.starts_with("/documentation/bindings/")
             && (pointer.ends_with("/source") || pointer.ends_with("/document")))
 }

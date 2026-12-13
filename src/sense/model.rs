@@ -197,6 +197,8 @@ pub struct EffectiveSensePolicy {
     pub max_document_lines: usize,
     #[serde(default)]
     pub max_bindings_per_document: usize,
+    #[serde(default)]
+    pub block_introduced_gaps: bool,
     pub documentation_registry: String,
     pub excluded_paths: Vec<RepoPath>,
 }
@@ -484,6 +486,8 @@ pub struct SenseReport {
     pub introduced_directory_cycles: Vec<IntroducedDirectoryCycle>,
     pub introduced_duplicates: Vec<IntroducedDuplicate>,
     pub interface_findings: Vec<InterfaceFinding>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub introduced_resolution_gaps: Vec<ResolutionGapEvidence>,
     pub documentation_requirements: Vec<DocumentationRequirement>,
     pub findings_truncated: bool,
     pub dedup_coverage: DedupCoverage,
@@ -507,6 +511,8 @@ pub(crate) struct Projection {
     pub coverage: ResolutionCoverage,
     pub resolution_gaps: BTreeSet<ResolutionGapEvidence>,
     pub resolution_gaps_truncated: bool,
+    pub actionable_gaps: BTreeSet<ResolutionGapEvidence>,
+    pub actionable_gaps_truncated: bool,
     pub interfaces: BTreeMap<RepoPath, ModuleInterface>,
     pub interface_edges: BTreeMap<InterfaceEdgeKey, InterfaceEdge>,
     pub interface_coverage: InterfaceCoverage,

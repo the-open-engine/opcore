@@ -554,3 +554,64 @@ fn max_directory_files_blocks_flat_growth_and_respects_baseline_and_moves() {
     assert!(!ok);
     assert_drag_finding(&report, "sense.interface.directory_files", "src", (3, 4, 2));
 }
+
+#[test]
+fn block_introduced_gaps_ratchets_new_unresolved_and_dynamic_refs_under_allow_partial() {
+    let fx = RepositoryFixture::new(&[
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"coverage":{"allowPartial":true,"blockIntroducedGaps":true}}"#,
+        ),
+        (
+            "src/legacy.ts",
+            "import { ext } from 'some-external-pkg';\nimport { old } from './missing-legacy';\nexport const v = ext + old;\n",
+        ),
+        ("src/clean.ts", "export const ok = 1;\n"),
+    ]);
+
+    // Existing unresolved + external baseline gaps do not block when editing a clean file.
+    fx.write("src/clean.ts", "export const ok = 2;\n");
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+    assert_eq!(report["effectivePolicy"]["blockIntroducedGaps"], true);
+    assert!(
+        report.get("introducedResolutionGaps").is_none()
+            || report["introducedResolutionGaps"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+    );
+
+    // Introducing a new external package import stays allowed under allowPartial + blockIntroducedGaps.
+    fx.write(
+        "src/clean.ts",
+        "import { another } from 'another-external-pkg';\nexport const ok = another;\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+
+    // Introducing a new unresolved local import or unsupported dynamic import blocks even with allowPartial.
+    for (source, expected_kind, expected_specifier) in [
+        (
+            "import { ghost } from './does-not-exist';\nexport const ok = ghost;\n",
+            "unresolved",
+            Some("./does-not-exist"),
+        ),
+        (
+            "export async function load(name: string) { return import(name); }\n",
+            "unsupported_dynamic",
+            None,
+        ),
+    ] {
+        fx.write("src/clean.ts", source);
+        let (ok, report) = run_sense(&fx);
+        assert!(!ok, "{report:#}");
+        let gaps = report["introducedResolutionGaps"].as_array().unwrap();
+        assert_eq!(gaps.len(), 1, "{report:#}");
+        assert_eq!(gaps[0]["path"], "src/clean.ts");
+        assert_eq!(gaps[0]["kind"], expected_kind);
+        if let Some(specifier) = expected_specifier {
+            assert_eq!(gaps[0]["specifier"], specifier);
+        }
+    }
+}

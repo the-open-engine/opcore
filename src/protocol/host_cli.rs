@@ -542,7 +542,7 @@ fn host_input(
         "scope": "workspace",
         "comparison": comparison.as_str(),
         "configuration": if profile == ProviderProfile::Fast {
-            json!({"verify": policy.policy.verify})
+            fast_provider_configuration(&policy.policy, context.prefix.as_ref())
         } else {
             json!({})
         }
@@ -557,6 +557,71 @@ fn host_input(
         context_root: context.prefix,
         project_root,
     })
+}
+
+fn fast_provider_configuration(
+    policy: &crate::policy::Policy,
+    context_prefix: Option<&RepoPath>,
+) -> Value {
+    let Some(prefix) = context_prefix else {
+        return encode_fast_configuration(policy.verify, &policy.targets.overrides);
+    };
+    let (verify, rebased) = rebase_fast_overrides(policy, prefix);
+    encode_fast_configuration(verify, &rebased)
+}
+
+fn encode_fast_configuration(
+    verify: crate::limits::RuleLimits,
+    overrides: &[crate::policy::PathVerifyOverride],
+) -> Value {
+    if overrides.is_empty() {
+        json!({"verify": verify})
+    } else {
+        json!({"verify": verify, "overrides": overrides})
+    }
+}
+
+fn rebase_fast_overrides(
+    policy: &crate::policy::Policy,
+    prefix: &RepoPath,
+) -> (
+    crate::limits::RuleLimits,
+    Vec<crate::policy::PathVerifyOverride>,
+) {
+    let mut verify = policy.verify;
+    let mut best_enclosing: Option<(usize, &crate::policy::VerifyOverride)> = None;
+    let mut rebased = Vec::new();
+    for entry in &policy.targets.overrides {
+        let mut child_paths = Vec::new();
+        for path in &entry.paths {
+            if crate::policy::path_matches_prefix(prefix, path) {
+                let len = path.as_bytes().len();
+                if best_enclosing.is_none_or(|(best_len, _)| len > best_len) {
+                    best_enclosing = Some((len, &entry.verify));
+                }
+            } else if let Some(relative) = strip_prefix_path(path, prefix) {
+                child_paths.push(relative);
+            }
+        }
+        if !child_paths.is_empty() {
+            rebased.push(crate::policy::PathVerifyOverride {
+                paths: child_paths,
+                verify: entry.verify.clone(),
+            });
+        }
+    }
+    if let Some((_, enclosing)) = best_enclosing {
+        enclosing.apply(&mut verify);
+    }
+    (verify, rebased)
+}
+
+fn strip_prefix_path(path: &RepoPath, prefix: &RepoPath) -> Option<RepoPath> {
+    let suffix = path
+        .as_bytes()
+        .strip_prefix(prefix.as_bytes())?
+        .strip_prefix(b"/")?;
+    RepoPath::new(suffix.to_vec()).ok()
 }
 
 fn populate_workspace(

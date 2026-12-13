@@ -36,6 +36,7 @@ pub(super) fn human_output(report: &SenseReport) -> String {
     );
     append_cycles(&mut output, report);
     append_interfaces(&mut output, report);
+    append_introduced_gaps(&mut output, report);
     append_documentation(&mut output, report);
     for item in &report.observations.high_impact_changes {
         let _ = writeln!(
@@ -73,6 +74,18 @@ fn append_interfaces(output: &mut String, report: &SenseReport) {
             finding.limit,
             target,
             entity,
+        );
+    }
+}
+
+fn append_introduced_gaps(output: &mut String, report: &SenseReport) {
+    for gap in &report.introduced_resolution_gaps {
+        let _ = writeln!(
+            output,
+            "coverage gap: {} introduces {} {:?} [sense.coverage.introduced_gap]",
+            gap.path,
+            resolution_gap_label(gap.kind),
+            gap.specifier,
         );
     }
 }

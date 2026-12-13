@@ -1,4 +1,8 @@
-use crate::{limits::MAX_OBSERVATION_PATHS, model::DependencyReference, path::RepoPath};
+use crate::{
+    limits::{MAX_OBSERVATION_PATHS, MAX_SENSE_OBSERVATIONS},
+    model::DependencyReference,
+    path::RepoPath,
+};
 
 use super::super::model::{Projection, ResolutionGapEvidence, ResolutionGapKind};
 
@@ -19,6 +23,9 @@ pub(super) fn record_reference_gap(
 }
 
 pub(super) fn record_resolution_gap(projection: &mut Projection, gap: ResolutionGapEvidence) {
+    if is_actionable_gap(gap.kind) {
+        record_actionable_gap(projection, gap.clone());
+    }
     if projection.resolution_gaps.contains(&gap) {
         return;
     }
@@ -27,4 +34,24 @@ pub(super) fn record_resolution_gap(projection: &mut Projection, gap: Resolution
         projection.resolution_gaps.pop_last();
         projection.resolution_gaps_truncated = true;
     }
+}
+
+pub(super) fn record_actionable_gap(projection: &mut Projection, gap: ResolutionGapEvidence) {
+    if projection.actionable_gaps.contains(&gap) {
+        return;
+    }
+    projection.actionable_gaps.insert(gap);
+    if projection.actionable_gaps.len() > MAX_SENSE_OBSERVATIONS {
+        projection.actionable_gaps.pop_last();
+        projection.actionable_gaps_truncated = true;
+    }
+}
+
+const fn is_actionable_gap(kind: ResolutionGapKind) -> bool {
+    matches!(
+        kind,
+        ResolutionGapKind::Ambiguous
+            | ResolutionGapKind::Unresolved
+            | ResolutionGapKind::UnsupportedDynamic
+    )
 }

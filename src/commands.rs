@@ -699,6 +699,13 @@ const SENSE_RULES: &[RuleDescriptor] = &[
         "introduced_only",
         Some("documentation.maxBindingsPerDocument"),
     ),
+    rule(
+        "sense.coverage.introduced_gap",
+        "sense",
+        STRUCTURAL,
+        "introduced_only",
+        Some("coverage.blockIntroducedGaps"),
+    ),
 ];
 
 const fn rule(

@@ -29,7 +29,7 @@ use super::model::{
     ModuleInterface, Projection, ResolutionCoverage, ResolutionGapKind,
 };
 use classification::{ReferenceClass, reference_class};
-use evidence::{record_reference_gap, record_resolution_gap};
+use evidence::{record_actionable_gap, record_reference_gap, record_resolution_gap};
 
 struct ResolutionIndex {
     languages: BTreeMap<RepoPath, Language>,
@@ -240,6 +240,10 @@ fn add_contribution(projection: &mut Projection, contribution: Projection) {
     for gap in contribution.resolution_gaps {
         record_resolution_gap(projection, gap);
     }
+    projection.actionable_gaps_truncated |= contribution.actionable_gaps_truncated;
+    for gap in contribution.actionable_gaps {
+        record_actionable_gap(projection, gap);
+    }
     projection.interface_coverage.resolved_selectors = selector_count;
     let structural_uses = contribution.structural_use_edges;
     for edge in contribution.edges {
@@ -271,6 +275,9 @@ fn subtract_contribution(projection: &mut Projection, contribution: &Projection)
     subtract_coverage(&mut projection.coverage, &contribution.coverage);
     for gap in &contribution.resolution_gaps {
         projection.resolution_gaps.remove(gap);
+    }
+    for gap in &contribution.actionable_gaps {
+        projection.actionable_gaps.remove(gap);
     }
     for edge in &contribution.edges {
         projection.edges.remove(edge);

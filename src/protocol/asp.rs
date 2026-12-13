@@ -788,6 +788,7 @@ async fn evaluate_fast(
                 comparison: normalized.comparison,
                 paths: prepared.paths,
                 limits: normalized.configuration.verify,
+                path_overrides: normalized.configuration.overrides.clone(),
                 valid_as_of: normalized.changeset_digest.clone(),
                 public_fingerprint_comparison: true,
             },

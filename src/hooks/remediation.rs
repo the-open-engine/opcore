@@ -13,6 +13,7 @@ const INTERFACE_HEADROOM_HINT: &str = concat!(
 );
 const DOCUMENTATION_HINT: &str = "hint: bind to a focused subsystem document rather than appending to a catch-all architecture doc.";
 const CYCLE_HINT: &str = "hint: extract shared contracts into a leaf module or invert the dependency rather than hiding the edge.";
+const COVERAGE_GAP_HINT: &str = "hint: resolve the introduced ambiguous, unresolved, or dynamic import locally instead of hiding the dependency edge.";
 
 pub(crate) fn verify_hints(diagnostics: &[Diagnostic]) -> Vec<String> {
     let mut hints = Vec::new();
@@ -39,6 +40,9 @@ pub(crate) fn sense_hints(report: &SenseReport) -> Vec<String> {
     let mut hints = Vec::new();
     if !report.introduced_cycles.is_empty() || !report.introduced_directory_cycles.is_empty() {
         push_unique(&mut hints, CYCLE_HINT.into());
+    }
+    if !report.introduced_resolution_gaps.is_empty() {
+        push_unique(&mut hints, COVERAGE_GAP_HINT.into());
     }
     collect_interface_hints(report, &mut hints);
     collect_documentation_hints(report, &mut hints);
