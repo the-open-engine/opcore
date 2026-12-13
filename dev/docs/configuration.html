@@ -44,10 +44,10 @@
 <tr><td><code>verify</code></td><td><code>maxFileLines</code>, <code>maxLineBytes</code>, <code>maxFunctionLines</code>, <code>maxParameters</code>, <code>maxNesting</code>, <code>maxCyclomaticComplexity</code>.</td></tr>
 <tr><td><code>sense</code></td><td><code>importantFanIn</code>, <code>importantMaxFileLines</code>, <code>maxGrowingFileLines</code>, <code>maxDirectoryFiles</code>, <code>importantMaxDependencyTargets</code>, <code>maxReachableDependents</code>, <code>blockStructuralCycles</code>, <code>blockDirectoryCycles</code>, <code>minimumIdenticalBytes</code>, <code>maxDependencyTargets</code>, <code>maxEdgeSelectors</code>, <code>maxModuleExports</code>, <code>maxShapeMembers</code>.</td></tr>
 <tr><td><code>documentation</code></td><td>Exact source-to-document <code>bindings</code>, plus optional <code>maxDocumentLines</code> and <code>maxBindingsPerDocument</code> caps (both <code>0</code> / disabled by default), shared by every workflow.</td></tr>
-<tr><td><code>targets</code></td><td>Literal excluded file and subtree paths.</td></tr>
+<tr><td><code>targets</code></td><td>Literal excluded file/subtree paths (<code>exclude</code>) and per-subtree Verify threshold <code>overrides</code> (<code>[{ "paths": [...], "verify": {...} }]</code>, longest matching prefix wins).</td></tr>
 <tr><td><code>providers</code></td><td>Project <code>roots</code> for <code>rust-native</code>, <code>node-native</code>, and <code>python-native</code>; each defaults to <code>["."]</code>.</td></tr>
 <tr><td><code>native</code></td><td>Required native providers for pre-commit and CI; defaults to <code>[]</code>.</td></tr>
-<tr><td><code>coverage</code></td><td><code>allowPartial</code> and <code>allowNodeBuiltins</code> acknowledgments for Sense.</td></tr>
+<tr><td><code>coverage</code></td><td><code>allowPartial</code>, <code>allowNodeBuiltins</code>, and opt-in <code>blockIntroducedGaps</code> (blocks newly introduced ambiguous, unresolved, or unsupported dynamic Sense references even when <code>allowPartial</code> is enabled).</td></tr>
 <tr><td><code>workflows</code></td><td>Overrides for <code>post-edit</code>, <code>pre-commit</code>, and <code>ci</code>; <code>post-edit</code> also accepts <code>enabled</code> (<code>true</code> by default).</td></tr>
 </tbody></table>
 </div>
@@ -105,7 +105,7 @@ opcore doctor --workflow pre-commit</code></pre></div>
   ]
 }</code></pre></div><div class="example-wrap"><pre class="language-sh"><code>opcore sense --hypothetical proposed-changes.json --json</code></pre></div>
 <p>Use <code>--hypothetical -</code> to read stdin. Writes contain complete UTF-8 contents, including the final newline; deletes have no <code>content</code>. Each path must be unique and normalized. The request may change supported source, relevant <code>go.mod</code> files, documents, and <code>documentation.bindings</code> in the configuration. Other configuration settings must remain unchanged. This mode cannot combine with staged or committed selection; hypothetical Verify uses <a href="../asp/README.html">ASP</a>.</p>
-<p class="page-updated">Last updated <time datetime="2026-12-13">13 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="getting-started.html"><span>Previous</span>Installation and first check</a><a href="providers.html"><span>Next</span>Providers</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+<p class="page-updated">Last updated <time datetime="2026-12-14">14 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="getting-started.html"><span>Previous</span>Installation and first check</a><a href="providers.html"><span>Next</span>Providers</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#one-repository-file" title="One repository file">One repository file</a><ul></ul></li>
 <li><a href="#workflow-overrides" title="Workflow overrides">Workflow overrides</a><ul></ul></li>
 <li><a href="#select-targets" title="Select targets">Select targets</a><ul></ul></li>
