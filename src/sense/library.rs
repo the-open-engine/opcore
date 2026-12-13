@@ -37,8 +37,11 @@ pub struct DependencyGraph {
 /// One confirmed dependency from `source` to `target`.
 #[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 pub struct DependencyGraphEdge {
+    /// Repository-relative path of the dependent file.
     pub source: String,
+    /// Repository-relative path of the file it depends on.
     pub target: String,
+    /// How the dependency is used.
     pub kind: DependencyKind,
 }
 
@@ -46,8 +49,11 @@ pub struct DependencyGraphEdge {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DependencyKind {
+    /// Loaded when the dependent runs.
     Runtime,
+    /// Used only for types (for example a TypeScript `import type`).
     TypeOnly,
+    /// Rust module structure (`mod`, `use`, `pub use`).
     Structural,
 }
 
