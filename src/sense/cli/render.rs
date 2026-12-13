@@ -66,16 +66,21 @@ fn append_interfaces(output: &mut String, report: &SenseReport) {
 
 fn append_documentation(output: &mut String, report: &SenseReport) {
     for requirement in &report.documentation_requirements {
-        let document = requirement
-            .document
-            .as_ref()
-            .map_or_else(String::new, |document| format!(" ({document})"));
+        let detail = match (requirement.before, requirement.after, requirement.limit) {
+            (Some(before), Some(after), Some(limit)) => {
+                format!(" ({after} vs limit {limit}; was {before})")
+            }
+            _ => requirement
+                .document
+                .as_ref()
+                .map_or_else(String::new, |document| format!(" ({document})")),
+        };
         let _ = writeln!(
             output,
             "documentation: {}: {}{} [{}]",
             requirement.path,
             documentation_message(&requirement.code),
-            document,
+            detail,
             requirement.code,
         );
     }
@@ -203,6 +208,10 @@ fn documentation_message(code: &str) -> &'static str {
             "update the registered document with this source change"
         }
         "sense.documentation.stale_binding" => "update or remove the old documentation binding",
+        "sense.documentation.max_document_lines" => "bound document exceeds configured line limit",
+        "sense.documentation.max_bindings_per_document" => {
+            "bound document exceeds configured binding limit"
+        }
         _ => "documentation ownership needs attention",
     }
 }

@@ -34,7 +34,7 @@ Post-edit permits eight parameters and excludes legacy code. Pre-commit inherits
 | --- | --- |
 | `verify` | `maxFileLines`, `maxLineBytes`, `maxFunctionLines`, `maxParameters`, `maxNesting`, `maxCyclomaticComplexity`. |
 | `sense` | `importantFanIn`, `importantMaxFileLines`, `importantMaxDependencyTargets`, `maxReachableDependents`, `blockStructuralCycles`, `blockDirectoryCycles`, `minimumIdenticalBytes`, `maxDependencyTargets`, `maxEdgeSelectors`, `maxModuleExports`, `maxShapeMembers`. |
-| `documentation` | Exact source-to-document `bindings`, shared by every workflow. |
+| `documentation` | Exact source-to-document `bindings`, plus optional `maxDocumentLines` and `maxBindingsPerDocument` caps (both `0` / disabled by default), shared by every workflow. |
 | `targets` | Literal excluded file and subtree paths. |
 | `providers` | Project `roots` for `rust-native`, `node-native`, and `python-native`; each defaults to `["."]`. |
 | `native` | Required native providers for pre-commit and CI; defaults to `[]`. |

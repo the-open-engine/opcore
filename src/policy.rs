@@ -158,6 +158,8 @@ impl Policy {
             max_edge_selectors: self.sense.max_edge_selectors,
             max_module_exports: self.sense.max_module_exports,
             max_shape_members: self.sense.max_shape_members,
+            max_document_lines: self.documentation.max_document_lines,
+            max_bindings_per_document: self.documentation.max_bindings_per_document,
         }
     }
 
@@ -244,6 +246,15 @@ impl Policy {
         self.targets.validate()?;
         self.providers.validate()?;
         validate_bindings(&self.documentation.bindings)?;
+        ensure!(
+            self.documentation.max_document_lines <= MAX_SOURCE_BYTES,
+            "documentation.maxDocumentLines exceeds the source line bound"
+        );
+        ensure!(
+            self.documentation.max_bindings_per_document
+                <= crate::documentation::MAX_DOCUMENTATION_BINDINGS,
+            "documentation.maxBindingsPerDocument exceeds the binding bound"
+        );
         ensure!(
             self.native.iter().collect::<BTreeSet<_>>().len() == self.native.len(),
             "native contains a duplicate provider"
@@ -428,7 +439,10 @@ impl PolicySnapshot {
             .transpose()?
             .unwrap_or_default();
         let mut candidate = proposed.map(parse_policy).transpose()?.unwrap_or_default();
-        candidate.documentation = current.documentation.clone();
+        candidate
+            .documentation
+            .bindings
+            .clone_from(&current.documentation.bindings);
         ensure!(
             candidate == current,
             "hypothetical configuration may change documentation.bindings only; Verify, Sense, targets, providers and workflows must stay unchanged"

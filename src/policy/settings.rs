@@ -148,6 +148,8 @@ impl ProviderSettings {
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct DocumentationSettings {
     pub bindings: Vec<DocumentationBinding>,
+    pub max_document_lines: usize,
+    pub max_bindings_per_document: usize,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]

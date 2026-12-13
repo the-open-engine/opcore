@@ -375,3 +375,70 @@ fn block_directory_cycles_gates_rust_sibling_module_directories() {
         Some("structural"),
     );
 }
+
+#[test]
+fn documentation_caps_block_introduced_doc_growth_and_excess_bindings() {
+    let fx = RepositoryFixture::new(&[
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"documentation":{"maxDocumentLines":3,"maxBindingsPerDocument":1,"bindings":[{"source":"src/a.ts","document":"docs/arch.md"}]}}"#,
+        ),
+        ("docs/arch.md", "# Arch\nline2\n"),
+        ("docs/unbound.md", "# Unbound\n"),
+        ("src/a.ts", "export const a = 1;\n"),
+        ("src/b.ts", "export const b = 2;\n"),
+    ]);
+
+    // Unbound doc growing past maxDocumentLines stays clean.
+    fx.write("docs/unbound.md", "1\n2\n3\n4\n5\n");
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+    assert_eq!(report["effectivePolicy"]["maxDocumentLines"], 3);
+    assert_eq!(report["effectivePolicy"]["maxBindingsPerDocument"], 1);
+
+    // Growing a bound doc from 2 -> 5 lines blocks even on a docs-only edit.
+    fx.write("docs/arch.md", "# Arch\nl2\nl3\nl4\nl5\n");
+    let (ok, report) = run_sense(&fx);
+    assert!(!ok);
+    assert_eq!(report["status"], "findings");
+    let reqs = report["documentationRequirements"].as_array().unwrap();
+    assert_eq!(reqs.len(), 1, "{report:#}");
+    assert_eq!(reqs[0]["code"], "sense.documentation.max_document_lines");
+    assert_eq!(reqs[0]["path"], "docs/arch.md");
+    assert_eq!(reqs[0]["before"], 2);
+    assert_eq!(reqs[0]["after"], 5);
+    assert_eq!(reqs[0]["limit"], 3);
+
+    // Committing baseline debt and shrinking (5 -> 4 lines) stays clean.
+    commit_all(&fx, "baseline doc debt");
+    fx.write("docs/arch.md", "# Arch\nl2\nl3\nl4\n");
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+    assert_eq!(report["status"], "clean");
+
+    // Adding a second binding to docs/arch.md blocks (1 -> 2, limit 1).
+    fx.write(
+        ".opcore.json",
+        r#"{"schemaVersion":1,"documentation":{"maxDocumentLines":3,"maxBindingsPerDocument":1,"bindings":[{"source":"src/a.ts","document":"docs/arch.md"},{"source":"src/b.ts","document":"docs/arch.md"}]}}"#,
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(!ok);
+    let reqs = report["documentationRequirements"].as_array().unwrap();
+    assert_eq!(reqs.len(), 1, "{report:#}");
+    assert_eq!(
+        reqs[0]["code"],
+        "sense.documentation.max_bindings_per_document"
+    );
+    assert_eq!(reqs[0]["before"], 1);
+    assert_eq!(reqs[0]["after"], 2);
+    assert_eq!(reqs[0]["limit"], 1);
+
+    // Disabling both caps (default 0) restores lazy capture and clean pass.
+    fx.write(
+        ".opcore.json",
+        r#"{"schemaVersion":1,"documentation":{"bindings":[{"source":"src/a.ts","document":"docs/arch.md"},{"source":"src/b.ts","document":"docs/arch.md"}]}}"#,
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+    assert_eq!(report["documentationCoverage"]["evaluated"], false);
+}

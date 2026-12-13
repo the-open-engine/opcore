@@ -53,6 +53,8 @@ pub struct SenseOptions {
     pub max_edge_selectors: usize,
     pub max_module_exports: usize,
     pub max_shape_members: usize,
+    pub max_document_lines: usize,
+    pub max_bindings_per_document: usize,
 }
 
 impl Default for SenseOptions {
@@ -71,6 +73,8 @@ impl Default for SenseOptions {
             max_edge_selectors: 8,
             max_module_exports: 20,
             max_shape_members: 20,
+            max_document_lines: 0,
+            max_bindings_per_document: 0,
         }
     }
 }
@@ -753,6 +757,8 @@ pub(super) fn effective_policy(options: &SenseOptions) -> EffectiveSensePolicy {
         max_reachable_dependents: options.max_reachable_dependents,
         block_structural_cycles: options.block_structural_cycles,
         block_directory_cycles: options.block_directory_cycles,
+        max_document_lines: options.max_document_lines,
+        max_bindings_per_document: options.max_bindings_per_document,
         documentation_registry: crate::documentation::DOCUMENTATION_REGISTRY_PATH.into(),
         excluded_paths: Vec::new(),
     }

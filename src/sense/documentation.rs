@@ -15,11 +15,14 @@ use super::model::{
 pub(super) struct DocumentationPolicy {
     pub important_fan_in: usize,
     pub important_exports: usize,
+    pub max_document_lines: usize,
+    pub max_bindings_per_document: usize,
 }
 
 #[derive(Clone, Copy)]
 pub(super) struct DocumentationInputs<'a> {
     pub nodes: &'a [ImportantNodeObservation],
+    pub before_registry: Option<&'a DocumentationRegistry>,
     pub after_registry: Option<&'a DocumentationRegistry>,
     pub documents: &'a BTreeMap<RepoPath, AuxiliaryPathState>,
     pub policy: DocumentationPolicy,
@@ -43,9 +46,11 @@ pub(super) fn needs_evaluation(
     nodes: &[ImportantNodeObservation],
     policy: DocumentationPolicy,
 ) -> bool {
-    nodes.iter().any(|node| {
-        trigger(node, policy).is_some() || python_public_surface_candidate(node, policy)
-    })
+    policy.max_document_lines > 0
+        || policy.max_bindings_per_document > 0
+        || nodes.iter().any(|node| {
+            trigger(node, policy).is_some() || python_public_surface_candidate(node, policy)
+        })
 }
 
 pub(super) fn referenced_documents(
@@ -63,6 +68,13 @@ pub(super) fn referenced_documents(
                 after_registry.and_then(|registry| registry.document_for(&node.path))
         {
             paths.insert(document.clone());
+        }
+    }
+    if policy.max_document_lines > 0
+        && let Some(registry) = after_registry
+    {
+        for binding in &registry.bindings {
+            paths.insert(binding.document.clone());
         }
     }
     paths
@@ -101,6 +113,7 @@ pub(super) fn evaluate(inputs: DocumentationInputs<'_>) -> DocumentationResult {
         issue.paths.push(node.path.clone());
         coverage_issues.push(issue);
     }
+    evaluate_document_caps(&inputs, &mut requirements);
     requirements.sort();
     coverage_issues.sort_by(|left, right| left.paths.cmp(&right.paths));
     let result_count = requirements.len().saturating_add(coverage_issues.len());
@@ -316,7 +329,128 @@ fn requirement(
         before_path,
         document,
         reasons: reasons.to_vec(),
+        before: None,
+        after: None,
+        limit: None,
     }
+}
+
+#[derive(Clone, Copy)]
+struct LimitRequirement<'a> {
+    code: &'a str,
+    document: &'a RepoPath,
+    before: usize,
+    after: usize,
+    limit: usize,
+}
+
+fn limit_requirement(spec: LimitRequirement<'_>) -> DocumentationRequirement {
+    DocumentationRequirement {
+        code: spec.code.into(),
+        path: spec.document.clone(),
+        before_path: None,
+        document: Some(spec.document.clone()),
+        reasons: vec![DocumentationReason::LimitExceeded],
+        before: Some(spec.before),
+        after: Some(spec.after),
+        limit: Some(spec.limit),
+    }
+}
+
+fn evaluate_document_caps(
+    inputs: &DocumentationInputs<'_>,
+    requirements: &mut Vec<DocumentationRequirement>,
+) {
+    let Some(after_registry) = inputs.after_registry else {
+        return;
+    };
+    if inputs.policy.max_bindings_per_document > 0 {
+        evaluate_binding_caps(
+            inputs.before_registry,
+            after_registry,
+            inputs.policy.max_bindings_per_document,
+            requirements,
+        );
+    }
+    if inputs.policy.max_document_lines > 0 {
+        evaluate_document_line_caps(
+            after_registry,
+            inputs.documents,
+            inputs.policy.max_document_lines,
+            requirements,
+        );
+    }
+}
+
+fn evaluate_binding_caps(
+    before_registry: Option<&DocumentationRegistry>,
+    after_registry: &DocumentationRegistry,
+    limit: usize,
+    requirements: &mut Vec<DocumentationRequirement>,
+) {
+    let before_counts = binding_counts(before_registry);
+    let after_counts = binding_counts(Some(after_registry));
+    for (document, after_count) in after_counts {
+        let before_count = before_counts.get(document).copied().unwrap_or(0);
+        if after_count > limit && after_count > before_count {
+            requirements.push(limit_requirement(LimitRequirement {
+                code: "sense.documentation.max_bindings_per_document",
+                document,
+                before: before_count,
+                after: after_count,
+                limit,
+            }));
+        }
+    }
+}
+
+fn evaluate_document_line_caps(
+    after_registry: &DocumentationRegistry,
+    documents: &BTreeMap<RepoPath, AuxiliaryPathState>,
+    limit: usize,
+    requirements: &mut Vec<DocumentationRequirement>,
+) {
+    let bound_docs = after_registry
+        .bindings
+        .iter()
+        .map(|binding| &binding.document)
+        .collect::<BTreeSet<_>>();
+    for document in bound_docs {
+        let Some(state) = documents.get(document) else {
+            continue;
+        };
+        let Some(after_blob) = state.after.as_ref() else {
+            continue;
+        };
+        if !state.content_changed() {
+            continue;
+        }
+        let after_lines = super::drag::count_lines(&after_blob.bytes);
+        let before_lines = state
+            .before
+            .as_ref()
+            .map_or(0, |blob| super::drag::count_lines(&blob.bytes));
+        if after_lines > limit && after_lines > before_lines {
+            requirements.push(limit_requirement(LimitRequirement {
+                code: "sense.documentation.max_document_lines",
+                document,
+                before: before_lines,
+                after: after_lines,
+                limit,
+            }));
+        }
+    }
+}
+
+fn binding_counts(registry: Option<&DocumentationRegistry>) -> BTreeMap<&RepoPath, usize> {
+    let mut counts = BTreeMap::new();
+    if let Some(registry) = registry {
+        for binding in &registry.bindings {
+            let entry = counts.entry(&binding.document).or_insert(0usize);
+            *entry = entry.saturating_add(1);
+        }
+    }
+    counts
 }
 
 fn document_counts(documents: &BTreeMap<RepoPath, AuxiliaryPathState>) -> (usize, usize, usize) {
@@ -409,17 +543,20 @@ mod tests {
         DocumentationPolicy {
             important_fan_in: 10,
             important_exports: 20,
+            max_document_lines: 0,
+            max_bindings_per_document: 0,
         }
     }
 
     fn evaluate_one(
         node: ImportantNodeObservation,
-        _before: Option<&DocumentationRegistry>,
+        before: Option<&DocumentationRegistry>,
         after: Option<&DocumentationRegistry>,
         docs: &BTreeMap<RepoPath, AuxiliaryPathState>,
     ) -> DocumentationResult {
         evaluate(DocumentationInputs {
             nodes: &[node],
+            before_registry: before,
             after_registry: after,
             documents: docs,
             policy: policy(),
@@ -576,5 +713,65 @@ mod tests {
         node.before_confirmed_dependency_fan_in = 10;
         node.newly_important = false;
         assert!(!needs_evaluation(&[node], policy()));
+    }
+
+    #[test]
+    fn document_line_and_binding_caps_block_only_introduced_growth() {
+        let before_reg = registry(&[("src/a.ts", "docs/arch.md")]);
+        let after_reg = registry(&[("src/a.ts", "docs/arch.md"), ("src/b.ts", "docs/arch.md")]);
+        let docs = documents(&[("docs/arch.md", Some(b"1\n2\n"), Some(b"1\n2\n3\n4\n"))]);
+        let capped = DocumentationPolicy {
+            max_document_lines: 3,
+            max_bindings_per_document: 1,
+            ..policy()
+        };
+        assert!(needs_evaluation(&[], capped));
+        assert_eq!(
+            referenced_documents(&[], Some(&after_reg), capped),
+            BTreeSet::from([path("docs/arch.md")])
+        );
+        let result = evaluate(DocumentationInputs {
+            nodes: &[],
+            before_registry: Some(&before_reg),
+            after_registry: Some(&after_reg),
+            documents: &docs,
+            policy: capped,
+            finding_limit: 32,
+        });
+        let codes = result
+            .requirements
+            .iter()
+            .map(|req| (req.code.as_str(), req.before, req.after, req.limit))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            codes,
+            vec![
+                (
+                    "sense.documentation.max_bindings_per_document",
+                    Some(1),
+                    Some(2),
+                    Some(1)
+                ),
+                (
+                    "sense.documentation.max_document_lines",
+                    Some(2),
+                    Some(4),
+                    Some(3)
+                ),
+            ]
+        );
+
+        // Baseline debt that stays unchanged or shrinks stays clean.
+        let shrunk_docs =
+            documents(&[("docs/arch.md", Some(b"1\n2\n3\n4\n"), Some(b"1\n2\n3\n4"))]);
+        let baseline = evaluate(DocumentationInputs {
+            nodes: &[],
+            before_registry: Some(&after_reg),
+            after_registry: Some(&after_reg),
+            documents: &shrunk_docs,
+            policy: capped,
+            finding_limit: 32,
+        });
+        assert!(baseline.requirements.is_empty());
     }
 }

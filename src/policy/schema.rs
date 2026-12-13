@@ -25,11 +25,20 @@ pub fn schema() -> Value {
         json!({"type":"array","uniqueItems":true,"maxItems":3,
         "default":[],"items":{"enum":["rust-native","node-native","python-native"]}}),
     );
-    properties.insert("documentation".into(), object(json!({"bindings": {
-        "type":"array", "maxItems":crate::documentation::MAX_DOCUMENTATION_BINDINGS,"default":[],
-        "items": {"type":"object", "additionalProperties":false,
-            "required":["source","document"], "properties":{"source":path(),"document":path()}}
-    }})));
+    properties.insert("documentation".into(), object(json!({
+        "bindings": {
+            "type":"array", "maxItems":crate::documentation::MAX_DOCUMENTATION_BINDINGS,"default":[],
+            "items": {"type":"object", "additionalProperties":false,
+                "required":["source","document"], "properties":{"source":path(),"document":path()}}
+        },
+        "maxDocumentLines": {
+            "type":"integer","minimum":0,"maximum":crate::limits::MAX_SOURCE_BYTES,"default":0
+        },
+        "maxBindingsPerDocument": {
+            "type":"integer","minimum":0,
+            "maximum":crate::documentation::MAX_DOCUMENTATION_BINDINGS,"default":0
+        }
+    })));
     let mut workflow = object(
         properties
             .iter()

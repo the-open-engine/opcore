@@ -189,6 +189,10 @@ pub struct EffectiveSensePolicy {
     pub block_structural_cycles: bool,
     #[serde(default)]
     pub block_directory_cycles: bool,
+    #[serde(default)]
+    pub max_document_lines: usize,
+    #[serde(default)]
+    pub max_bindings_per_document: usize,
     pub documentation_registry: String,
     pub excluded_paths: Vec<RepoPath>,
 }
@@ -259,6 +263,7 @@ pub enum DocumentationReason {
     PublicSurfaceChanged,
     Renamed,
     Deleted,
+    LimitExceeded,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
@@ -271,6 +276,12 @@ pub struct DocumentationRequirement {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub document: Option<RepoPath>,
     pub reasons: Vec<DocumentationReason>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
