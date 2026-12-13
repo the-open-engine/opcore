@@ -101,6 +101,7 @@
     "api/src/opcore/engine.rs.html",
     "api/src/opcore/facts.rs.html",
     "api/src/opcore/hooks/diagnostics.rs.html",
+    "api/src/opcore/hooks/remediation.rs.html",
     "api/src/opcore/hooks.rs.html",
     "api/src/opcore/identity.rs.html",
     "api/src/opcore/json.rs.html",

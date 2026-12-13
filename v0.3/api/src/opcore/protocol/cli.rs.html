@@ -492,52 +492,55 @@
 <a href=#482 id=482 data-nosnippet>482</a>            diagnostic.path, diagnostic.rule_id, diagnostic.message
 <a href=#483 id=483 data-nosnippet>483</a>        );
 <a href=#484 id=484 data-nosnippet>484</a>    }
-<a href=#485 id=485 data-nosnippet>485</a>    <span class="kw">for </span>item <span class="kw">in </span><span class="kw-2">&amp;</span>assessment.coverage.gaps {
-<a href=#486 id=486 data-nosnippet>486</a>        <span class="kw">if </span>item.status == CoverageStatus::Unsupported {
-<a href=#487 id=487 data-nosnippet>487</a>            <span class="kw">let _ </span>= <span class="macro">writeln!</span>(
-<a href=#488 id=488 data-nosnippet>488</a>                output,
-<a href=#489 id=489 data-nosnippet>489</a>                <span class="string">"{}: warning: unsupported coverage: {}"</span>,
-<a href=#490 id=490 data-nosnippet>490</a>                item.path,
-<a href=#491 id=491 data-nosnippet>491</a>                item.reason.as_deref().unwrap_or(<span class="string">"no reason"</span>)
-<a href=#492 id=492 data-nosnippet>492</a>            );
-<a href=#493 id=493 data-nosnippet>493</a>        } <span class="kw">else </span>{
-<a href=#494 id=494 data-nosnippet>494</a>            <span class="kw">let _ </span>= <span class="macro">writeln!</span>(
-<a href=#495 id=495 data-nosnippet>495</a>                output,
-<a href=#496 id=496 data-nosnippet>496</a>                <span class="string">"{}: {:?}: {}"</span>,
-<a href=#497 id=497 data-nosnippet>497</a>                item.path,
-<a href=#498 id=498 data-nosnippet>498</a>                item.status,
-<a href=#499 id=499 data-nosnippet>499</a>                item.reason.as_deref().unwrap_or(<span class="string">"no reason"</span>)
-<a href=#500 id=500 data-nosnippet>500</a>            );
-<a href=#501 id=501 data-nosnippet>501</a>        }
-<a href=#502 id=502 data-nosnippet>502</a>    }
-<a href=#503 id=503 data-nosnippet>503</a>    output
-<a href=#504 id=504 data-nosnippet>504</a>}
-<a href=#505 id=505 data-nosnippet>505</a>
-<a href=#506 id=506 data-nosnippet>506</a><span class="kw">fn </span>capture_error_assessment(reason: String, started: Instant) -&gt; Assessment {
-<a href=#507 id=507 data-nosnippet>507</a>    <span class="kw">let </span>path = RepoPath::request_marker();
-<a href=#508 id=508 data-nosnippet>508</a>    Assessment {
-<a href=#509 id=509 data-nosnippet>509</a>        status: AssessmentStatus::Incomplete,
-<a href=#510 id=510 data-nosnippet>510</a>        diagnostics: Vec::new(),
-<a href=#511 id=511 data-nosnippet>511</a>        coverage: Coverage {
-<a href=#512 id=512 data-nosnippet>512</a>            files_considered: <span class="number">1</span>,
-<a href=#513 id=513 data-nosnippet>513</a>            files_covered: <span class="number">0</span>,
-<a href=#514 id=514 data-nosnippet>514</a>            gaps: <span class="macro">vec!</span>[CoverageGap {
-<a href=#515 id=515 data-nosnippet>515</a>                path,
-<a href=#516 id=516 data-nosnippet>516</a>                status: CoverageStatus::Incomplete,
-<a href=#517 id=517 data-nosnippet>517</a>                language: <span class="prelude-val">None</span>,
-<a href=#518 id=518 data-nosnippet>518</a>                reason: <span class="prelude-val">Some</span>(reason),
-<a href=#519 id=519 data-nosnippet>519</a>            }],
-<a href=#520 id=520 data-nosnippet>520</a>        },
-<a href=#521 id=521 data-nosnippet>521</a>        valid_as_of: <span class="string">"unavailable"</span>.into(),
-<a href=#522 id=522 data-nosnippet>522</a>        provider: ProviderMetadata::default(),
-<a href=#523 id=523 data-nosnippet>523</a>        timing: Timing {
-<a href=#524 id=524 data-nosnippet>524</a>            duration_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-<a href=#525 id=525 data-nosnippet>525</a>            ..Timing::default()
-<a href=#526 id=526 data-nosnippet>526</a>        },
-<a href=#527 id=527 data-nosnippet>527</a>        cache: CacheMetadata {
-<a href=#528 id=528 data-nosnippet>528</a>            state: <span class="string">"unavailable"</span>.into(),
-<a href=#529 id=529 data-nosnippet>529</a>            ..CacheMetadata::default()
-<a href=#530 id=530 data-nosnippet>530</a>        },
-<a href=#531 id=531 data-nosnippet>531</a>    }
-<a href=#532 id=532 data-nosnippet>532</a>}
+<a href=#485 id=485 data-nosnippet>485</a>    <span class="kw">for </span>hint <span class="kw">in </span><span class="kw">crate</span>::hooks::remediation::verify_hints(<span class="kw-2">&amp;</span>assessment.diagnostics) {
+<a href=#486 id=486 data-nosnippet>486</a>        <span class="kw">let _ </span>= <span class="macro">writeln!</span>(output, <span class="string">"{hint}"</span>);
+<a href=#487 id=487 data-nosnippet>487</a>    }
+<a href=#488 id=488 data-nosnippet>488</a>    <span class="kw">for </span>item <span class="kw">in </span><span class="kw-2">&amp;</span>assessment.coverage.gaps {
+<a href=#489 id=489 data-nosnippet>489</a>        <span class="kw">if </span>item.status == CoverageStatus::Unsupported {
+<a href=#490 id=490 data-nosnippet>490</a>            <span class="kw">let _ </span>= <span class="macro">writeln!</span>(
+<a href=#491 id=491 data-nosnippet>491</a>                output,
+<a href=#492 id=492 data-nosnippet>492</a>                <span class="string">"{}: warning: unsupported coverage: {}"</span>,
+<a href=#493 id=493 data-nosnippet>493</a>                item.path,
+<a href=#494 id=494 data-nosnippet>494</a>                item.reason.as_deref().unwrap_or(<span class="string">"no reason"</span>)
+<a href=#495 id=495 data-nosnippet>495</a>            );
+<a href=#496 id=496 data-nosnippet>496</a>        } <span class="kw">else </span>{
+<a href=#497 id=497 data-nosnippet>497</a>            <span class="kw">let _ </span>= <span class="macro">writeln!</span>(
+<a href=#498 id=498 data-nosnippet>498</a>                output,
+<a href=#499 id=499 data-nosnippet>499</a>                <span class="string">"{}: {:?}: {}"</span>,
+<a href=#500 id=500 data-nosnippet>500</a>                item.path,
+<a href=#501 id=501 data-nosnippet>501</a>                item.status,
+<a href=#502 id=502 data-nosnippet>502</a>                item.reason.as_deref().unwrap_or(<span class="string">"no reason"</span>)
+<a href=#503 id=503 data-nosnippet>503</a>            );
+<a href=#504 id=504 data-nosnippet>504</a>        }
+<a href=#505 id=505 data-nosnippet>505</a>    }
+<a href=#506 id=506 data-nosnippet>506</a>    output
+<a href=#507 id=507 data-nosnippet>507</a>}
+<a href=#508 id=508 data-nosnippet>508</a>
+<a href=#509 id=509 data-nosnippet>509</a><span class="kw">fn </span>capture_error_assessment(reason: String, started: Instant) -&gt; Assessment {
+<a href=#510 id=510 data-nosnippet>510</a>    <span class="kw">let </span>path = RepoPath::request_marker();
+<a href=#511 id=511 data-nosnippet>511</a>    Assessment {
+<a href=#512 id=512 data-nosnippet>512</a>        status: AssessmentStatus::Incomplete,
+<a href=#513 id=513 data-nosnippet>513</a>        diagnostics: Vec::new(),
+<a href=#514 id=514 data-nosnippet>514</a>        coverage: Coverage {
+<a href=#515 id=515 data-nosnippet>515</a>            files_considered: <span class="number">1</span>,
+<a href=#516 id=516 data-nosnippet>516</a>            files_covered: <span class="number">0</span>,
+<a href=#517 id=517 data-nosnippet>517</a>            gaps: <span class="macro">vec!</span>[CoverageGap {
+<a href=#518 id=518 data-nosnippet>518</a>                path,
+<a href=#519 id=519 data-nosnippet>519</a>                status: CoverageStatus::Incomplete,
+<a href=#520 id=520 data-nosnippet>520</a>                language: <span class="prelude-val">None</span>,
+<a href=#521 id=521 data-nosnippet>521</a>                reason: <span class="prelude-val">Some</span>(reason),
+<a href=#522 id=522 data-nosnippet>522</a>            }],
+<a href=#523 id=523 data-nosnippet>523</a>        },
+<a href=#524 id=524 data-nosnippet>524</a>        valid_as_of: <span class="string">"unavailable"</span>.into(),
+<a href=#525 id=525 data-nosnippet>525</a>        provider: ProviderMetadata::default(),
+<a href=#526 id=526 data-nosnippet>526</a>        timing: Timing {
+<a href=#527 id=527 data-nosnippet>527</a>            duration_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+<a href=#528 id=528 data-nosnippet>528</a>            ..Timing::default()
+<a href=#529 id=529 data-nosnippet>529</a>        },
+<a href=#530 id=530 data-nosnippet>530</a>        cache: CacheMetadata {
+<a href=#531 id=531 data-nosnippet>531</a>            state: <span class="string">"unavailable"</span>.into(),
+<a href=#532 id=532 data-nosnippet>532</a>            ..CacheMetadata::default()
+<a href=#533 id=533 data-nosnippet>533</a>        },
+<a href=#534 id=534 data-nosnippet>534</a>    }
+<a href=#535 id=535 data-nosnippet>535</a>}
 </code></pre></div></section></main></body></html>
