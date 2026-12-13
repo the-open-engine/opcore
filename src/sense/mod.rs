@@ -7,6 +7,7 @@ mod engine;
 mod export;
 mod graph;
 mod hypothesis;
+pub mod library;
 mod metrics;
 mod resolver;
 

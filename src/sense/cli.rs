@@ -105,6 +105,11 @@ enum SenseInput<'a> {
 }
 
 impl SenseArgs {
+    /// Edges are a JSON-only addition; human output ignores `--edges`.
+    fn exports_edges(&self) -> bool {
+        self.edges && self.json
+    }
+
     fn input(&self) -> SenseInput<'_> {
         if let Some(target) = self.tree.as_deref() {
             SenseInput::Tree {
@@ -158,6 +163,7 @@ pub async fn run(args: SenseArgs) -> Result<()> {
         SenseAttempt {
             hypothesis: hypothesis.as_ref(),
             policy: None,
+            export_edges: args.exports_edges(),
         },
         command_started,
     )
@@ -197,6 +203,7 @@ pub(crate) async fn assess(
         SenseAttempt {
             hypothesis: hypothesis.as_ref(),
             policy: Some(policy),
+            export_edges: false,
         },
         started,
     )
@@ -204,16 +211,18 @@ pub(crate) async fn assess(
     .map(|output| output.report)
 }
 
-struct StableSenseOutput {
+pub(super) struct StableSenseOutput {
     coverage: CoveragePolicy,
-    report: SenseReport,
+    pub(super) report: SenseReport,
     rendered: String,
 }
 
 #[derive(Clone, Copy)]
-struct SenseAttempt<'a> {
-    hypothesis: Option<&'a Hypothesis>,
-    policy: Option<&'a PolicySnapshot>,
+pub(super) struct SenseAttempt<'a> {
+    pub(super) hypothesis: Option<&'a Hypothesis>,
+    pub(super) policy: Option<&'a PolicySnapshot>,
+    /// Attach the after graph export; the CLI does this only for `--edges --json`.
+    pub(super) export_edges: bool,
 }
 
 fn select_hypothesis(
@@ -243,7 +252,7 @@ fn validated_hypothesis(
     }
 }
 
-async fn stable_report(
+pub(super) async fn stable_report(
     args: &SenseArgs,
     repository: &GitRepository,
     engine: &SenseEngine,
@@ -285,14 +294,8 @@ async fn prepare_attempt(
     let capture = capture_workspace(args, repository, hypothesis, command_started)?;
     let go_modules = capture_go_modules(args, repository, &capture, hypothesis, command_started)?;
     let capture_us = elapsed_us(capture_started);
-    let mut report = evaluate_capture(
-        engine,
-        &capture,
-        &go_modules,
-        &policy,
-        args.edges && args.json,
-    )
-    .await?;
+    let mut report =
+        evaluate_capture(engine, &capture, &go_modules, &policy, input.export_edges).await?;
     report
         .effective_policy
         .excluded_paths
