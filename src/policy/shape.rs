@@ -17,7 +17,9 @@ pub(super) fn validate(value: &Value) -> Result<()> {
             fields.remove(key);
         }
     }
-    defaults["workflows"] = json!({"post-edit":workflow,"pre-commit":workflow,"ci":workflow});
+    let mut post_edit = workflow.clone();
+    post_edit["enabled"] = json!(true);
+    defaults["workflows"] = json!({"post-edit":post_edit,"pre-commit":workflow,"ci":workflow});
     validate_value(value, &defaults, "")
 }
 

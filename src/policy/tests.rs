@@ -127,6 +127,11 @@ fn malformed_unused_workflows_and_unsafe_paths_are_never_ignored() {
         r#"{"schemaVersion":1,"workflows":{"ci":{"verify":{"maxParameters":0,"maxParameters":2}}}}"#,
         r#"{"schemaVersion":1,"workflows":{"ci":{"documentation":{"bindings":[]}}}}"#,
         r#"{"schemaVersion":1,"workflows":{"post-edit":{"native":["rust-native"]}}}"#,
+        r#"{"schemaVersion":1,"workflows":{"post-edit":{"enabled":"no"}}}"#,
+        r#"{"schemaVersion":1,"workflows":{"post-edit":{"enabled":null}}}"#,
+        r#"{"schemaVersion":1,"workflows":{"pre-commit":{"enabled":false}}}"#,
+        r#"{"schemaVersion":1,"workflows":{"ci":{"enabled":false}}}"#,
+        r#"{"schemaVersion":1,"enabled":false}"#,
         r#"{"schemaVersion":1,"targets":{"exclude":["../outside"]}}"#,
         r#"{"schemaVersion":1,"providers":{"node-native":{"roots":["apps","apps/web"]}}}"#,
     ] {
@@ -144,6 +149,14 @@ fn invalid_nested_settings_name_the_exact_file_and_field() {
         (
             r#"{"schemaVersion":1,"targets":{"exclude":["../outside"]}}"#,
             "/targets/exclude/0",
+        ),
+        (
+            r#"{"schemaVersion":1,"workflows":{"post-edit":{"enabled":"no"}}}"#,
+            "/workflows/post-edit/enabled",
+        ),
+        (
+            r#"{"schemaVersion":1,"workflows":{"pre-commit":{"enabled":false}}}"#,
+            "/workflows/pre-commit/enabled",
         ),
         (
             r#"{"schemaVersion":1,"documentation":{"bindings":[{"source":false,"document":"guide.md"}]}}"#,
@@ -224,6 +237,58 @@ fn semantic_digest_ignores_formatting_and_exclusions_are_literal_boundaries() {
     assert_eq!(
         schema()["properties"]["workflows"]["properties"]["post-edit"]["properties"]["native"]["maxItems"],
         0
+    );
+    assert_eq!(
+        schema()["properties"]["workflows"]["properties"]["post-edit"]["properties"]["enabled"],
+        json!({"type":"boolean","default":true})
+    );
+    assert!(
+        schema()["properties"]["workflows"]["properties"]["pre-commit"]["properties"]
+            .get("enabled")
+            .is_none()
+    );
+    assert!(
+        schema()["properties"]["workflows"]["properties"]["ci"]["properties"]
+            .get("enabled")
+            .is_none()
+    );
+}
+
+#[test]
+fn post_edit_enabled_toggle_applies_only_to_post_edit_and_rejects_hypothetical_changes() {
+    let root = tempfile::tempdir().unwrap();
+    let repo = repository(root.path());
+    let default_post =
+        PolicySnapshot::capture(&repo, ConfigView::Worktree, Some(Workflow::PostEdit)).unwrap();
+    assert!(default_post.workflow_enabled);
+    assert_eq!(default_post.report_configuration()["enabled"], true);
+
+    write(
+        root.path(),
+        r#"{"schemaVersion":1,"workflows":{"post-edit":{"enabled":false}}}"#,
+    );
+    let disabled_post =
+        PolicySnapshot::capture(&repo, ConfigView::Worktree, Some(Workflow::PostEdit)).unwrap();
+    assert!(!disabled_post.workflow_enabled);
+    assert_eq!(disabled_post.report_configuration()["enabled"], false);
+    assert_ne!(disabled_post.digest, default_post.digest);
+    assert!(!disabled_post.origins.contains_key("/enabled"));
+
+    let pre =
+        PolicySnapshot::capture(&repo, ConfigView::Worktree, Some(Workflow::PreCommit)).unwrap();
+    assert!(pre.workflow_enabled);
+    assert!(pre.report_configuration().get("enabled").is_none());
+
+    let ci = PolicySnapshot::capture(&repo, ConfigView::Worktree, Some(Workflow::Ci)).unwrap();
+    assert!(ci.workflow_enabled);
+    assert!(ci.report_configuration().get("enabled").is_none());
+
+    assert!(
+        default_post
+            .validate_hypothetical(Some(
+                br#"{"schemaVersion":1,"workflows":{"post-edit":{"enabled":false}}}"#
+            ))
+            .is_err()
     );
 }
 

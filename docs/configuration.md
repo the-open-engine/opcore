@@ -39,7 +39,7 @@ Post-edit permits eight parameters and excludes legacy code. Pre-commit inherits
 | `providers` | Project `roots` for `rust-native`, `node-native`, and `python-native`; each defaults to `["."]`. |
 | `native` | Required native providers for pre-commit and CI; defaults to `[]`. |
 | `coverage` | `allowPartial` and `allowNodeBuiltins` acknowledgments for Sense. |
-| `workflows` | Overrides for `post-edit`, `pre-commit`, and `ci`. |
+| `workflows` | Overrides for `post-edit`, `pre-commit`, and `ci`; `post-edit` also accepts `enabled` (`true` by default). |
 
 For Python callables, cyclomatic complexity starts at 1 and adds one decision
 for each `assert`, `if`, and `elif`. An `else` adds no decision, and an `elif`
@@ -63,6 +63,19 @@ Unknown or duplicate fields, explicit `null`, unsafe paths, unsupported schema v
 Resolution is built-in defaults, then repository settings, then the selected workflow, then explicitly supplied CLI options. Objects merge by their defined fields; scalar values and arrays replace inherited values. Omission inherits, and `[]` clears a list. Workflows inherit directly from repository settings and cannot inherit another workflow.
 
 Workflows may override `verify`, `sense`, `targets`, `providers`, `native`, and `coverage`. Documentation ownership remains repository-wide. Configuration cannot select executable commands, grant native execution permission, or change hard resource limits. Post-edit always uses Fast Verify and Sense; selecting native providers inside `workflows.post-edit` is invalid.
+
+Set `workflows.post-edit.enabled` to `false` to opt a repository out of automatic post-edit hooks and `opcore run post-edit` while keeping `pre-commit` and `ci` active:
+
+```json
+{
+  "schemaVersion": 1,
+  "workflows": {
+    "post-edit": { "enabled": false }
+  }
+}
+```
+
+When `workflows.post-edit.enabled` is `false`, `opcore agent-gate` exits `0` with no output and `opcore run post-edit` reports `disabled` without reading source or creating cache state. `enabled` applies only to `workflows.post-edit`; `pre-commit`, `ci`, and explicit `check` or `sense` commands still run normally.
 
 `status --workflow <name>` reports the effective settings and their origins. Use `check --workflow <name>` or `sense --workflow <name>` to run one evaluator with those settings; their source-selection flags retain their normal meaning. `run <name>` selects the workflow's complete sequence and Git view.
 

@@ -457,3 +457,50 @@ fn post_write_gate_does_not_block_or_expand_partial_sense_coverage() {
         "Project Sense coverage is partial. Run `opcore run post-edit --repo . --json` for details."
     );
 }
+
+#[test]
+fn post_write_gate_skips_when_post_edit_workflow_is_disabled() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    fs::write(
+        repo.join(".opcore.json"),
+        r#"{"schemaVersion":1,"workflows":{"post-edit":{"enabled":false}}}"#,
+    )
+    .unwrap();
+    fs::write(
+        repo.join("src/a.ts"),
+        "export function violation(a,b,c,d,e,f) { return a; }\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.join("src/unsupported.rs"),
+        "#![feature(test)]\npub fn value() {}\n",
+    )
+    .unwrap();
+
+    let skipped = gate(&repo, &cache);
+    assert!(skipped.status.success());
+    assert!(skipped.stdout.is_empty());
+    assert!(skipped.stderr.is_empty());
+    assert!(
+        !cache.exists(),
+        "disabled post-edit hook must not create cache state"
+    );
+
+    fs::write(
+        repo.join(".opcore.json"),
+        r#"{"schemaVersion":1,"workflows":{"post-edit":{"enabled":"no"}}}"#,
+    )
+    .unwrap();
+    let invalid = gate(&repo, &cache);
+    assert_eq!(invalid.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&invalid.stderr).contains("/workflows/post-edit/enabled"));
+
+    fs::write(
+        repo.join(".opcore.json"),
+        r#"{"schemaVersion":1,"workflows":{"post-edit":{"enabled":true}}}"#,
+    )
+    .unwrap();
+    let enabled = blocking_feedback(&repo, &cache);
+    assert!(enabled.contains("complexity.max-parameters"));
+}

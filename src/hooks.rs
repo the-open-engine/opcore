@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::{
-    commands::workflows::{self, RunArgs},
+    commands::workflows::{self, RunArgs, WorkflowOutcome},
     json::parse_unique_json,
     model::{Assessment, AssessmentStatus, CoverageStatus},
     policy::Workflow,
@@ -121,18 +121,21 @@ pub async fn agent_gate() -> bool {
             return true;
         }
     };
-    if let Some(warning) = verify_coverage_warning(&result.verify) {
+    let WorkflowOutcome::Evaluated(evaluated) = &result.outcome else {
+        return false;
+    };
+    if let Some(warning) = verify_coverage_warning(&evaluated.verify) {
         eprintln!("{warning}");
     }
     if !matches!(
-        result.verify.status,
+        evaluated.verify.status,
         AssessmentStatus::Clean | AssessmentStatus::NotChecked | AssessmentStatus::Unsupported
     ) {
-        eprintln!("{}", assessment_feedback(&result.verify));
+        eprintln!("{}", assessment_feedback(&evaluated.verify));
         return true;
     }
     let requires_intervention = result.enforce().is_err();
-    let feedback_blocks = sense_gate_feedback(&result.sense, requires_intervention);
+    let feedback_blocks = sense_gate_feedback(&evaluated.sense, requires_intervention);
     feedback_blocks || requires_intervention
 }
 
