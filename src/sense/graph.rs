@@ -73,13 +73,20 @@ fn content_paths<'a>(
     grouped
 }
 
-pub(crate) fn introduced_cycles(before: &Projection, after: &Projection) -> Vec<IntroducedCycle> {
-    let before_components = cyclic_components(before);
+pub(crate) fn introduced_cycles(
+    before: &Projection,
+    after: &Projection,
+    include_structural: bool,
+) -> Vec<IntroducedCycle> {
+    let before_components = cyclic_components(before, include_structural);
     let before_membership = component_membership(&before_components);
-    let before_edges = before.runtime_edges().cloned().collect::<BTreeSet<_>>();
-    let new_edges = new_runtime_edges(after, &before_edges);
-    let adjacency = adjacency(&after.nodes, after.runtime_edges());
-    cyclic_components(after)
+    let before_edges = before
+        .cycle_edges(include_structural)
+        .cloned()
+        .collect::<BTreeSet<_>>();
+    let new_edges = new_cycle_edges(after, &before_edges, include_structural);
+    let adjacency = adjacency(&after.nodes, after.cycle_edges(include_structural));
+    cyclic_components(after, include_structural)
         .into_iter()
         .filter(|component| !contained_in_prior_cycle(component, &before_membership))
         .filter_map(|component| {
@@ -97,12 +104,16 @@ fn component_membership(components: &[BTreeSet<RepoPath>]) -> BTreeMap<RepoPath,
         .collect()
 }
 
-fn new_runtime_edges(
+fn new_cycle_edges(
     after: &Projection,
     before: &BTreeSet<DependencyEdge>,
+    include_structural: bool,
 ) -> BTreeMap<RepoPath, Vec<DependencyEdge>> {
     let mut edges = BTreeMap::<RepoPath, Vec<DependencyEdge>>::new();
-    for edge in after.runtime_edges().filter(|edge| !before.contains(*edge)) {
+    for edge in after
+        .cycle_edges(include_structural)
+        .filter(|edge| !before.contains(*edge))
+    {
         edges
             .entry(edge.from.clone())
             .or_default()
@@ -148,6 +159,15 @@ pub(super) fn canonicalize(
                 kind: edge.kind,
             })
             .collect(),
+        structural_use_edges: projection
+            .structural_use_edges
+            .iter()
+            .map(|edge| DependencyEdge {
+                from: canonical_path(&edge.from),
+                to: canonical_path(&edge.to),
+                kind: edge.kind,
+            })
+            .collect(),
         coverage: projection.coverage.clone(),
         resolution_gaps: projection
             .resolution_gaps
@@ -165,14 +185,17 @@ pub(super) fn canonicalize(
     }
 }
 
-fn cyclic_components(projection: &Projection) -> Vec<BTreeSet<RepoPath>> {
-    let runtime_edges = projection.runtime_edges().cloned().collect::<Vec<_>>();
-    let self_edges = runtime_edges
+fn cyclic_components(projection: &Projection, include_structural: bool) -> Vec<BTreeSet<RepoPath>> {
+    let cycle_edges = projection
+        .cycle_edges(include_structural)
+        .cloned()
+        .collect::<Vec<_>>();
+    let self_edges = cycle_edges
         .iter()
         .filter(|edge| edge.from == edge.to)
         .map(|edge| edge.from.clone())
         .collect::<BTreeSet<_>>();
-    components(&projection.nodes, &runtime_edges)
+    components(&projection.nodes, &cycle_edges)
         .into_iter()
         .filter(|component| {
             component.len() > 1 || component.iter().any(|node| self_edges.contains(node))
@@ -423,7 +446,7 @@ mod tests {
             ],
         );
 
-        let cycles = introduced_cycles(&baseline, &after);
+        let cycles = introduced_cycles(&baseline, &after, false);
         assert_eq!(cycles.len(), 2);
         assert_eq!(
             cycles[0].members,
@@ -457,7 +480,7 @@ mod tests {
                 edge("a.ts", "b.ts", EdgeKind::TypeOnly),
             ],
         );
-        assert!(introduced_cycles(&before, &after).is_empty());
+        assert!(introduced_cycles(&before, &after, false).is_empty());
 
         let type_cycle = projection(
             &["x.ts", "y.ts"],
@@ -466,7 +489,7 @@ mod tests {
                 edge("y.ts", "x.ts", EdgeKind::TypeOnly),
             ],
         );
-        assert!(introduced_cycles(&Projection::default(), &type_cycle).is_empty());
+        assert!(introduced_cycles(&Projection::default(), &type_cycle, false).is_empty());
 
         let split = projection(
             &["a.ts", "b.ts"],
@@ -475,7 +498,7 @@ mod tests {
                 edge("b.ts", "b.ts", EdgeKind::Runtime),
             ],
         );
-        assert!(introduced_cycles(&before, &split).is_empty());
+        assert!(introduced_cycles(&before, &split, false).is_empty());
     }
 
     #[test]
@@ -525,7 +548,7 @@ mod tests {
         let continuity = exact_path_continuity(&before_snapshot, &after_snapshot);
         assert_eq!(continuity.get(&path("a.ts")), Some(&path("renamed.ts")));
         let before = canonicalize(&before, &continuity);
-        assert!(introduced_cycles(&before, &after).is_empty());
+        assert!(introduced_cycles(&before, &after, false).is_empty());
     }
 
     #[test]
@@ -568,5 +591,22 @@ mod tests {
             added.into_iter().cloned().collect::<Vec<_>>(),
             vec![path("added.ts")]
         );
+    }
+
+    #[test]
+    fn structural_use_cycles_report_only_when_enabled() {
+        let mut after = projection(
+            &["src/a.rs", "src/b.rs"],
+            vec![
+                edge("src/a.rs", "src/b.rs", EdgeKind::Structural),
+                edge("src/b.rs", "src/a.rs", EdgeKind::Structural),
+            ],
+        );
+        after.structural_use_edges = after.edges.clone();
+        assert!(introduced_cycles(&Projection::default(), &after, false).is_empty());
+        let cycles = introduced_cycles(&Projection::default(), &after, true);
+        assert_eq!(cycles.len(), 1);
+        assert_eq!(cycles[0].member_count, 2);
+        assert_eq!(cycles[0].trigger.kind, EdgeKind::Structural);
     }
 }

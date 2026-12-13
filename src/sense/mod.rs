@@ -3,6 +3,7 @@ pub mod model;
 
 mod dedup;
 mod documentation;
+mod drag;
 mod engine;
 mod export;
 mod graph;

@@ -102,21 +102,27 @@ fn scalar_section(defaults: &Value) -> Value {
 
 fn numeric_bounds(name: &str) -> Option<(usize, usize)> {
     use crate::limits;
-    Some(match name {
-        "maxFileLines" | "maxFunctionLines" | "maxCyclomaticComplexity" => {
-            (0, limits::MAX_SOURCE_BYTES)
-        }
-        "maxLineBytes" => (0, limits::MAX_LINE_BYTES),
-        "maxParameters" => (0, limits::MAX_DEPENDENCY_FACTS_PER_FILE),
-        "maxNesting" => (0, limits::MAX_STRUCTURAL_DEPTH),
-        "importantFanIn" => (1, limits::MAX_FILES),
-        "minimumIdenticalBytes" => (1, limits::MAX_SOURCE_BYTES),
-        "maxDependencyTargets" => (0, limits::MAX_GRAPH_EDGES),
-        "maxEdgeSelectors" | "maxModuleExports" | "maxShapeMembers" => {
-            (0, limits::MAX_INTERFACE_FACTS_PER_FILE)
-        }
-        _ => return None,
-    })
+    const BOUNDS: &[(&str, usize, usize)] = &[
+        ("maxFileLines", 0, limits::MAX_SOURCE_BYTES),
+        ("maxFunctionLines", 0, limits::MAX_SOURCE_BYTES),
+        ("maxCyclomaticComplexity", 0, limits::MAX_SOURCE_BYTES),
+        ("maxLineBytes", 0, limits::MAX_LINE_BYTES),
+        ("maxParameters", 0, limits::MAX_DEPENDENCY_FACTS_PER_FILE),
+        ("maxNesting", 0, limits::MAX_STRUCTURAL_DEPTH),
+        ("importantFanIn", 1, limits::MAX_FILES),
+        ("importantMaxFileLines", 0, limits::MAX_SOURCE_BYTES),
+        ("importantMaxDependencyTargets", 0, limits::MAX_GRAPH_EDGES),
+        ("maxReachableDependents", 0, limits::MAX_FILES),
+        ("minimumIdenticalBytes", 1, limits::MAX_SOURCE_BYTES),
+        ("maxDependencyTargets", 0, limits::MAX_GRAPH_EDGES),
+        ("maxEdgeSelectors", 0, limits::MAX_INTERFACE_FACTS_PER_FILE),
+        ("maxModuleExports", 0, limits::MAX_INTERFACE_FACTS_PER_FILE),
+        ("maxShapeMembers", 0, limits::MAX_INTERFACE_FACTS_PER_FILE),
+    ];
+    BOUNDS
+        .iter()
+        .find(|(key, _, _)| *key == name)
+        .map(|(_, min, max)| (*min, *max))
 }
 
 fn path() -> Value {
