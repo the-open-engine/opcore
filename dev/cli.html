@@ -172,7 +172,7 @@ Options:
       --edges
           Include confirmed after-view dependency edges and graph file paths in JSON only.
           
-          Adds after.filePaths and after.edges ({source, target, kind}), sorted by path and by source, target, kind respectively. Kinds are runtime, typeOnly, or structural. after.filesTruncated and after.edgesTruncated mark output loss; exceeding the 8 MiB assessment bound is incomplete and exits unsuccessfully. With --tree and no --base, exports that immutable tree without a comparison.
+          Adds after.filePaths and after.edges ({source, target, kind}), sorted by path and by source, target, kind respectively. Kinds are `runtime`, `type_only`, or `structural`. after.filesTruncated and after.edgesTruncated mark output loss; exceeding the 8 MiB assessment bound is incomplete and exits unsuccessfully. With --tree and no --base, exports that immutable tree without a comparison.
 
       --advisory
           Report findings without blocking. Incomplete or partial coverage still blocks

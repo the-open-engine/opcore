@@ -42,7 +42,7 @@
 <a href=#32 id=32 data-nosnippet>32</a>                target: edge.to.clone(),
 <a href=#33 id=33 data-nosnippet>33</a>                kind: <span class="kw">match </span>edge.kind {
 <a href=#34 id=34 data-nosnippet>34</a>                    EdgeKind::Runtime =&gt; <span class="string">"runtime"</span>,
-<a href=#35 id=35 data-nosnippet>35</a>                    EdgeKind::TypeOnly =&gt; <span class="string">"typeOnly"</span>,
+<a href=#35 id=35 data-nosnippet>35</a>                    EdgeKind::TypeOnly =&gt; <span class="string">"type_only"</span>,
 <a href=#36 id=36 data-nosnippet>36</a>                    EdgeKind::Structural =&gt; <span class="string">"structural"</span>,
 <a href=#37 id=37 data-nosnippet>37</a>                }
 <a href=#38 id=38 data-nosnippet>38</a>                .into(),
@@ -151,7 +151,7 @@
 <a href=#141 id=141 data-nosnippet>141</a>                .iter()
 <a href=#142 id=142 data-nosnippet>142</a>                .map(|edge| edge.kind.as_str())
 <a href=#143 id=143 data-nosnippet>143</a>                .collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;(),
-<a href=#144 id=144 data-nosnippet>144</a>            [<span class="string">"runtime"</span>, <span class="string">"structural"</span>, <span class="string">"typeOnly"</span>]
+<a href=#144 id=144 data-nosnippet>144</a>            [<span class="string">"runtime"</span>, <span class="string">"structural"</span>, <span class="string">"type_only"</span>]
 <a href=#145 id=145 data-nosnippet>145</a>        );
 <a href=#146 id=146 data-nosnippet>146</a>        <span class="kw">for </span>index <span class="kw">in </span><span class="number">0</span>..<span class="number">2_100 </span>{
 <a href=#147 id=147 data-nosnippet>147</a>            <span class="kw">let </span><span class="kw-2">mut </span>bytes = <span class="macro">format!</span>(<span class="string">"{index:04}"</span>).into_bytes();

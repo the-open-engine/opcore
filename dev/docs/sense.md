@@ -38,7 +38,7 @@ Only path-independent dependency, interface, callable-fingerprint, and token-reg
 
 `opcore sense --edges --json` adds the graph's sorted repository-relative paths as
 `after.filePaths` and its confirmed dependencies as `after.edges`. Each edge has
-`source`, `target`, and `kind`, where `kind` is `runtime`, `typeOnly`, or `structural`.
+`source`, `target`, and `kind`, where `kind` is `runtime`, `type_only`, or `structural`.
 Edges are unique and sorted by source, target, then kind. File paths include isolated
 graph nodes. The existing `after.files` count remains unchanged and may also count
 unsupported files outside the graph's node list.
