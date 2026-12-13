@@ -10,6 +10,10 @@
 //! repository settings for post-edit, pre-commit, or CI.
 //! [`doctor`], [`status`], and [`rules`] provide read-only operational information.
 //!
+//! [`dependency_graph`] returns the confirmed dependency graph of one immutable Git tree
+//! (the data `sense --tree <REF> --edges --json` prints) to a host that links Opcore, without
+//! printing or a subprocess.
+//!
 //! # Provider API
 //!
 //! [`ProviderProfile`] documents every bundled provider, including its prerequisites,
@@ -66,7 +70,10 @@ pub use crate::{
         manifest::{render as render_manifest, render_for as render_provider_manifest},
         server::{serve_stdio, serve_stdio_profile, serve_stdio_profile_at},
     },
-    sense::cli::{SenseArgs, run as run_sense},
+    sense::{
+        cli::{SenseArgs, run as run_sense},
+        library::{DependencyGraph, DependencyGraphEdge, DependencyKind, dependency_graph},
+    },
 };
 
 /// Internal construction surface for integration tests and benchmarks.
