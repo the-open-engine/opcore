@@ -136,6 +136,7 @@
     "api/src/opcore/sense/dedup.rs.html",
     "api/src/opcore/sense/documentation.rs.html",
     "api/src/opcore/sense/engine.rs.html",
+    "api/src/opcore/sense/export.rs.html",
     "api/src/opcore/sense/graph.rs.html",
     "api/src/opcore/sense/hypothesis.rs.html",
     "api/src/opcore/sense/metrics.rs.html",

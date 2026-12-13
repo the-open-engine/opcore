@@ -80,6 +80,9 @@ before committing, including 390px in both themes.
   downloaded October 2, 2026. Their SIL Open Font Licenses are bundled beside them.
   Upstream: [Fraunces](https://github.com/google/fonts/tree/main/ofl/fraunces),
   [Reenie Beanie](https://github.com/google/fonts/tree/main/ofl/reeniebeanie).
+- `assets/fraunces.ttf` is a modified Fraunces SemiBold (OFL): f, j and their ligatures
+  have a plain stem and hook instead of ball terminals. Keep that change when updating
+  the font from upstream.
 
 ## Workflow diagrams
 
