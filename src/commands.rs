@@ -671,6 +671,20 @@ const SENSE_RULES: &[RuleDescriptor] = &[
         "introduced_only",
         Some("sense.importantFanIn"),
     ),
+    rule(
+        "sense.documentation.max_document_lines",
+        "sense",
+        STRUCTURAL,
+        "introduced_only",
+        Some("documentation.maxDocumentLines"),
+    ),
+    rule(
+        "sense.documentation.max_bindings_per_document",
+        "sense",
+        STRUCTURAL,
+        "introduced_only",
+        Some("documentation.maxBindingsPerDocument"),
+    ),
 ];
 
 const fn rule(

@@ -584,6 +584,7 @@ struct DocumentationCaptures {
 
 struct DocumentationEvaluation {
     captures: DocumentationCaptures,
+    before_registry: Option<DocumentationRegistry>,
     after_registry: Option<DocumentationRegistry>,
     policy: DocumentationPolicy,
 }
@@ -611,6 +612,8 @@ fn apply_documentation(
     let policy = DocumentationPolicy {
         important_fan_in: report.effective_policy.important_fan_in,
         important_exports: report.effective_policy.max_module_exports,
+        max_document_lines: report.effective_policy.max_document_lines,
+        max_bindings_per_document: report.effective_policy.max_bindings_per_document,
     };
     if !documentation_needs_evaluation(&report.observations.important_nodes, policy) {
         return DocumentationCaptures::default();
@@ -701,6 +704,7 @@ fn capture_documentation_registry(
     }
     DocumentationRegistryCapture::Ready(DocumentationEvaluation {
         captures,
+        before_registry,
         after_registry,
         policy,
     })
@@ -761,6 +765,7 @@ fn evaluate_documentation_files(
     );
     let result = evaluate_documentation(DocumentationInputs {
         nodes: &report.observations.important_nodes,
+        before_registry: evaluation.before_registry.as_ref(),
         after_registry: evaluation.after_registry.as_ref(),
         documents,
         policy: evaluation.policy,
