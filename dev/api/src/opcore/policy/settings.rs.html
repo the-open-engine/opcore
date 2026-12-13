@@ -221,33 +221,40 @@
 <a href=#211 id=211 data-nosnippet>211</a><span class="attr">#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 <a href=#212 id=212 data-nosnippet>212</a>#[serde(default, deny_unknown_fields, rename_all = <span class="string">"camelCase"</span>)]
 <a href=#213 id=213 data-nosnippet>213</a></span><span class="kw">pub struct </span>WorkflowOverride {
-<a href=#214 id=214 data-nosnippet>214</a>    <span class="kw">pub </span>verify: VerifyOverride,
-<a href=#215 id=215 data-nosnippet>215</a>    <span class="kw">pub </span>sense: SenseOverride,
-<a href=#216 id=216 data-nosnippet>216</a>    <span class="kw">pub </span>targets: TargetOverride,
-<a href=#217 id=217 data-nosnippet>217</a>    <span class="kw">pub </span>providers: ProvidersOverride,
-<a href=#218 id=218 data-nosnippet>218</a>    <span class="kw">pub </span>coverage: CoverageOverride,
-<a href=#219 id=219 data-nosnippet>219</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#220 id=220 data-nosnippet>220</a>    </span><span class="kw">pub </span>native: <span class="prelude-ty">Option</span>&lt;Vec&lt;NativeProvider&gt;&gt;,
-<a href=#221 id=221 data-nosnippet>221</a>}
-<a href=#222 id=222 data-nosnippet>222</a>
-<a href=#223 id=223 data-nosnippet>223</a><span class="attr">#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-<a href=#224 id=224 data-nosnippet>224</a>#[serde(default, deny_unknown_fields, rename_all = <span class="string">"kebab-case"</span>)]
-<a href=#225 id=225 data-nosnippet>225</a></span><span class="kw">pub struct </span>Workflows {
-<a href=#226 id=226 data-nosnippet>226</a>    <span class="kw">pub </span>post_edit: WorkflowOverride,
-<a href=#227 id=227 data-nosnippet>227</a>    <span class="kw">pub </span>pre_commit: WorkflowOverride,
-<a href=#228 id=228 data-nosnippet>228</a>    <span class="kw">pub </span>ci: WorkflowOverride,
-<a href=#229 id=229 data-nosnippet>229</a>}
-<a href=#230 id=230 data-nosnippet>230</a>
-<a href=#231 id=231 data-nosnippet>231</a><span class="kw">impl </span>Workflows {
-<a href=#232 id=232 data-nosnippet>232</a>    <span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>is_empty(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
-<a href=#233 id=233 data-nosnippet>233</a>        <span class="self">self </span>== <span class="kw-2">&amp;</span><span class="self">Self</span>::default()
-<a href=#234 id=234 data-nosnippet>234</a>    }
-<a href=#235 id=235 data-nosnippet>235</a>    <span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">const fn </span>selected(<span class="kw-2">&amp;</span><span class="self">self</span>, workflow: Workflow) -&gt; <span class="kw-2">&amp;</span>WorkflowOverride {
-<a href=#236 id=236 data-nosnippet>236</a>        <span class="kw">match </span>workflow {
-<a href=#237 id=237 data-nosnippet>237</a>            Workflow::PostEdit =&gt; <span class="kw-2">&amp;</span><span class="self">self</span>.post_edit,
-<a href=#238 id=238 data-nosnippet>238</a>            Workflow::PreCommit =&gt; <span class="kw-2">&amp;</span><span class="self">self</span>.pre_commit,
-<a href=#239 id=239 data-nosnippet>239</a>            Workflow::Ci =&gt; <span class="kw-2">&amp;</span><span class="self">self</span>.ci,
-<a href=#240 id=240 data-nosnippet>240</a>        }
-<a href=#241 id=241 data-nosnippet>241</a>    }
-<a href=#242 id=242 data-nosnippet>242</a>}
+<a href=#214 id=214 data-nosnippet>214</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#215 id=215 data-nosnippet>215</a>    </span><span class="kw">pub </span>enabled: <span class="prelude-ty">Option</span>&lt;bool&gt;,
+<a href=#216 id=216 data-nosnippet>216</a>    <span class="kw">pub </span>verify: VerifyOverride,
+<a href=#217 id=217 data-nosnippet>217</a>    <span class="kw">pub </span>sense: SenseOverride,
+<a href=#218 id=218 data-nosnippet>218</a>    <span class="kw">pub </span>targets: TargetOverride,
+<a href=#219 id=219 data-nosnippet>219</a>    <span class="kw">pub </span>providers: ProvidersOverride,
+<a href=#220 id=220 data-nosnippet>220</a>    <span class="kw">pub </span>coverage: CoverageOverride,
+<a href=#221 id=221 data-nosnippet>221</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#222 id=222 data-nosnippet>222</a>    </span><span class="kw">pub </span>native: <span class="prelude-ty">Option</span>&lt;Vec&lt;NativeProvider&gt;&gt;,
+<a href=#223 id=223 data-nosnippet>223</a>}
+<a href=#224 id=224 data-nosnippet>224</a>
+<a href=#225 id=225 data-nosnippet>225</a><span class="attr">#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+<a href=#226 id=226 data-nosnippet>226</a>#[serde(default, deny_unknown_fields, rename_all = <span class="string">"kebab-case"</span>)]
+<a href=#227 id=227 data-nosnippet>227</a></span><span class="kw">pub struct </span>Workflows {
+<a href=#228 id=228 data-nosnippet>228</a>    <span class="kw">pub </span>post_edit: WorkflowOverride,
+<a href=#229 id=229 data-nosnippet>229</a>    <span class="kw">pub </span>pre_commit: WorkflowOverride,
+<a href=#230 id=230 data-nosnippet>230</a>    <span class="kw">pub </span>ci: WorkflowOverride,
+<a href=#231 id=231 data-nosnippet>231</a>}
+<a href=#232 id=232 data-nosnippet>232</a>
+<a href=#233 id=233 data-nosnippet>233</a><span class="kw">impl </span>Workflows {
+<a href=#234 id=234 data-nosnippet>234</a>    <span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>is_empty(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#235 id=235 data-nosnippet>235</a>        <span class="self">self </span>== <span class="kw-2">&amp;</span><span class="self">Self</span>::default()
+<a href=#236 id=236 data-nosnippet>236</a>    }
+<a href=#237 id=237 data-nosnippet>237</a>
+<a href=#238 id=238 data-nosnippet>238</a>    <span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>post_edit_enabled(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#239 id=239 data-nosnippet>239</a>        <span class="self">self</span>.post_edit.enabled.unwrap_or(<span class="bool-val">true</span>)
+<a href=#240 id=240 data-nosnippet>240</a>    }
+<a href=#241 id=241 data-nosnippet>241</a>
+<a href=#242 id=242 data-nosnippet>242</a>    <span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">const fn </span>selected(<span class="kw-2">&amp;</span><span class="self">self</span>, workflow: Workflow) -&gt; <span class="kw-2">&amp;</span>WorkflowOverride {
+<a href=#243 id=243 data-nosnippet>243</a>        <span class="kw">match </span>workflow {
+<a href=#244 id=244 data-nosnippet>244</a>            Workflow::PostEdit =&gt; <span class="kw-2">&amp;</span><span class="self">self</span>.post_edit,
+<a href=#245 id=245 data-nosnippet>245</a>            Workflow::PreCommit =&gt; <span class="kw-2">&amp;</span><span class="self">self</span>.pre_commit,
+<a href=#246 id=246 data-nosnippet>246</a>            Workflow::Ci =&gt; <span class="kw-2">&amp;</span><span class="self">self</span>.ci,
+<a href=#247 id=247 data-nosnippet>247</a>        }
+<a href=#248 id=248 data-nosnippet>248</a>    }
+<a href=#249 id=249 data-nosnippet>249</a>}
 </code></pre></div></section></main></body></html>
