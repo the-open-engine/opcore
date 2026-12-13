@@ -35,10 +35,10 @@ Post-edit permits eight parameters and excludes legacy code. Pre-commit inherits
 | `verify` | `maxFileLines`, `maxLineBytes`, `maxFunctionLines`, `maxParameters`, `maxNesting`, `maxCyclomaticComplexity`. |
 | `sense` | `importantFanIn`, `importantMaxFileLines`, `maxGrowingFileLines`, `maxDirectoryFiles`, `importantMaxDependencyTargets`, `maxReachableDependents`, `blockStructuralCycles`, `blockDirectoryCycles`, `minimumIdenticalBytes`, `maxDependencyTargets`, `maxEdgeSelectors`, `maxModuleExports`, `maxShapeMembers`. |
 | `documentation` | Exact source-to-document `bindings`, plus optional `maxDocumentLines` and `maxBindingsPerDocument` caps (both `0` / disabled by default), shared by every workflow. |
-| `targets` | Literal excluded file and subtree paths. |
+| `targets` | Literal excluded file/subtree paths (`exclude`) and per-subtree Verify threshold `overrides` (`[{ "paths": [...], "verify": {...} }]`, longest matching prefix wins). |
 | `providers` | Project `roots` for `rust-native`, `node-native`, and `python-native`; each defaults to `["."]`. |
 | `native` | Required native providers for pre-commit and CI; defaults to `[]`. |
-| `coverage` | `allowPartial` and `allowNodeBuiltins` acknowledgments for Sense. |
+| `coverage` | `allowPartial`, `allowNodeBuiltins`, and opt-in `blockIntroducedGaps` (blocks newly introduced ambiguous, unresolved, or unsupported dynamic Sense references even when `allowPartial` is enabled). |
 | `workflows` | Overrides for `post-edit`, `pre-commit`, and `ci`; `post-edit` also accepts `enabled` (`true` by default). |
 
 For Python callables, cyclomatic complexity starts at 1 and adds one decision
