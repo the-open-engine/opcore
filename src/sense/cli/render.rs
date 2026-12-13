@@ -45,6 +45,9 @@ pub(super) fn human_output(report: &SenseReport) -> String {
         );
     }
     append_duplicates(&mut output, report);
+    for hint in crate::hooks::remediation::sense_hints(report) {
+        let _ = writeln!(output, "{hint}");
+    }
     append_issues(&mut output, report);
     append_coverage(&mut output, report);
     output
@@ -56,10 +59,20 @@ fn append_interfaces(output: &mut String, report: &SenseReport) {
             .target
             .as_ref()
             .map_or_else(String::new, |target| format!(" toward {target}"));
+        let entity = finding
+            .entity
+            .as_ref()
+            .map_or_else(String::new, |entity| format!(" [{entity}]"));
         let _ = writeln!(
             output,
-            "interface: {} has {} {} (was {}; limit {}){}",
-            finding.path, finding.after, finding.metric, finding.before, finding.limit, target,
+            "interface: {} has {} {} (was {}; limit {}){}{}",
+            finding.path,
+            finding.after,
+            finding.metric,
+            finding.before,
+            finding.limit,
+            target,
+            entity,
         );
     }
 }

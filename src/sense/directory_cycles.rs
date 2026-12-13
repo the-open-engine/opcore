@@ -158,7 +158,7 @@ fn is_eligible_path(path: &RepoPath) -> bool {
     !is_test_like(path) && !is_declaration_path(path)
 }
 
-fn is_declaration_path(path: &RepoPath) -> bool {
+pub(super) fn is_declaration_path(path: &RepoPath) -> bool {
     let Some(text) = path.as_utf8() else {
         return false;
     };

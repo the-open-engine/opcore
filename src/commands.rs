@@ -616,6 +616,20 @@ const SENSE_RULES: &[RuleDescriptor] = &[
         Some("sense.importantMaxFileLines"),
     ),
     rule(
+        "sense.interface.growing_file_lines",
+        "sense",
+        SUPPORTED,
+        "introduced_only",
+        Some("sense.maxGrowingFileLines"),
+    ),
+    rule(
+        "sense.interface.directory_files",
+        "sense",
+        SUPPORTED,
+        "introduced_only",
+        Some("sense.maxDirectoryFiles"),
+    ),
+    rule(
         "sense.interface.reachable_dependents",
         "sense",
         STRUCTURAL,

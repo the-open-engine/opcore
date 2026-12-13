@@ -222,6 +222,14 @@ fn semantic_digest_ignores_formatting_and_exclusions_are_literal_boundaries() {
         0
     );
     assert_eq!(
+        schema()["properties"]["sense"]["properties"]["maxGrowingFileLines"]["default"],
+        0
+    );
+    assert_eq!(
+        schema()["properties"]["sense"]["properties"]["maxDirectoryFiles"]["default"],
+        0
+    );
+    assert_eq!(
         schema()["properties"]["sense"]["properties"]["importantMaxDependencyTargets"]["default"],
         0
     );
@@ -348,6 +356,8 @@ fn rejects_unknown_duplicate_unsafe_and_oversized_policy() {
         r#"{"schemaVersion":1,"verify":{"maxLineBytes":1048577}}"#,
         r#"{"schemaVersion":1,"sense":{"importantFanIn":0}}"#,
         r#"{"schemaVersion":1,"sense":{"importantMaxFileLines":4194305}}"#,
+        r#"{"schemaVersion":1,"sense":{"maxGrowingFileLines":4194305}}"#,
+        r#"{"schemaVersion":1,"sense":{"maxDirectoryFiles":10001}}"#,
         r#"{"schemaVersion":1,"sense":{"importantMaxDependencyTargets":200001}}"#,
         r#"{"schemaVersion":1,"sense":{"maxReachableDependents":10001}}"#,
         r#"{"schemaVersion":1,"sense":{"blockStructuralCycles":"yes"}}"#,

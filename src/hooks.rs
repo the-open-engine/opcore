@@ -23,6 +23,7 @@ use crate::{
 };
 
 mod diagnostics;
+pub(crate) mod remediation;
 
 pub(crate) use diagnostics::diagnose;
 
@@ -217,6 +218,9 @@ fn sense_findings_feedback(report: &SenseReport, findings: usize) -> String {
     if findings > shown {
         feedback.push_str("\nAdditional findings omitted.");
     }
+    for hint in remediation::sense_hints(report) {
+        let _ = write!(feedback, "\n{hint}");
+    }
     if report.status == SenseStatus::Partial {
         let _ = write!(feedback, "\n{}", sense_partial_hint());
     } else {
@@ -353,6 +357,9 @@ fn assessment_feedback(assessment: &Assessment) -> String {
         .count();
     if assessment.diagnostics.len() + reportable_gap_count > shown {
         feedback.push_str("\nAdditional evidence omitted.");
+    }
+    for hint in remediation::verify_hints(&assessment.diagnostics) {
+        let _ = write!(feedback, "\n{hint}");
     }
     feedback.push_str("\nRun `opcore run post-edit --repo . --json` for full evidence.");
     truncate_feedback(feedback)

@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use crate::{limits::MAX_IMPACT_EDGE_VISITS, path::RepoPath, source::snapshot::SourceSnapshot};
 
 use super::{
+    directory_cycles::is_declaration_path,
     metrics::{
         canonical_changed_paths, dependency_fan_in, is_test_like, reverse_adjacency,
         reverse_reachable,
@@ -20,6 +21,8 @@ pub(super) struct DragInputs<'a> {
     pub continuity: &'a BTreeMap<RepoPath, RepoPath>,
     pub important_fan_in: usize,
     pub important_max_file_lines: usize,
+    pub max_growing_file_lines: usize,
+    pub max_directory_files: usize,
     pub important_max_dependency_targets: usize,
     pub max_reachable_dependents: usize,
 }
@@ -30,19 +33,34 @@ pub(super) struct DragResults {
     pub impact_truncated: bool,
 }
 
+impl DragInputs<'_> {
+    const fn has_enabled_gate(&self) -> bool {
+        self.important_max_file_lines > 0
+            || self.max_growing_file_lines > 0
+            || self.max_directory_files > 0
+            || self.important_max_dependency_targets > 0
+            || self.max_reachable_dependents > 0
+    }
+
+    const fn has_hub_gate(&self) -> bool {
+        self.important_max_file_lines > 0 || self.important_max_dependency_targets > 0
+    }
+}
+
 pub(super) fn collect(inputs: DragInputs<'_>) -> DragResults {
-    if inputs.important_max_file_lines == 0
-        && inputs.important_max_dependency_targets == 0
-        && inputs.max_reachable_dependents == 0
-    {
+    if !inputs.has_enabled_gate() {
         return DragResults::default();
     }
     let changed_paths = canonical_changed_paths(inputs.changed_paths, inputs.continuity);
     let mut results = DragResults::default();
-    if !changed_paths.is_empty()
-        && (inputs.important_max_file_lines > 0 || inputs.important_max_dependency_targets > 0)
-    {
+    if !changed_paths.is_empty() && inputs.has_hub_gate() {
         collect_hub_findings(&inputs, &changed_paths, &mut results.findings);
+    }
+    if !changed_paths.is_empty() && inputs.max_growing_file_lines > 0 {
+        collect_growing_file_lines(&inputs, &changed_paths, &mut results.findings);
+    }
+    if inputs.max_directory_files > 0 {
+        collect_directory_files(&inputs, &mut results.findings);
     }
     if inputs.max_reachable_dependents > 0 {
         collect_blast_radius_findings(&inputs, &changed_paths, &mut results);
@@ -86,6 +104,7 @@ fn collect_hub_findings(
                 findings.push(drag_finding(FindingSpec {
                     code: "sense.interface.important_dependency_targets",
                     path,
+                    entity: None,
                     metric: "important_dependency_targets",
                     before: before_count,
                     after: after_count,
@@ -107,6 +126,60 @@ fn check_hub_lines(
     if limit == 0 {
         return;
     }
+    let (before_lines, after_lines) = file_line_counts(inputs, path, prior_path);
+    if after_lines > limit && (after_lines > before_lines || !before_important) {
+        findings.push(drag_finding(FindingSpec {
+            code: "sense.interface.important_file_lines",
+            path,
+            entity: None,
+            metric: "important_file_lines",
+            before: before_lines,
+            after: after_lines,
+            limit,
+        }));
+    }
+}
+
+fn collect_growing_file_lines(
+    inputs: &DragInputs<'_>,
+    changed_paths: &BTreeSet<RepoPath>,
+    findings: &mut Vec<InterfaceFinding>,
+) {
+    let limit = inputs.max_growing_file_lines;
+    let prior_path = inputs
+        .continuity
+        .iter()
+        .map(|(before, after)| (after, before))
+        .collect::<BTreeMap<_, _>>();
+    let hub_flagged = findings
+        .iter()
+        .filter(|finding| finding.code == "sense.interface.important_file_lines")
+        .map(|finding| finding.path.clone())
+        .collect::<BTreeSet<_>>();
+    for path in changed_paths {
+        if !eligible_node(inputs.after, path) || hub_flagged.contains(path) {
+            continue;
+        }
+        let (before_lines, after_lines) = file_line_counts(inputs, path, &prior_path);
+        if after_lines > limit && after_lines > before_lines {
+            findings.push(drag_finding(FindingSpec {
+                code: "sense.interface.growing_file_lines",
+                path,
+                entity: None,
+                metric: "growing_file_lines",
+                before: before_lines,
+                after: after_lines,
+                limit,
+            }));
+        }
+    }
+}
+
+fn file_line_counts(
+    inputs: &DragInputs<'_>,
+    path: &RepoPath,
+    prior_path: &BTreeMap<&RepoPath, &RepoPath>,
+) -> (usize, usize) {
     let before_key = prior_path.get(path).copied().unwrap_or(path);
     let before_lines = inputs
         .before_snapshot
@@ -116,16 +189,68 @@ fn check_hub_lines(
         .after_snapshot
         .read(path)
         .map_or(0, |file| count_lines(&file.bytes));
-    if after_lines > limit && (after_lines > before_lines || !before_important) {
+    (before_lines, after_lines)
+}
+
+fn collect_directory_files(inputs: &DragInputs<'_>, findings: &mut Vec<InterfaceFinding>) {
+    let limit = inputs.max_directory_files;
+    let (before_dirs, before_root) = count_directory_files(inputs.before_snapshot);
+    let (after_dirs, after_root) = count_directory_files(inputs.after_snapshot);
+    for (directory, after_count) in after_dirs {
+        let before_count = before_dirs.get(&directory).copied().unwrap_or(0);
+        if after_count > limit && after_count > before_count {
+            findings.push(drag_finding(FindingSpec {
+                code: "sense.interface.directory_files",
+                path: &directory,
+                entity: None,
+                metric: "directory_files",
+                before: before_count,
+                after: after_count,
+                limit,
+            }));
+        }
+    }
+    if after_root.len() > limit
+        && after_root.len() > before_root.len()
+        && let Some(path) = after_root
+            .difference(&before_root)
+            .next()
+            .or_else(|| after_root.iter().next())
+    {
         findings.push(drag_finding(FindingSpec {
-            code: "sense.interface.important_file_lines",
+            code: "sense.interface.directory_files",
             path,
-            metric: "important_file_lines",
-            before: before_lines,
-            after: after_lines,
+            entity: Some("."),
+            metric: "directory_files",
+            before: before_root.len(),
+            after: after_root.len(),
             limit,
         }));
     }
+}
+
+fn count_directory_files(
+    snapshot: &SourceSnapshot,
+) -> (BTreeMap<RepoPath, usize>, BTreeSet<RepoPath>) {
+    let mut dirs = BTreeMap::<RepoPath, usize>::new();
+    let mut root = BTreeSet::<RepoPath>::new();
+    for file in snapshot.files() {
+        if is_test_like(&file.path) || is_declaration_path(&file.path) {
+            continue;
+        }
+        if let Some(directory) = parent_directory(&file.path) {
+            *dirs.entry(directory).or_default() += 1;
+        } else {
+            root.insert(file.path.clone());
+        }
+    }
+    (dirs, root)
+}
+
+fn parent_directory(path: &RepoPath) -> Option<RepoPath> {
+    let bytes = path.as_bytes();
+    let slash = bytes.iter().rposition(|byte| *byte == b'/')?;
+    RepoPath::new(bytes[..slash].to_vec()).ok()
 }
 
 fn collect_blast_radius_findings(
@@ -155,6 +280,7 @@ fn collect_blast_radius_findings(
             results.findings.push(drag_finding(FindingSpec {
                 code: "sense.interface.reachable_dependents",
                 path: &path,
+                entity: None,
                 metric: "confirmed_reachable_dependents",
                 before: before_set.len(),
                 after: after_set.len(),
@@ -296,6 +422,7 @@ pub(super) fn count_lines(bytes: &[u8]) -> usize {
 struct FindingSpec<'a> {
     code: &'a str,
     path: &'a RepoPath,
+    entity: Option<&'a str>,
     metric: &'a str,
     before: usize,
     after: usize,
@@ -307,7 +434,7 @@ fn drag_finding(spec: FindingSpec<'_>) -> InterfaceFinding {
         code: spec.code.into(),
         path: spec.path.clone(),
         target: None,
-        entity: None,
+        entity: spec.entity.map(Into::into),
         metric: spec.metric.into(),
         before: spec.before,
         after: spec.after,
@@ -386,6 +513,8 @@ mod tests {
             continuity: &BTreeMap::new(),
             important_fan_in: 2,
             important_max_file_lines: 4,
+            max_growing_file_lines: 0,
+            max_directory_files: 0,
             important_max_dependency_targets: 0,
             max_reachable_dependents: 0,
         });

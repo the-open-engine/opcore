@@ -179,6 +179,7 @@ override_fields!(#[expect(clippy::struct_field_names, reason = "threshold fields
 });
 override_fields!(SenseOverride, SensePolicy, {
     important_fan_in: usize, important_max_file_lines: usize,
+    max_growing_file_lines: usize, max_directory_files: usize,
     important_max_dependency_targets: usize, max_reachable_dependents: usize,
     block_structural_cycles: bool, block_directory_cycles: bool,
     minimum_identical_bytes: usize, max_dependency_targets: usize,

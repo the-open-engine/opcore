@@ -182,6 +182,10 @@ pub struct EffectiveSensePolicy {
     #[serde(default)]
     pub important_max_file_lines: usize,
     #[serde(default)]
+    pub max_growing_file_lines: usize,
+    #[serde(default)]
+    pub max_directory_files: usize,
+    #[serde(default)]
     pub important_max_dependency_targets: usize,
     #[serde(default)]
     pub max_reachable_dependents: usize,
