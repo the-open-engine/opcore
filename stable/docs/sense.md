@@ -98,7 +98,7 @@ For each changed importer, count unique confirmed local targets before and after
 
 Impact is reverse reachability in the after graph for present files and the before graph for deleted files. It reports confirmed direct dependents and confirmed reachable dependents (including direct dependents), plus a bounded, sorted path sample. Counts describe only confirmed edges; coverage states where the resolver deliberately lacks edges. A request-wide traversal bound prevents changed-file count times graph-size behavior; affected counts are explicitly labeled lower bounds and the report becomes `partial`.
 
-Changed files at or above the displayed direct-fan-in threshold are called high-impact changes. The observation suggests reviewing dependents, tests, and documentation as applicable; it does not claim documentation is missing or required.
+Changed files at or above the displayed direct-fan-in threshold are called high-impact changes. By default, reverse impact and high-impact changes are observations; opt-in `sense.importantMaxFileLines`, `sense.importantMaxDependencyTargets`, and `sense.maxReachableDependents` (all `0` / disabled by default) enforce introduced-only size, fan-out, and transitive blast-radius caps on non-test, non-declaration modules. Opt-in `sense.blockStructuralCycles` (`false` by default) additionally blocks newly introduced Rust `use` dependency cycles while ignoring parent-child `mod` declarations.
 
 ### Exact duplication
 

@@ -42,13 +42,13 @@
 <p>Post-edit permits eight parameters and excludes legacy code. Pre-commit inherits the five-parameter limit and checks the selected TypeScript project too. CI also includes generated code.</p>
 <div><table><thead><tr><th>Section</th><th>Settings</th></tr></thead><tbody>
 <tr><td><code>verify</code></td><td><code>maxFileLines</code>, <code>maxLineBytes</code>, <code>maxFunctionLines</code>, <code>maxParameters</code>, <code>maxNesting</code>, <code>maxCyclomaticComplexity</code>.</td></tr>
-<tr><td><code>sense</code></td><td><code>importantFanIn</code>, <code>minimumIdenticalBytes</code>, <code>maxDependencyTargets</code>, <code>maxEdgeSelectors</code>, <code>maxModuleExports</code>, <code>maxShapeMembers</code>.</td></tr>
+<tr><td><code>sense</code></td><td><code>importantFanIn</code>, <code>importantMaxFileLines</code>, <code>importantMaxDependencyTargets</code>, <code>maxReachableDependents</code>, <code>blockStructuralCycles</code>, <code>minimumIdenticalBytes</code>, <code>maxDependencyTargets</code>, <code>maxEdgeSelectors</code>, <code>maxModuleExports</code>, <code>maxShapeMembers</code>.</td></tr>
 <tr><td><code>documentation</code></td><td>Exact source-to-document <code>bindings</code>, shared by every workflow.</td></tr>
 <tr><td><code>targets</code></td><td>Literal excluded file and subtree paths.</td></tr>
 <tr><td><code>providers</code></td><td>Project <code>roots</code> for <code>rust-native</code>, <code>node-native</code>, and <code>python-native</code>; each defaults to <code>["."]</code>.</td></tr>
 <tr><td><code>native</code></td><td>Required native providers for pre-commit and CI; defaults to <code>[]</code>.</td></tr>
 <tr><td><code>coverage</code></td><td><code>allowPartial</code> and <code>allowNodeBuiltins</code> acknowledgments for Sense.</td></tr>
-<tr><td><code>workflows</code></td><td>Overrides for <code>post-edit</code>, <code>pre-commit</code>, and <code>ci</code>.</td></tr>
+<tr><td><code>workflows</code></td><td>Overrides for <code>post-edit</code>, <code>pre-commit</code>, and <code>ci</code>; <code>post-edit</code> also accepts <code>enabled</code> (<code>true</code> by default).</td></tr>
 </tbody></table>
 </div>
 <p>For Python callables, cyclomatic complexity starts at 1 and adds one decision
@@ -64,6 +64,14 @@ opcore doctor --workflow pre-commit</code></pre></div>
 <h2 id="workflow-overrides"><a class="doc-anchor" href="#workflow-overrides">§</a>Workflow overrides</h2>
 <p>Resolution is built-in defaults, then repository settings, then the selected workflow, then explicitly supplied CLI options. Objects merge by their defined fields; scalar values and arrays replace inherited values. Omission inherits, and <code>[]</code> clears a list. Workflows inherit directly from repository settings and cannot inherit another workflow.</p>
 <p>Workflows may override <code>verify</code>, <code>sense</code>, <code>targets</code>, <code>providers</code>, <code>native</code>, and <code>coverage</code>. Documentation ownership remains repository-wide. Configuration cannot select executable commands, grant native execution permission, or change hard resource limits. Post-edit always uses Fast Verify and Sense; selecting native providers inside <code>workflows.post-edit</code> is invalid.</p>
+<p>Set <code>workflows.post-edit.enabled</code> to <code>false</code> to opt a repository out of automatic post-edit hooks and <code>opcore run post-edit</code> while keeping <code>pre-commit</code> and <code>ci</code> active:</p>
+<div class="example-wrap"><pre class="language-json"><code>{
+  &quot;schemaVersion&quot;: 1,
+  &quot;workflows&quot;: {
+    &quot;post-edit&quot;: { &quot;enabled&quot;: false }
+  }
+}</code></pre></div>
+<p>When <code>workflows.post-edit.enabled</code> is <code>false</code>, <code>opcore agent-gate</code> exits <code>0</code> with no output and <code>opcore run post-edit</code> reports <code>disabled</code> without reading source or creating cache state. <code>enabled</code> applies only to <code>workflows.post-edit</code>; <code>pre-commit</code>, <code>ci</code>, and explicit <code>check</code> or <code>sense</code> commands still run normally.</p>
 <p><code>status --workflow &lt;name&gt;</code> reports the effective settings and their origins. Use <code>check --workflow &lt;name&gt;</code> or <code>sense --workflow &lt;name&gt;</code> to run one evaluator with those settings; their source-selection flags retain their normal meaning. <code>run &lt;name&gt;</code> selects the workflow’s complete sequence and Git view.</p>
 <p>Pre-commit and CI require complete Sense coverage by default. Post-edit allows partial Sense coverage by default; explicit repository or workflow coverage settings override that default. Set <code>coverage.allowPartial</code> only after reviewing the reported gaps. <code>coverage.allowNodeBuiltins</code> accepts only known explicit <code>node:</code> built-ins; unknown names and unresolved packages still require attention. Neither setting accepts incomplete evaluation.</p>
 <h2 id="select-targets"><a class="doc-anchor" href="#select-targets">§</a>Select targets</h2>
@@ -97,7 +105,7 @@ opcore doctor --workflow pre-commit</code></pre></div>
   ]
 }</code></pre></div><div class="example-wrap"><pre class="language-sh"><code>opcore sense --hypothetical proposed-changes.json --json</code></pre></div>
 <p>Use <code>--hypothetical -</code> to read stdin. Writes contain complete UTF-8 contents, including the final newline; deletes have no <code>content</code>. Each path must be unique and normalized. The request may change supported source, relevant <code>go.mod</code> files, documents, and <code>documentation.bindings</code> in the configuration. Other configuration settings must remain unchanged. This mode cannot combine with staged or committed selection; hypothetical Verify uses <a href="../asp/README.html">ASP</a>.</p>
-<p class="page-updated">Last updated <time datetime="2026-09-25">25 September 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="getting-started.html"><span>Previous</span>Installation and first check</a><a href="providers.html"><span>Next</span>Providers</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+<p class="page-updated">Last updated <time datetime="2026-12-13">13 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="getting-started.html"><span>Previous</span>Installation and first check</a><a href="providers.html"><span>Next</span>Providers</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#one-repository-file" title="One repository file">One repository file</a><ul></ul></li>
 <li><a href="#workflow-overrides" title="Workflow overrides">Workflow overrides</a><ul></ul></li>
 <li><a href="#select-targets" title="Select targets">Select targets</a><ul></ul></li>
