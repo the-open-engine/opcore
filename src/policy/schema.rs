@@ -121,6 +121,8 @@ fn numeric_bounds(name: &str) -> Option<(usize, usize)> {
         ("maxNesting", 0, limits::MAX_STRUCTURAL_DEPTH),
         ("importantFanIn", 1, limits::MAX_FILES),
         ("importantMaxFileLines", 0, limits::MAX_SOURCE_BYTES),
+        ("maxGrowingFileLines", 0, limits::MAX_SOURCE_BYTES),
+        ("maxDirectoryFiles", 0, limits::MAX_FILES),
         ("importantMaxDependencyTargets", 0, limits::MAX_GRAPH_EDGES),
         ("maxReachableDependents", 0, limits::MAX_FILES),
         ("minimumIdenticalBytes", 1, limits::MAX_SOURCE_BYTES),

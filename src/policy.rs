@@ -113,6 +113,8 @@ pub struct SensePolicy {
     pub block_directory_cycles: bool,
     pub important_fan_in: usize,
     pub important_max_file_lines: usize,
+    pub max_growing_file_lines: usize,
+    pub max_directory_files: usize,
     pub important_max_dependency_targets: usize,
     pub max_reachable_dependents: usize,
     pub max_dependency_targets: usize,
@@ -128,6 +130,8 @@ impl Default for SensePolicy {
         Self {
             important_fan_in: defaults.high_impact_threshold,
             important_max_file_lines: defaults.important_max_file_lines,
+            max_growing_file_lines: defaults.max_growing_file_lines,
+            max_directory_files: defaults.max_directory_files,
             important_max_dependency_targets: defaults.important_max_dependency_targets,
             max_reachable_dependents: defaults.max_reachable_dependents,
             block_structural_cycles: defaults.block_structural_cycles,
@@ -149,6 +153,8 @@ impl Policy {
             limits: self.verify,
             high_impact_threshold: self.sense.important_fan_in,
             important_max_file_lines: self.sense.important_max_file_lines,
+            max_growing_file_lines: self.sense.max_growing_file_lines,
+            max_directory_files: self.sense.max_directory_files,
             important_max_dependency_targets: self.sense.important_max_dependency_targets,
             max_reachable_dependents: self.sense.max_reachable_dependents,
             block_structural_cycles: self.sense.block_structural_cycles,
@@ -220,6 +226,14 @@ impl Policy {
         ensure!(
             self.sense.important_max_file_lines <= MAX_SOURCE_BYTES,
             "sense.importantMaxFileLines exceeds the source line bound"
+        );
+        ensure!(
+            self.sense.max_growing_file_lines <= MAX_SOURCE_BYTES,
+            "sense.maxGrowingFileLines exceeds the source line bound"
+        );
+        ensure!(
+            self.sense.max_directory_files <= MAX_FILES,
+            "sense.maxDirectoryFiles exceeds the file safety bound"
         );
         ensure!(
             self.sense.important_max_dependency_targets <= MAX_GRAPH_EDGES,

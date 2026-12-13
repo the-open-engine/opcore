@@ -442,3 +442,115 @@ fn documentation_caps_block_introduced_doc_growth_and_excess_bindings() {
     assert!(ok, "{report:#}");
     assert_eq!(report["documentationCoverage"]["evaluated"], false);
 }
+
+#[test]
+fn max_growing_file_lines_blocks_growth_and_deduplicates_with_hub_lines() {
+    let fx = RepositoryFixture::new(&[
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"sense":{"importantFanIn":2,"importantMaxFileLines":4,"maxGrowingFileLines":4},"documentation":{"bindings":[{"source":"src/hub.ts","document":"docs/hub.md"}]}}"#,
+        ),
+        ("docs/hub.md", "# Hub\n"),
+        (
+            "src/big.ts",
+            "export const a = 1;\nexport const b = 2;\nexport const c = 3;\nexport const d = 4;\nexport const e = 5;\n",
+        ),
+        ("src/hub.ts", "export const h = 1;\n"),
+        (
+            "src/c1.ts",
+            "import { h } from './hub';\nexport const c1 = h;\n",
+        ),
+        (
+            "src/c2.ts",
+            "import { h } from './hub';\nexport const c2 = h;\n",
+        ),
+    ]);
+
+    // Same-length edit on an existing 5-line file above the 4-line no-growth cap passes.
+    fx.write(
+        "src/big.ts",
+        "export const a = 10;\nexport const b = 2;\nexport const c = 3;\nexport const d = 4;\nexport const e = 5;\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+    assert_eq!(report["effectivePolicy"]["maxGrowingFileLines"], 4);
+
+    // Growing src/big.ts from 5 -> 6 lines blocks.
+    fx.write(
+        "src/big.ts",
+        "export const a = 10;\nexport const b = 2;\nexport const c = 3;\nexport const d = 4;\nexport const e = 5;\nexport const f = 6;\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(!ok);
+    assert_drag_finding(
+        &report,
+        "sense.interface.growing_file_lines",
+        "src/big.ts",
+        (5, 6, 4),
+    );
+
+    // Restoring src/big.ts and growing a hub emits only important_file_lines (no duplicate).
+    fx.write(
+        "src/big.ts",
+        "export const a = 1;\nexport const b = 2;\nexport const c = 3;\nexport const d = 4;\nexport const e = 5;\n",
+    );
+    fx.write(
+        "src/hub.ts",
+        "export const h = 1;\nconst l2 = 2;\nconst l3 = 3;\nconst l4 = 4;\nconst l5 = 5;\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(!ok);
+    let findings = report["interfaceFindings"].as_array().unwrap();
+    assert_eq!(findings.len(), 1, "{report:#}");
+    assert_drag_finding(
+        &report,
+        "sense.interface.important_file_lines",
+        "src/hub.ts",
+        (1, 5, 4),
+    );
+}
+
+#[test]
+fn max_directory_files_blocks_flat_growth_and_respects_baseline_and_moves() {
+    let fx = RepositoryFixture::new(&[
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"sense":{"maxDirectoryFiles":2}}"#,
+        ),
+        ("src/a.ts", "export const a = 1;\n"),
+        ("src/b.ts", "export const b = 2;\n"),
+        ("src/c.ts", "export const c = 3;\n"),
+        ("src/other/x.ts", "export const x = 1;\n"),
+    ]);
+
+    // Editing an existing file in baseline over-limit dir `src` (3 files > limit 2) stays clean.
+    fx.write("src/a.ts", "export const a = 2;\n");
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+    assert_eq!(report["effectivePolicy"]["maxDirectoryFiles"], 2);
+
+    // Adding a test file or declaration file in `src` does not trip maxDirectoryFiles.
+    fx.write("src/a.test.ts", "export const t = 1;\n");
+    fx.write("src/types.d.ts", "export type T = number;\n");
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+
+    // Adding a new production source file into `src` (3 -> 4, limit 2) blocks.
+    fx.write("src/d.ts", "export const d = 4;\n");
+    let (ok, report) = run_sense(&fx);
+    assert!(!ok);
+    assert_drag_finding(&report, "sense.interface.directory_files", "src", (3, 4, 2));
+
+    // Moving src/d.ts into a fresh subdirectory passes (src stays at 3, src/sub goes 0 -> 1).
+    std::fs::remove_file(fx.repo().join("src/d.ts")).unwrap();
+    fx.write("src/sub/d.ts", "export const d = 4;\n");
+    let (ok, report) = run_sense(&fx);
+    assert!(ok, "{report:#}");
+
+    // Exact-content move from src/other/x.ts into already-full `src` (3 -> 4) still blocks.
+    std::fs::remove_file(fx.repo().join("src/other/x.ts")).unwrap();
+    fx.write("src/x.ts", "export const x = 1;\n");
+    let (ok, report) = run_sense(&fx);
+    assert!(!ok);
+    assert_drag_finding(&report, "sense.interface.directory_files", "src", (3, 4, 2));
+}

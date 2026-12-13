@@ -482,6 +482,9 @@ pub(crate) fn render_human(assessment: &Assessment) -> String {
             diagnostic.path, diagnostic.rule_id, diagnostic.message
         );
     }
+    for hint in crate::hooks::remediation::verify_hints(&assessment.diagnostics) {
+        let _ = writeln!(output, "{hint}");
+    }
     for item in &assessment.coverage.gaps {
         if item.status == CoverageStatus::Unsupported {
             let _ = writeln!(

@@ -545,3 +545,44 @@ fn post_write_gate_blocks_on_introduced_directory_cycle_when_enabled() {
     assert!(feedback.contains("src/layers -> src/hud"));
     assert!(feedback.contains("src/layers/layer.ts"));
 }
+
+#[test]
+fn post_write_gate_includes_headroom_remediation_hints_on_blocks() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    fs::write(
+        repo.join(".opcore.json"),
+        r#"{"schemaVersion":1,"verify":{"maxFileLines":10,"maxFunctionLines":10},"sense":{"maxGrowingFileLines":5,"maxDirectoryFiles":2}}"#,
+    )
+    .unwrap();
+    fs::write(repo.join("src/a.ts"), numbered_exports(6)).unwrap();
+    fs::write(repo.join("src/b.ts"), "export const second = 2;\n").unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-qm", "configured baseline"]);
+
+    // Exceeding Verify maxFileLines emits explicit headroom cut guidance.
+    fs::write(repo.join("src/a.ts"), numbered_exports(12)).unwrap();
+    let verify_feedback = blocking_feedback(&repo, &cache);
+    assert!(verify_feedback.contains("hygiene.max-file-lines"));
+    assert!(verify_feedback.contains("aim for <= 8"));
+    assert!(verify_feedback.contains("do not trim blank lines"));
+
+    // Staying under Verify maxFileLines (10) while growing past Sense no-growth cap (5) + directory cap (2).
+    fs::write(repo.join("src/a.ts"), numbered_exports(7)).unwrap();
+    fs::write(repo.join("src/c.ts"), "export const third = 3;\n").unwrap();
+    let sense_feedback = blocking_feedback(&repo, &cache);
+    assert!(sense_feedback.contains("sense.interface.growing_file_lines"));
+    assert!(sense_feedback.contains("sense.interface.directory_files"));
+    assert!(sense_feedback.contains("aim for <= 4"));
+    assert!(sense_feedback.contains("cohesive subdirectories"));
+}
+
+fn numbered_exports(count: usize) -> String {
+    use std::fmt::Write as _;
+
+    let mut source = String::new();
+    for n in 1..=count {
+        let _ = writeln!(source, "export const l{n} = {n};");
+    }
+    source
+}
