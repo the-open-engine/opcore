@@ -131,3 +131,43 @@ fn empty_graph_is_explicit_and_human_output_ignores_edges_flag() {
         human(&["--edges"]).lines().skip(1).collect::<Vec<_>>()
     );
 }
+
+#[test]
+fn typescript_emitted_javascript_specifiers_resolve_to_sources_unless_javascript_exists() {
+    let fixture = RepositoryFixture::new(&[
+        (
+            "src/main.ts",
+            "import { a } from './a.js';\nimport { b } from './both.js';\nimport type { V } from './view.jsx';\nimport { m } from './esm.mjs';\nimport { c } from './common.cjs';\nimport { d } from './dir/index.js';\nexport const all = [a, b, m, c, d] as V[];\n",
+        ),
+        ("src/a.ts", "export const a = 1;\n"),
+        ("src/both.ts", "export const b = 2;\n"),
+        ("src/both.js", "export const b = 3;\n"),
+        ("src/view.tsx", "export type V = unknown;\n"),
+        ("src/esm.mts", "export const m = 4;\n"),
+        ("src/common.cts", "export const c = 5;\n"),
+        ("src/dir/index.ts", "export const d = 6;\n"),
+    ]);
+    let report = run(&fixture, &["--edges", "--json", "--allow-partial"]);
+    assert_graph(
+        &report,
+        &[
+            "src/a.ts",
+            "src/both.js",
+            "src/both.ts",
+            "src/common.cts",
+            "src/dir/index.ts",
+            "src/esm.mts",
+            "src/main.ts",
+            "src/view.tsx",
+        ],
+        &json!([
+            {"source": "src/main.ts", "target": "src/a.ts", "kind": "runtime"},
+            {"source": "src/main.ts", "target": "src/both.js", "kind": "runtime"},
+            {"source": "src/main.ts", "target": "src/common.cts", "kind": "runtime"},
+            {"source": "src/main.ts", "target": "src/dir/index.ts", "kind": "runtime"},
+            {"source": "src/main.ts", "target": "src/esm.mts", "kind": "runtime"},
+            {"source": "src/main.ts", "target": "src/view.tsx", "kind": "type_only"},
+        ]),
+    );
+    assert_eq!(report["after"]["coverage"]["unresolvedReferences"], 0);
+}
