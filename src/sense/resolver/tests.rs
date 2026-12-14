@@ -177,69 +177,85 @@ fn edge(from: &str, to: &str, kind: EdgeKind) -> DependencyEdge {
     }
 }
 
+type NodeImports<'a> = &'a [(&'a str, &'a [(DependencyReferenceKind, &'a str)])];
+
+fn project_node_specifiers(paths: &[&str], imports: NodeImports<'_>) -> Projection {
+    let files = paths
+        .iter()
+        .map(|path| {
+            let language = if strip_language_suffix(path, Language::JavaScript).is_some() {
+                Language::JavaScript
+            } else {
+                Language::TypeScript
+            };
+            source(path, language)
+        })
+        .collect::<Vec<_>>();
+    let parser_options = serde_json::to_vec(&RuleLimits::default()).unwrap();
+    let dependencies = imports
+        .iter()
+        .map(|(importer, references)| {
+            let references = references
+                .iter()
+                .map(|(kind, specifier)| dependency(*kind, specifier, 0))
+                .collect();
+            (*importer, references)
+        })
+        .collect::<Vec<_>>();
+    let facts = facts_for(&files, &dependencies, &parser_options);
+    project(&SourceSnapshot::new(files), &facts, &parser_options)
+}
+
 #[test]
 fn resolves_emitted_javascript_specifiers_to_typescript_sources() {
-    let files = vec![
-        source("src/importer.ts", Language::TypeScript),
-        source("src/plain.ts", Language::TypeScript),
-        source("src/view.tsx", Language::TypeScript),
-        source("src/jsx-view.tsx", Language::TypeScript),
-        source("src/esm.mts", Language::TypeScript),
-        source("src/common.cts", Language::TypeScript),
-        source("src/types.d.ts", Language::TypeScript),
-        source("src/module-types.d.mts", Language::TypeScript),
-        source("src/dir/index.ts", Language::TypeScript),
-        source("src/Upper.ts", Language::TypeScript),
-        source("src/legacy.js", Language::JavaScript),
-        source("src/caller.js", Language::JavaScript),
-    ];
-    let parser_options = serde_json::to_vec(&RuleLimits::default()).unwrap();
-    let facts = facts_for(
-        &files,
+    use DependencyReferenceKind::{NodeRuntime as Runtime, NodeType as Type};
+    let projection = project_node_specifiers(
+        &[
+            "src/importer.ts",
+            "src/plain.ts",
+            "src/view.tsx",
+            "src/jsx-view.tsx",
+            "src/esm.mts",
+            "src/common.cts",
+            "src/types.d.ts",
+            "src/module-types.d.mts",
+            "src/dir/index.ts",
+            "src/Upper.ts",
+            "src/legacy.js",
+            "src/caller.js",
+        ],
         &[
             (
                 "src/importer.ts",
-                vec![
-                    dependency(DependencyReferenceKind::NodeRuntime, "./plain.js", 0),
-                    dependency(DependencyReferenceKind::NodeRuntime, "./view.js", 0),
-                    dependency(DependencyReferenceKind::NodeRuntime, "./jsx-view.jsx", 0),
-                    dependency(DependencyReferenceKind::NodeRuntime, "./esm.mjs", 0),
-                    dependency(DependencyReferenceKind::NodeRuntime, "./common.cjs", 0),
-                    dependency(DependencyReferenceKind::NodeType, "./types.js", 0),
-                    dependency(DependencyReferenceKind::NodeType, "./module-types.mjs", 0),
-                    dependency(DependencyReferenceKind::NodeRuntime, "./dir/index.js", 0),
-                    dependency(DependencyReferenceKind::NodeRuntime, "./Upper.JS", 0),
-                    dependency(DependencyReferenceKind::NodeRuntime, "./legacy.js", 0),
+                &[
+                    (Runtime, "./plain.js"),
+                    (Runtime, "./view.js"),
+                    (Runtime, "./jsx-view.jsx"),
+                    (Runtime, "./esm.mjs"),
+                    (Runtime, "./common.cjs"),
+                    (Type, "./types.js"),
+                    (Type, "./module-types.mjs"),
+                    (Runtime, "./dir/index.js"),
+                    (Runtime, "./Upper.JS"),
+                    (Runtime, "./legacy.js"),
                 ],
             ),
-            (
-                "src/caller.js",
-                vec![dependency(
-                    DependencyReferenceKind::NodeRuntime,
-                    "./plain.js",
-                    0,
-                )],
-            ),
+            ("src/caller.js", &[(Runtime, "./plain.js")]),
         ],
-        &parser_options,
     );
-    let projection = project(&SourceSnapshot::new(files), &facts, &parser_options);
 
+    let importer = "src/importer.ts";
     let expected = [
-        edge("src/importer.ts", "src/plain.ts", EdgeKind::Runtime),
-        edge("src/importer.ts", "src/view.tsx", EdgeKind::Runtime),
-        edge("src/importer.ts", "src/jsx-view.tsx", EdgeKind::Runtime),
-        edge("src/importer.ts", "src/esm.mts", EdgeKind::Runtime),
-        edge("src/importer.ts", "src/common.cts", EdgeKind::Runtime),
-        edge("src/importer.ts", "src/types.d.ts", EdgeKind::TypeOnly),
-        edge(
-            "src/importer.ts",
-            "src/module-types.d.mts",
-            EdgeKind::TypeOnly,
-        ),
-        edge("src/importer.ts", "src/dir/index.ts", EdgeKind::Runtime),
-        edge("src/importer.ts", "src/Upper.ts", EdgeKind::Runtime),
-        edge("src/importer.ts", "src/legacy.js", EdgeKind::Runtime),
+        edge(importer, "src/plain.ts", EdgeKind::Runtime),
+        edge(importer, "src/view.tsx", EdgeKind::Runtime),
+        edge(importer, "src/jsx-view.tsx", EdgeKind::Runtime),
+        edge(importer, "src/esm.mts", EdgeKind::Runtime),
+        edge(importer, "src/common.cts", EdgeKind::Runtime),
+        edge(importer, "src/types.d.ts", EdgeKind::TypeOnly),
+        edge(importer, "src/module-types.d.mts", EdgeKind::TypeOnly),
+        edge(importer, "src/dir/index.ts", EdgeKind::Runtime),
+        edge(importer, "src/Upper.ts", EdgeKind::Runtime),
+        edge(importer, "src/legacy.js", EdgeKind::Runtime),
         edge("src/caller.js", "src/plain.ts", EdgeKind::Runtime),
     ];
     assert_eq!(projection.edges.len(), expected.len());
@@ -252,36 +268,33 @@ fn resolves_emitted_javascript_specifiers_to_typescript_sources() {
 
 #[test]
 fn existing_javascript_wins_and_typescript_source_collisions_stay_ambiguous() {
-    let files = vec![
-        source("src/importer.ts", Language::TypeScript),
-        source("src/both.js", Language::JavaScript),
-        source("src/both.ts", Language::TypeScript),
-        source("src/split.ts", Language::TypeScript),
-        source("src/split.tsx", Language::TypeScript),
-        source("src/declared.ts", Language::TypeScript),
-        source("src/declared.d.ts", Language::TypeScript),
-        source("src/dir/index.ts", Language::TypeScript),
-        source("src/wrong.mts", Language::TypeScript),
-        source("src/plain.ts", Language::TypeScript),
-    ];
-    let parser_options = serde_json::to_vec(&RuleLimits::default()).unwrap();
-    let facts = facts_for(
-        &files,
+    use DependencyReferenceKind::NodeRuntime as Runtime;
+    let projection = project_node_specifiers(
+        &[
+            "src/importer.ts",
+            "src/both.js",
+            "src/both.ts",
+            "src/split.ts",
+            "src/split.tsx",
+            "src/declared.ts",
+            "src/declared.d.ts",
+            "src/dir/index.ts",
+            "src/wrong.mts",
+            "src/plain.ts",
+        ],
         &[(
             "src/importer.ts",
-            vec![
-                dependency(DependencyReferenceKind::NodeRuntime, "./both.js", 0),
-                dependency(DependencyReferenceKind::NodeRuntime, "./split.js", 0),
-                dependency(DependencyReferenceKind::NodeRuntime, "./declared.js", 0),
-                dependency(DependencyReferenceKind::NodeRuntime, "./dir.js", 0),
-                dependency(DependencyReferenceKind::NodeRuntime, "./wrong.js", 0),
-                dependency(DependencyReferenceKind::NodeRuntime, "./plain.mjs", 0),
-                dependency(DependencyReferenceKind::NodeRuntime, "./missing.js", 0),
+            &[
+                (Runtime, "./both.js"),
+                (Runtime, "./split.js"),
+                (Runtime, "./declared.js"),
+                (Runtime, "./dir.js"),
+                (Runtime, "./wrong.js"),
+                (Runtime, "./plain.mjs"),
+                (Runtime, "./missing.js"),
             ],
         )],
-        &parser_options,
     );
-    let projection = project(&SourceSnapshot::new(files), &facts, &parser_options);
 
     assert_eq!(projection.edges.len(), 1);
     assert!(
