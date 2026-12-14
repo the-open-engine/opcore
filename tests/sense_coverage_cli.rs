@@ -233,6 +233,45 @@ fn unknown_node_scheme_name_is_not_acknowledged_as_a_builtin() {
     assert_eq!(report["after"]["resolutionGaps"][0]["kind"], "external");
 }
 
+#[tokio::test]
+async fn graph_export_keeps_confirmed_imports_only_when_the_limit_is_unrelated() {
+    use opcore::api::dependency_graph;
+
+    let large = format!("import './dep.js';\n{}", oversized_region_source());
+    let fixture =
+        RepositoryFixture::new(&[("large.js", &large), ("dep.js", "export const n = 1;")]);
+    let cli = opcore_json(&fixture, "sense", &["--tree", "HEAD", "--edges"]);
+    assert!(!cli.status.success());
+    let report = json(&cli);
+    assert_eq!(report["status"], "incomplete");
+    let graph = dependency_graph(fixture.repo(), "HEAD").await.unwrap();
+    assert!(graph.partial);
+    assert_eq!(graph.edges.len(), 1);
+    assert_eq!(graph.edges[0].target, "dep.js");
+    assert_eq!(serde_json::json!(graph.edges), report["after"]["edges"]);
+    assert_eq!(
+        serde_json::json!(graph.coverage),
+        report["after"]["coverage"]
+    );
+
+    // An independent dependency limit on the same tree still blocks the export.
+    let mut imports = String::new();
+    for index in 0..4_097 {
+        writeln!(imports, "import './dep{index}.js';").unwrap();
+    }
+    fixture.write("imports.js", &imports);
+    git(fixture.repo(), &["add", "imports.js"]);
+    git(
+        fixture.repo(),
+        &["commit", "-qm", "exceed dependency fact limit"],
+    );
+    let error = dependency_graph(fixture.repo(), "HEAD").await.unwrap_err();
+    assert!(
+        error.to_string().contains("dependency/interface facts"),
+        "{error}"
+    );
+}
+
 #[test]
 fn duplicate_file_limit_reports_stage_limit_view_path_and_recovery() {
     let fixture = RepositoryFixture::new(&[("baseline.js", "export const baseline = true;\n")]);
