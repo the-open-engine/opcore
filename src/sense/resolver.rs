@@ -21,7 +21,7 @@ use crate::{
         InterfaceSelectorKind, InterfaceSurfaceStatus, Language, SourceFile,
     },
     path::RepoPath,
-    source::{snapshot::SourceSnapshot, strip_language_suffix},
+    source::{has_extension, snapshot::SourceSnapshot, strip_language_suffix},
 };
 
 use super::model::{
@@ -847,10 +847,46 @@ fn resolve_node(importer: &RepoPath, specifier: &str, index: &ResolutionIndex) -
     if strip_language_suffix(&base, Language::TypeScript).is_some()
         || strip_language_suffix(&base, Language::JavaScript).is_some()
     {
-        exact_resolution(&base, index, Language::JavaScript.family())
+        match exact_resolution(&base, index, Language::JavaScript.family()) {
+            Resolution::Unresolved => typescript_source_resolution(&base, index),
+            resolution => resolution,
+        }
     } else {
         alias_resolution(index.node_aliases.get(&base))
     }
+}
+
+/// TypeScript's node16/nodenext/bundler resolution lets a relative specifier
+/// name the emitted JavaScript file while the repository holds only its
+/// TypeScript source. An existing JavaScript file always wins; otherwise the
+/// output suffix maps to every TypeScript source or declaration suffix that
+/// can emit it, and only one present candidate becomes a fact.
+fn typescript_source_resolution(base: &str, index: &ResolutionIndex) -> Resolution {
+    const SOURCE_SUFFIXES: [(&str, &[&str]); 4] = [
+        (".js", &[".ts", ".tsx", ".d.ts"]),
+        (".jsx", &[".tsx", ".d.ts"]),
+        (".mjs", &[".mts", ".d.mts"]),
+        (".cjs", &[".cts", ".d.cts"]),
+    ];
+    let Some((stem, sources)) = SOURCE_SUFFIXES.iter().find_map(|(output, sources)| {
+        has_extension(base.as_bytes(), output.as_bytes())
+            .then(|| (&base[..base.len() - output.len()], *sources))
+    }) else {
+        return Resolution::Unresolved;
+    };
+    let mut resolved = None;
+    for suffix in sources {
+        let candidate = format!("{stem}{suffix}");
+        let Resolution::Resolved(path) =
+            exact_resolution(&candidate, index, Language::TypeScript.family())
+        else {
+            continue;
+        };
+        if resolved.replace(path).is_some() {
+            return Resolution::Ambiguous;
+        }
+    }
+    resolved.map_or(Resolution::Unresolved, Resolution::Resolved)
 }
 
 fn exact_resolution(path: &str, index: &ResolutionIndex, family: &str) -> Resolution {
@@ -1091,6 +1127,130 @@ mod tests {
 
         assert_eq!(projection.edges.len(), 2);
         assert_eq!(projection.coverage.unresolved_references, 0);
+    }
+
+    fn edge(from: &str, to: &str, kind: EdgeKind) -> DependencyEdge {
+        DependencyEdge {
+            from: RepoPath::from_protocol(from).unwrap(),
+            to: RepoPath::from_protocol(to).unwrap(),
+            kind,
+        }
+    }
+
+    #[test]
+    fn resolves_emitted_javascript_specifiers_to_typescript_sources() {
+        let files = vec![
+            source("src/importer.ts", Language::TypeScript),
+            source("src/plain.ts", Language::TypeScript),
+            source("src/view.tsx", Language::TypeScript),
+            source("src/jsx-view.tsx", Language::TypeScript),
+            source("src/esm.mts", Language::TypeScript),
+            source("src/common.cts", Language::TypeScript),
+            source("src/types.d.ts", Language::TypeScript),
+            source("src/module-types.d.mts", Language::TypeScript),
+            source("src/dir/index.ts", Language::TypeScript),
+            source("src/Upper.ts", Language::TypeScript),
+            source("src/legacy.js", Language::JavaScript),
+            source("src/caller.js", Language::JavaScript),
+        ];
+        let parser_options = serde_json::to_vec(&RuleLimits::default()).unwrap();
+        let facts = facts_for(
+            &files,
+            &[
+                (
+                    "src/importer.ts",
+                    vec![
+                        dependency(DependencyReferenceKind::NodeRuntime, "./plain.js", 0),
+                        dependency(DependencyReferenceKind::NodeRuntime, "./view.js", 0),
+                        dependency(DependencyReferenceKind::NodeRuntime, "./jsx-view.jsx", 0),
+                        dependency(DependencyReferenceKind::NodeRuntime, "./esm.mjs", 0),
+                        dependency(DependencyReferenceKind::NodeRuntime, "./common.cjs", 0),
+                        dependency(DependencyReferenceKind::NodeType, "./types.js", 0),
+                        dependency(DependencyReferenceKind::NodeType, "./module-types.mjs", 0),
+                        dependency(DependencyReferenceKind::NodeRuntime, "./dir/index.js", 0),
+                        dependency(DependencyReferenceKind::NodeRuntime, "./Upper.JS", 0),
+                        dependency(DependencyReferenceKind::NodeRuntime, "./legacy.js", 0),
+                    ],
+                ),
+                (
+                    "src/caller.js",
+                    vec![dependency(
+                        DependencyReferenceKind::NodeRuntime,
+                        "./plain.js",
+                        0,
+                    )],
+                ),
+            ],
+            &parser_options,
+        );
+        let projection = project(&SourceSnapshot::new(files), &facts, &parser_options);
+
+        let expected = [
+            edge("src/importer.ts", "src/plain.ts", EdgeKind::Runtime),
+            edge("src/importer.ts", "src/view.tsx", EdgeKind::Runtime),
+            edge("src/importer.ts", "src/jsx-view.tsx", EdgeKind::Runtime),
+            edge("src/importer.ts", "src/esm.mts", EdgeKind::Runtime),
+            edge("src/importer.ts", "src/common.cts", EdgeKind::Runtime),
+            edge("src/importer.ts", "src/types.d.ts", EdgeKind::TypeOnly),
+            edge(
+                "src/importer.ts",
+                "src/module-types.d.mts",
+                EdgeKind::TypeOnly,
+            ),
+            edge("src/importer.ts", "src/dir/index.ts", EdgeKind::Runtime),
+            edge("src/importer.ts", "src/Upper.ts", EdgeKind::Runtime),
+            edge("src/importer.ts", "src/legacy.js", EdgeKind::Runtime),
+            edge("src/caller.js", "src/plain.ts", EdgeKind::Runtime),
+        ];
+        assert_eq!(projection.edges.len(), expected.len());
+        for edge in &expected {
+            assert!(projection.edges.contains(edge), "missing {edge:?}");
+        }
+        assert_eq!(projection.coverage.unresolved_references, 0);
+        assert_eq!(projection.coverage.ambiguous_references, 0);
+    }
+
+    #[test]
+    fn existing_javascript_wins_and_typescript_source_collisions_stay_ambiguous() {
+        let files = vec![
+            source("src/importer.ts", Language::TypeScript),
+            source("src/both.js", Language::JavaScript),
+            source("src/both.ts", Language::TypeScript),
+            source("src/split.ts", Language::TypeScript),
+            source("src/split.tsx", Language::TypeScript),
+            source("src/declared.ts", Language::TypeScript),
+            source("src/declared.d.ts", Language::TypeScript),
+            source("src/dir/index.ts", Language::TypeScript),
+            source("src/wrong.mts", Language::TypeScript),
+            source("src/plain.ts", Language::TypeScript),
+        ];
+        let parser_options = serde_json::to_vec(&RuleLimits::default()).unwrap();
+        let facts = facts_for(
+            &files,
+            &[(
+                "src/importer.ts",
+                vec![
+                    dependency(DependencyReferenceKind::NodeRuntime, "./both.js", 0),
+                    dependency(DependencyReferenceKind::NodeRuntime, "./split.js", 0),
+                    dependency(DependencyReferenceKind::NodeRuntime, "./declared.js", 0),
+                    dependency(DependencyReferenceKind::NodeRuntime, "./dir.js", 0),
+                    dependency(DependencyReferenceKind::NodeRuntime, "./wrong.js", 0),
+                    dependency(DependencyReferenceKind::NodeRuntime, "./plain.mjs", 0),
+                    dependency(DependencyReferenceKind::NodeRuntime, "./missing.js", 0),
+                ],
+            )],
+            &parser_options,
+        );
+        let projection = project(&SourceSnapshot::new(files), &facts, &parser_options);
+
+        assert_eq!(projection.edges.len(), 1);
+        assert!(projection.edges.contains(&edge(
+            "src/importer.ts",
+            "src/both.js",
+            EdgeKind::Runtime
+        )));
+        assert_eq!(projection.coverage.ambiguous_references, 2);
+        assert_eq!(projection.coverage.unresolved_references, 4);
     }
 
     #[test]
