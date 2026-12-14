@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use super::{
     cli::{SenseArgs, SenseAttempt, stable_report},
     engine::SenseEngine,
-    model::{SenseReport, SenseStatus},
+    model::{DedupLimitStage, SenseReport, SenseStatus},
 };
 use crate::{local::repository_fact_cache, source::git::GitRepository};
 
@@ -29,7 +29,7 @@ pub struct DependencyGraph {
     pub edges_truncated: bool,
     /// Resolution coverage counts, as in the CLI's `after.coverage`.
     pub coverage: Map<String, Value>,
-    /// Coverage is partial: some recognized files or references were not resolved.
+    /// Coverage is partial when resolution has gaps or duplicate analysis hit a resource limit.
     #[serde(skip_deserializing)]
     pub partial: bool,
 }
@@ -61,16 +61,17 @@ pub enum DependencyKind {
 ///
 /// Reads only the immutable tree; never executes repository code, writes the repository, or
 /// prints. Uses the repository's `.opcore.json` targets and the shared fact cache, like the CLI.
-/// Partial coverage is reported in [`DependencyGraph::partial`] rather than as an error.
+/// [`DependencyGraph::partial`] flags coverage gaps, including a limit reached solely in
+/// duplicate analysis. That limit does not discard confirmed imports or change Sense checks.
 /// Requires a Tokio runtime.
 ///
 /// # Errors
 ///
 /// Returns an error when the repository or revision cannot be read, the capture changes during
-/// evaluation, or the evaluation is incomplete.
+/// evaluation, or any part of the graph evaluation is incomplete.
 pub async fn dependency_graph(repo: &Path, tree: &str) -> Result<DependencyGraph> {
     let report = tree_report(repo, tree).await?;
-    if report.status == SenseStatus::Incomplete {
+    if report.status == SenseStatus::Incomplete && !only_duplicate_limits(&report) {
         let reasons: Vec<_> = report
             .issues
             .iter()
@@ -81,8 +82,30 @@ pub async fn dependency_graph(repo: &Path, tree: &str) -> Result<DependencyGraph
     let after = serde_json::to_value(&report.after).context("encode dependency graph")?;
     let mut graph: DependencyGraph =
         serde_json::from_value(after).context("dependency graph export is missing")?;
-    graph.partial = report.status == SenseStatus::Partial;
+    graph.partial = matches!(
+        report.status,
+        SenseStatus::Partial | SenseStatus::Incomplete
+    );
     Ok(graph)
+}
+
+// Fingerprint limits do not truncate dependency facts. Keep rejecting every other
+// failure, including a mixed report, malformed evidence or a bounded graph export.
+fn only_duplicate_limits(report: &SenseReport) -> bool {
+    !report.issues.is_empty()
+        && !report.dedup_coverage.after.malformed_evidence
+        && report.after.interface_coverage.truncated_public_surfaces == 0
+        && report.issues.iter().all(|issue| {
+            matches!(
+                issue.stage,
+                Some(
+                    DedupLimitStage::TokenRegionFileExtraction
+                        | DedupLimitStage::CallableFileExtraction
+                        | DedupLimitStage::CallableRequestCollection
+                        | DedupLimitStage::TokenRegionRequestCollection
+                )
+            )
+        })
 }
 
 /// Evaluates one immutable tree with its after graph attached. Human mode keeps it silent.
