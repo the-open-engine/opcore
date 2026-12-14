@@ -18,7 +18,7 @@
 <a href=#8 id=8 data-nosnippet>8</a><span class="kw">use super</span>::{
 <a href=#9 id=9 data-nosnippet>9</a>    cli::{SenseArgs, SenseAttempt, stable_report},
 <a href=#10 id=10 data-nosnippet>10</a>    engine::SenseEngine,
-<a href=#11 id=11 data-nosnippet>11</a>    model::{SenseReport, SenseStatus},
+<a href=#11 id=11 data-nosnippet>11</a>    model::{DedupLimitStage, SenseReport, SenseStatus},
 <a href=#12 id=12 data-nosnippet>12</a>};
 <a href=#13 id=13 data-nosnippet>13</a><span class="kw">use crate</span>::{local::repository_fact_cache, source::git::GitRepository};
 <a href=#14 id=14 data-nosnippet>14</a>
@@ -39,7 +39,7 @@
 <a href=#29 id=29 data-nosnippet>29</a>    </span><span class="kw">pub </span>edges_truncated: bool,
 <a href=#30 id=30 data-nosnippet>30</a>    <span class="doccomment">/// Resolution coverage counts, as in the CLI's `after.coverage`.
 <a href=#31 id=31 data-nosnippet>31</a>    </span><span class="kw">pub </span>coverage: Map&lt;String, Value&gt;,
-<a href=#32 id=32 data-nosnippet>32</a>    <span class="doccomment">/// Coverage is partial: some recognized files or references were not resolved.
+<a href=#32 id=32 data-nosnippet>32</a>    <span class="doccomment">/// Coverage is partial when resolution has gaps or duplicate analysis hit a resource limit.
 <a href=#33 id=33 data-nosnippet>33</a>    </span><span class="attr">#[serde(skip_deserializing)]
 <a href=#34 id=34 data-nosnippet>34</a>    </span><span class="kw">pub </span>partial: bool,
 <a href=#35 id=35 data-nosnippet>35</a>}
@@ -71,54 +71,77 @@
 <a href=#61 id=61 data-nosnippet>61</a>///
 <a href=#62 id=62 data-nosnippet>62</a>/// Reads only the immutable tree; never executes repository code, writes the repository, or
 <a href=#63 id=63 data-nosnippet>63</a>/// prints. Uses the repository's `.opcore.json` targets and the shared fact cache, like the CLI.
-<a href=#64 id=64 data-nosnippet>64</a>/// Partial coverage is reported in [`DependencyGraph::partial`] rather than as an error.
-<a href=#65 id=65 data-nosnippet>65</a>/// Requires a Tokio runtime.
-<a href=#66 id=66 data-nosnippet>66</a>///
-<a href=#67 id=67 data-nosnippet>67</a>/// # Errors
-<a href=#68 id=68 data-nosnippet>68</a>///
-<a href=#69 id=69 data-nosnippet>69</a>/// Returns an error when the repository or revision cannot be read, the capture changes during
-<a href=#70 id=70 data-nosnippet>70</a>/// evaluation, or the evaluation is incomplete.
-<a href=#71 id=71 data-nosnippet>71</a></span><span class="kw">pub async fn </span>dependency_graph(repo: <span class="kw-2">&amp;</span>Path, tree: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;DependencyGraph&gt; {
-<a href=#72 id=72 data-nosnippet>72</a>    <span class="kw">let </span>report = tree_report(repo, tree).<span class="kw">await</span><span class="question-mark">?</span>;
-<a href=#73 id=73 data-nosnippet>73</a>    <span class="kw">if </span>report.status == SenseStatus::Incomplete {
-<a href=#74 id=74 data-nosnippet>74</a>        <span class="kw">let </span>reasons: Vec&lt;<span class="kw">_</span>&gt; = report
-<a href=#75 id=75 data-nosnippet>75</a>            .issues
-<a href=#76 id=76 data-nosnippet>76</a>            .iter()
-<a href=#77 id=77 data-nosnippet>77</a>            .map(|issue| issue.message.as_str())
-<a href=#78 id=78 data-nosnippet>78</a>            .collect();
-<a href=#79 id=79 data-nosnippet>79</a>        <span class="macro">anyhow::bail!</span>(<span class="string">"dependency graph is incomplete: {}"</span>, reasons.join(<span class="string">"; "</span>));
-<a href=#80 id=80 data-nosnippet>80</a>    }
-<a href=#81 id=81 data-nosnippet>81</a>    <span class="kw">let </span>after = serde_json::to_value(<span class="kw-2">&amp;</span>report.after).context(<span class="string">"encode dependency graph"</span>)<span class="question-mark">?</span>;
-<a href=#82 id=82 data-nosnippet>82</a>    <span class="kw">let </span><span class="kw-2">mut </span>graph: DependencyGraph =
-<a href=#83 id=83 data-nosnippet>83</a>        serde_json::from_value(after).context(<span class="string">"dependency graph export is missing"</span>)<span class="question-mark">?</span>;
-<a href=#84 id=84 data-nosnippet>84</a>    graph.partial = report.status == SenseStatus::Partial;
-<a href=#85 id=85 data-nosnippet>85</a>    <span class="prelude-val">Ok</span>(graph)
-<a href=#86 id=86 data-nosnippet>86</a>}
-<a href=#87 id=87 data-nosnippet>87</a>
-<a href=#88 id=88 data-nosnippet>88</a><span class="doccomment">/// Evaluates one immutable tree with its after graph attached. Human mode keeps it silent.
-<a href=#89 id=89 data-nosnippet>89</a></span><span class="kw">async fn </span>tree_report(repo: <span class="kw-2">&amp;</span>Path, tree: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;SenseReport&gt; {
-<a href=#90 id=90 data-nosnippet>90</a>    <span class="kw">let </span>started = Instant::now();
-<a href=#91 id=91 data-nosnippet>91</a>    <span class="kw">let </span>args = SenseArgs {
-<a href=#92 id=92 data-nosnippet>92</a>        repo: repo.to_path_buf(),
-<a href=#93 id=93 data-nosnippet>93</a>        json: <span class="bool-val">false</span>,
-<a href=#94 id=94 data-nosnippet>94</a>        edges: <span class="bool-val">true</span>,
-<a href=#95 id=95 data-nosnippet>95</a>        advisory: <span class="bool-val">true</span>,
-<a href=#96 id=96 data-nosnippet>96</a>        allow_partial: <span class="bool-val">true</span>,
-<a href=#97 id=97 data-nosnippet>97</a>        allow_node_builtins: <span class="bool-val">true</span>,
-<a href=#98 id=98 data-nosnippet>98</a>        staged: <span class="bool-val">false</span>,
-<a href=#99 id=99 data-nosnippet>99</a>        hypothetical: <span class="prelude-val">None</span>,
-<a href=#100 id=100 data-nosnippet>100</a>        workflow: <span class="prelude-val">None</span>,
-<a href=#101 id=101 data-nosnippet>101</a>        tree: <span class="prelude-val">Some</span>(tree.to_owned()),
-<a href=#102 id=102 data-nosnippet>102</a>        base: <span class="prelude-val">None</span>,
-<a href=#103 id=103 data-nosnippet>103</a>    };
-<a href=#104 id=104 data-nosnippet>104</a>    <span class="kw">let </span>repository = GitRepository::discover(<span class="kw-2">&amp;</span>args.repo).context(<span class="string">"discover Git repository"</span>)<span class="question-mark">?</span>;
-<a href=#105 id=105 data-nosnippet>105</a>    <span class="kw">let </span>engine = SenseEngine::with_cache(repository_fact_cache(<span class="kw-2">&amp;</span>repository));
-<a href=#106 id=106 data-nosnippet>106</a>    <span class="kw">let </span>attempt = SenseAttempt {
-<a href=#107 id=107 data-nosnippet>107</a>        hypothesis: <span class="prelude-val">None</span>,
-<a href=#108 id=108 data-nosnippet>108</a>        policy: <span class="prelude-val">None</span>,
-<a href=#109 id=109 data-nosnippet>109</a>        export_edges: <span class="bool-val">true</span>,
-<a href=#110 id=110 data-nosnippet>110</a>    };
-<a href=#111 id=111 data-nosnippet>111</a>    <span class="kw">let </span>output = stable_report(<span class="kw-2">&amp;</span>args, <span class="kw-2">&amp;</span>repository, <span class="kw-2">&amp;</span>engine, attempt, started).<span class="kw">await</span><span class="question-mark">?</span>;
-<a href=#112 id=112 data-nosnippet>112</a>    <span class="prelude-val">Ok</span>(output.report)
-<a href=#113 id=113 data-nosnippet>113</a>}
+<a href=#64 id=64 data-nosnippet>64</a>/// [`DependencyGraph::partial`] flags coverage gaps, including a limit reached solely in
+<a href=#65 id=65 data-nosnippet>65</a>/// duplicate analysis. That limit does not discard confirmed imports or change Sense checks.
+<a href=#66 id=66 data-nosnippet>66</a>/// Requires a Tokio runtime.
+<a href=#67 id=67 data-nosnippet>67</a>///
+<a href=#68 id=68 data-nosnippet>68</a>/// # Errors
+<a href=#69 id=69 data-nosnippet>69</a>///
+<a href=#70 id=70 data-nosnippet>70</a>/// Returns an error when the repository or revision cannot be read, the capture changes during
+<a href=#71 id=71 data-nosnippet>71</a>/// evaluation, or any part of the graph evaluation is incomplete.
+<a href=#72 id=72 data-nosnippet>72</a></span><span class="kw">pub async fn </span>dependency_graph(repo: <span class="kw-2">&amp;</span>Path, tree: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;DependencyGraph&gt; {
+<a href=#73 id=73 data-nosnippet>73</a>    <span class="kw">let </span>report = tree_report(repo, tree).<span class="kw">await</span><span class="question-mark">?</span>;
+<a href=#74 id=74 data-nosnippet>74</a>    <span class="kw">if </span>report.status == SenseStatus::Incomplete &amp;&amp; !only_duplicate_limits(<span class="kw-2">&amp;</span>report) {
+<a href=#75 id=75 data-nosnippet>75</a>        <span class="kw">let </span>reasons: Vec&lt;<span class="kw">_</span>&gt; = report
+<a href=#76 id=76 data-nosnippet>76</a>            .issues
+<a href=#77 id=77 data-nosnippet>77</a>            .iter()
+<a href=#78 id=78 data-nosnippet>78</a>            .map(|issue| issue.message.as_str())
+<a href=#79 id=79 data-nosnippet>79</a>            .collect();
+<a href=#80 id=80 data-nosnippet>80</a>        <span class="macro">anyhow::bail!</span>(<span class="string">"dependency graph is incomplete: {}"</span>, reasons.join(<span class="string">"; "</span>));
+<a href=#81 id=81 data-nosnippet>81</a>    }
+<a href=#82 id=82 data-nosnippet>82</a>    <span class="kw">let </span>after = serde_json::to_value(<span class="kw-2">&amp;</span>report.after).context(<span class="string">"encode dependency graph"</span>)<span class="question-mark">?</span>;
+<a href=#83 id=83 data-nosnippet>83</a>    <span class="kw">let </span><span class="kw-2">mut </span>graph: DependencyGraph =
+<a href=#84 id=84 data-nosnippet>84</a>        serde_json::from_value(after).context(<span class="string">"dependency graph export is missing"</span>)<span class="question-mark">?</span>;
+<a href=#85 id=85 data-nosnippet>85</a>    graph.partial = <span class="macro">matches!</span>(
+<a href=#86 id=86 data-nosnippet>86</a>        report.status,
+<a href=#87 id=87 data-nosnippet>87</a>        SenseStatus::Partial | SenseStatus::Incomplete
+<a href=#88 id=88 data-nosnippet>88</a>    );
+<a href=#89 id=89 data-nosnippet>89</a>    <span class="prelude-val">Ok</span>(graph)
+<a href=#90 id=90 data-nosnippet>90</a>}
+<a href=#91 id=91 data-nosnippet>91</a>
+<a href=#92 id=92 data-nosnippet>92</a><span class="comment">// Fingerprint limits do not truncate dependency facts. Keep rejecting every other
+<a href=#93 id=93 data-nosnippet>93</a>// failure, including a mixed report, malformed evidence or a bounded graph export.
+<a href=#94 id=94 data-nosnippet>94</a></span><span class="kw">fn </span>only_duplicate_limits(report: <span class="kw-2">&amp;</span>SenseReport) -&gt; bool {
+<a href=#95 id=95 data-nosnippet>95</a>    !report.issues.is_empty()
+<a href=#96 id=96 data-nosnippet>96</a>        &amp;&amp; !report.dedup_coverage.after.malformed_evidence
+<a href=#97 id=97 data-nosnippet>97</a>        &amp;&amp; report.after.interface_coverage.truncated_public_surfaces == <span class="number">0
+<a href=#98 id=98 data-nosnippet>98</a>        </span>&amp;&amp; report.issues.iter().all(|issue| {
+<a href=#99 id=99 data-nosnippet>99</a>            <span class="macro">matches!</span>(
+<a href=#100 id=100 data-nosnippet>100</a>                issue.stage,
+<a href=#101 id=101 data-nosnippet>101</a>                <span class="prelude-val">Some</span>(
+<a href=#102 id=102 data-nosnippet>102</a>                    DedupLimitStage::TokenRegionFileExtraction
+<a href=#103 id=103 data-nosnippet>103</a>                        | DedupLimitStage::CallableFileExtraction
+<a href=#104 id=104 data-nosnippet>104</a>                        | DedupLimitStage::CallableRequestCollection
+<a href=#105 id=105 data-nosnippet>105</a>                        | DedupLimitStage::TokenRegionRequestCollection
+<a href=#106 id=106 data-nosnippet>106</a>                )
+<a href=#107 id=107 data-nosnippet>107</a>            )
+<a href=#108 id=108 data-nosnippet>108</a>        })
+<a href=#109 id=109 data-nosnippet>109</a>}
+<a href=#110 id=110 data-nosnippet>110</a>
+<a href=#111 id=111 data-nosnippet>111</a><span class="doccomment">/// Evaluates one immutable tree with its after graph attached. Human mode keeps it silent.
+<a href=#112 id=112 data-nosnippet>112</a></span><span class="kw">async fn </span>tree_report(repo: <span class="kw-2">&amp;</span>Path, tree: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;SenseReport&gt; {
+<a href=#113 id=113 data-nosnippet>113</a>    <span class="kw">let </span>started = Instant::now();
+<a href=#114 id=114 data-nosnippet>114</a>    <span class="kw">let </span>args = SenseArgs {
+<a href=#115 id=115 data-nosnippet>115</a>        repo: repo.to_path_buf(),
+<a href=#116 id=116 data-nosnippet>116</a>        json: <span class="bool-val">false</span>,
+<a href=#117 id=117 data-nosnippet>117</a>        edges: <span class="bool-val">true</span>,
+<a href=#118 id=118 data-nosnippet>118</a>        advisory: <span class="bool-val">true</span>,
+<a href=#119 id=119 data-nosnippet>119</a>        allow_partial: <span class="bool-val">true</span>,
+<a href=#120 id=120 data-nosnippet>120</a>        allow_node_builtins: <span class="bool-val">true</span>,
+<a href=#121 id=121 data-nosnippet>121</a>        staged: <span class="bool-val">false</span>,
+<a href=#122 id=122 data-nosnippet>122</a>        hypothetical: <span class="prelude-val">None</span>,
+<a href=#123 id=123 data-nosnippet>123</a>        workflow: <span class="prelude-val">None</span>,
+<a href=#124 id=124 data-nosnippet>124</a>        tree: <span class="prelude-val">Some</span>(tree.to_owned()),
+<a href=#125 id=125 data-nosnippet>125</a>        base: <span class="prelude-val">None</span>,
+<a href=#126 id=126 data-nosnippet>126</a>    };
+<a href=#127 id=127 data-nosnippet>127</a>    <span class="kw">let </span>repository = GitRepository::discover(<span class="kw-2">&amp;</span>args.repo).context(<span class="string">"discover Git repository"</span>)<span class="question-mark">?</span>;
+<a href=#128 id=128 data-nosnippet>128</a>    <span class="kw">let </span>engine = SenseEngine::with_cache(repository_fact_cache(<span class="kw-2">&amp;</span>repository));
+<a href=#129 id=129 data-nosnippet>129</a>    <span class="kw">let </span>attempt = SenseAttempt {
+<a href=#130 id=130 data-nosnippet>130</a>        hypothesis: <span class="prelude-val">None</span>,
+<a href=#131 id=131 data-nosnippet>131</a>        policy: <span class="prelude-val">None</span>,
+<a href=#132 id=132 data-nosnippet>132</a>        export_edges: <span class="bool-val">true</span>,
+<a href=#133 id=133 data-nosnippet>133</a>    };
+<a href=#134 id=134 data-nosnippet>134</a>    <span class="kw">let </span>output = stable_report(<span class="kw-2">&amp;</span>args, <span class="kw-2">&amp;</span>repository, <span class="kw-2">&amp;</span>engine, attempt, started).<span class="kw">await</span><span class="question-mark">?</span>;
+<a href=#135 id=135 data-nosnippet>135</a>    <span class="prelude-val">Ok</span>(output.report)
+<a href=#136 id=136 data-nosnippet>136</a>}
 </code></pre></div></section></main></body></html>
