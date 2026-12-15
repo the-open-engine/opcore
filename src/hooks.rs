@@ -1,7 +1,6 @@
 //! Opt-in, owned agent-hook wiring and the post-write gate adapter.
 
 use std::{
-    fmt::Write as _,
     fs::{self, File, OpenOptions},
     io::{Read, Write},
     os::unix::{fs::OpenOptionsExt, fs::PermissionsExt},
@@ -16,13 +15,12 @@ use serde_json::{Map, Value, json};
 use crate::{
     commands::workflows::{self, RunArgs, WorkflowOutcome},
     json::parse_unique_json,
-    model::{Assessment, AssessmentStatus, CoverageStatus},
     policy::Workflow,
-    sense::model::{DuplicateKind, SenseReport, SenseStatus},
     source::{SourceError, git::GitRepository},
 };
 
 mod diagnostics;
+mod feedback;
 pub(crate) mod remediation;
 
 pub(crate) use diagnostics::diagnose;
@@ -31,15 +29,6 @@ const MAX_HOOK_INPUT_BYTES: usize = 64 * 1024;
 const MAX_AGENT_CONFIG_BYTES: usize = 1024 * 1024;
 const RECEIPT_SCHEMA: &str = "opcore.hook-install.v1";
 const COMMAND_MARKER: &str = "opcore agent-gate";
-const MAX_HOOK_FEEDBACK_BYTES: usize = 8 * 1024;
-const MAX_HOOK_FEEDBACK_ITEMS: usize = 8;
-const WORKTREE_VERDICT_FEEDBACK: &str = concat!(
-    "Opcore checks all selected uncommitted worktree changes against HEAD, not only the call ",
-    "that triggered this hook. The triggering PostToolUse call already executed; Codex may ",
-    "replace its result with this feedback. Matched calls will keep receiving the same feedback ",
-    "while this intervention remains unresolved. Committing changes only changes the comparison ",
-    "baseline; it does not resolve the reported issues."
-);
 
 /// Agent whose global hook configuration is managed by the installer.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, ValueEnum)]
@@ -92,7 +81,7 @@ pub async fn agent_gate() -> bool {
         Err(error) => {
             eprintln!(
                 "{}",
-                truncate_feedback(format!(
+                feedback::truncate_feedback(format!(
                     "Opcore could not discover the Git worktree: {error}. {}",
                     "Run `opcore doctor --repo .` to diagnose setup."
                 ))
@@ -118,285 +107,22 @@ pub async fn agent_gate() -> bool {
                 ),
                 error,
             );
-            eprintln!("{}", truncate_feedback(message));
+            eprintln!("{}", feedback::truncate_feedback(message));
             return true;
         }
     };
     let WorkflowOutcome::Evaluated(evaluated) = &result.outcome else {
         return false;
     };
-    if let Some(warning) = verify_coverage_warning(&evaluated.verify) {
-        eprintln!("{warning}");
-    }
-    if !matches!(
-        evaluated.verify.status,
-        AssessmentStatus::Clean | AssessmentStatus::NotChecked | AssessmentStatus::Unsupported
-    ) {
-        eprintln!("{}", assessment_feedback(&evaluated.verify));
-        return true;
-    }
-    let requires_intervention = result.enforce().is_err();
-    let feedback_blocks = sense_gate_feedback(&evaluated.sense, requires_intervention);
-    feedback_blocks || requires_intervention
-}
-
-fn verify_coverage_warning(assessment: &Assessment) -> Option<String> {
-    let unsupported = assessment
-        .coverage
-        .gaps
-        .iter()
-        .filter(|gap| gap.status == CoverageStatus::Unsupported)
-        .count();
-    (unsupported > 0).then(|| {
-        let noun = if unsupported == 1 { "file" } else { "files" };
-        format!(
-            concat!(
-                "Opcore Verify coverage warning: {}/{} files covered; {} unsupported source {}. ",
-                "Run `opcore run post-edit --repo . --json` for details."
-            ),
-            assessment.coverage.files_covered,
-            assessment.coverage.files_considered,
-            unsupported,
-            noun,
-        )
-    })
-}
-
-fn sense_gate_feedback(report: &SenseReport, requires_intervention: bool) -> bool {
-    let findings = sense_finding_count(report);
-    if findings > 0 {
-        eprintln!("{}", sense_findings_feedback(report, findings));
-    } else if report.status == SenseStatus::Partial {
-        eprintln!(
-            "{}",
-            if requires_intervention {
-                "Post-edit requires complete Project Sense coverage. Run `opcore run post-edit --repo . --json` to review the gaps and coverage settings."
-            } else {
-                sense_partial_hint()
-            }
-        );
-    }
-    if report.status == SenseStatus::Incomplete {
-        eprintln!(
-            "Opcore Project Sense could not complete. Run `opcore run post-edit --repo . --json` for full evidence."
-        );
-        return true;
-    }
-    findings > 0
-}
-
-fn sense_finding_count(report: &SenseReport) -> usize {
-    report
-        .introduced_cycles
-        .len()
-        .saturating_add(report.introduced_directory_cycles.len())
-        .saturating_add(report.introduced_duplicates.len())
-        .saturating_add(report.interface_findings.len())
-        .saturating_add(report.introduced_resolution_gaps.len())
-        .saturating_add(report.documentation_requirements.len())
-}
-
-fn sense_findings_feedback(report: &SenseReport, findings: usize) -> String {
-    let mut feedback =
-        format!("Opcore Project Sense requires intervention: {findings} finding(s).");
-    append_worktree_verdict_feedback(&mut feedback);
-    let mut shown = append_cycle_feedback(&mut feedback, report, MAX_HOOK_FEEDBACK_ITEMS);
-    shown += append_duplicate_feedback(
-        &mut feedback,
-        report,
-        MAX_HOOK_FEEDBACK_ITEMS.saturating_sub(shown),
+    let outcome = feedback::build_gate_outcome(
+        &evaluated.verify,
+        &evaluated.sense,
+        result.sense_requires_intervention(),
     );
-    shown += append_interface_feedback(
-        &mut feedback,
-        report,
-        MAX_HOOK_FEEDBACK_ITEMS.saturating_sub(shown),
-    );
-    shown += append_gap_feedback(
-        &mut feedback,
-        report,
-        MAX_HOOK_FEEDBACK_ITEMS.saturating_sub(shown),
-    );
-    shown += append_documentation_feedback(
-        &mut feedback,
-        report,
-        MAX_HOOK_FEEDBACK_ITEMS.saturating_sub(shown),
-    );
-    if findings > shown {
-        feedback.push_str("\nAdditional findings omitted.");
+    for message in outcome.messages {
+        eprintln!("{message}");
     }
-    for hint in remediation::sense_hints(report) {
-        let _ = write!(feedback, "\n{hint}");
-    }
-    if report.status == SenseStatus::Partial {
-        let _ = write!(feedback, "\n{}", sense_partial_hint());
-    } else {
-        feedback.push_str("\nRun `opcore run post-edit --repo . --json` for full evidence.");
-    }
-    truncate_feedback(feedback)
-}
-
-fn append_cycle_feedback(feedback: &mut String, report: &SenseReport, limit: usize) -> usize {
-    let mut shown = 0usize;
-    for cycle in report.introduced_cycles.iter().take(limit) {
-        let _ = write!(
-            feedback,
-            "\n{}: sense.runtime_cycle: introduced runtime cycle through {} ({} files)",
-            cycle.trigger.from, cycle.trigger.to, cycle.member_count,
-        );
-        shown += 1;
-    }
-    for cycle in report
-        .introduced_directory_cycles
-        .iter()
-        .take(limit.saturating_sub(shown))
-    {
-        let _ = write!(
-            feedback,
-            "\n{}: sense.directory_cycle: introduced directory cycle {} -> {} ({} directories; via {})",
-            cycle.trigger.from,
-            cycle.trigger_from_directory,
-            cycle.trigger_to_directory,
-            cycle.member_count,
-            cycle.trigger.to,
-        );
-        shown += 1;
-    }
-    shown
-}
-
-fn append_duplicate_feedback(feedback: &mut String, report: &SenseReport, limit: usize) -> usize {
-    let mut shown = 0usize;
-    for duplicate in report.introduced_duplicates.iter().take(limit) {
-        let (rule, kind) = match duplicate.kind {
-            DuplicateKind::IdenticalFile => ("sense.duplication.identical_file", "identical file"),
-            DuplicateKind::CallableBody => ("sense.duplication.callable_body", "callable body"),
-            DuplicateKind::TokenRegion => ("sense.duplication.token_region", "token region"),
-        };
-        let Some(occurrence) = duplicate.occurrences.first() else {
-            continue;
-        };
-        let line = occurrence.range.map_or(0, |range| range.start.line);
-        let _ = write!(
-            feedback,
-            "\n{}:{line}: {rule}: duplicate {kind} ({} occurrences, was {})",
-            occurrence.path, duplicate.after_count, duplicate.before_count,
-        );
-        shown += 1;
-    }
-    shown
-}
-
-fn append_interface_feedback(feedback: &mut String, report: &SenseReport, limit: usize) -> usize {
-    for finding in report.interface_findings.iter().take(limit) {
-        let _ = write!(
-            feedback,
-            "\n{}: {}: {} is {} (was {}; limit {})",
-            finding.path,
-            finding.code,
-            finding.metric,
-            finding.after,
-            finding.before,
-            finding.limit,
-        );
-    }
-    report.interface_findings.len().min(limit)
-}
-
-fn append_gap_feedback(feedback: &mut String, report: &SenseReport, limit: usize) -> usize {
-    for gap in report.introduced_resolution_gaps.iter().take(limit) {
-        let _ = write!(
-            feedback,
-            "\n{}: sense.coverage.introduced_gap: introduced {:?} reference {:?}",
-            gap.path, gap.kind, gap.specifier,
-        );
-    }
-    report.introduced_resolution_gaps.len().min(limit)
-}
-
-fn append_documentation_feedback(
-    feedback: &mut String,
-    report: &SenseReport,
-    limit: usize,
-) -> usize {
-    for requirement in report.documentation_requirements.iter().take(limit) {
-        let _ = write!(
-            feedback,
-            "\n{}: {}: documentation needs attention",
-            requirement.path, requirement.code,
-        );
-    }
-    report.documentation_requirements.len().min(limit)
-}
-
-fn sense_partial_hint() -> &'static str {
-    "Project Sense coverage is partial. Run `opcore run post-edit --repo . --json` for details."
-}
-
-fn assessment_feedback(assessment: &Assessment) -> String {
-    let mut feedback = format!(
-        "Opcore Verify requires intervention: {} diagnostic(s); {}/{} files covered.",
-        assessment.diagnostics.len(),
-        assessment.coverage.files_covered,
-        assessment.coverage.files_considered,
-    );
-    append_worktree_verdict_feedback(&mut feedback);
-    let mut shown = 0usize;
-    for diagnostic in assessment.diagnostics.iter().take(MAX_HOOK_FEEDBACK_ITEMS) {
-        let line = diagnostic.range.map_or(0, |range| range.start.line);
-        let _ = write!(
-            feedback,
-            "\n{}:{line}: {}: {}",
-            diagnostic.path, diagnostic.rule_id, diagnostic.message,
-        );
-        shown += 1;
-    }
-    for gap in assessment
-        .coverage
-        .gaps
-        .iter()
-        .filter(|gap| gap.status != CoverageStatus::Unsupported)
-        .take(MAX_HOOK_FEEDBACK_ITEMS.saturating_sub(shown))
-    {
-        let _ = write!(
-            feedback,
-            "\n{}: coverage {:?}: {}",
-            gap.path,
-            gap.status,
-            gap.reason.as_deref().unwrap_or("no reason"),
-        );
-        shown += 1;
-    }
-    let reportable_gap_count = assessment
-        .coverage
-        .gaps
-        .iter()
-        .filter(|gap| gap.status != CoverageStatus::Unsupported)
-        .count();
-    if assessment.diagnostics.len() + reportable_gap_count > shown {
-        feedback.push_str("\nAdditional evidence omitted.");
-    }
-    for hint in remediation::verify_hints(&assessment.diagnostics) {
-        let _ = write!(feedback, "\n{hint}");
-    }
-    feedback.push_str("\nRun `opcore run post-edit --repo . --json` for full evidence.");
-    truncate_feedback(feedback)
-}
-
-fn append_worktree_verdict_feedback(feedback: &mut String) {
-    let _ = write!(feedback, "\n{WORKTREE_VERDICT_FEEDBACK}");
-}
-
-fn truncate_feedback(mut feedback: String) -> String {
-    if feedback.len() <= MAX_HOOK_FEEDBACK_BYTES {
-        return feedback;
-    }
-    let mut end = MAX_HOOK_FEEDBACK_BYTES.saturating_sub(4);
-    while !feedback.is_char_boundary(end) {
-        end = end.saturating_sub(1);
-    }
-    feedback.truncate(end);
-    feedback.push_str(" ...");
-    feedback
+    outcome.blocking
 }
 
 fn hook_repository() -> PathBuf {

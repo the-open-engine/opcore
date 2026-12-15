@@ -434,6 +434,8 @@ fn post_write_gate_blocks_on_confirmed_sense_findings_without_coverage_noise() {
     let feedback = blocking_feedback(&repo, &cache);
     assert!(feedback.contains("Project Sense requires intervention"));
     assert!(feedback.contains("sense.runtime_cycle"));
+    assert!(feedback.contains("witness: "));
+    assert!(feedback.contains("src/a.ts -> src/b.ts"));
     assert!(feedback.contains("Project Sense coverage is partial"));
     assert!(feedback.contains("opcore run post-edit --repo . --json"));
     assert!(!feedback.contains("unsupported"));
@@ -544,6 +546,7 @@ fn post_write_gate_blocks_on_introduced_directory_cycle_when_enabled() {
     assert!(feedback.contains("sense.directory_cycle"));
     assert!(feedback.contains("src/layers -> src/hud"));
     assert!(feedback.contains("src/layers/layer.ts"));
+    assert!(feedback.contains("witness: "));
 }
 
 #[test]
@@ -560,12 +563,21 @@ fn post_write_gate_includes_headroom_remediation_hints_on_blocks() {
     git(&repo, &["add", "."]);
     git(&repo, &["commit", "-qm", "configured baseline"]);
 
-    // Exceeding Verify maxFileLines emits explicit headroom cut guidance.
+    // Exceeding Verify maxFileLines emits explicit headroom cut guidance alongside Sense growth cap.
     fs::write(repo.join("src/a.ts"), numbered_exports(12)).unwrap();
     let verify_feedback = blocking_feedback(&repo, &cache);
     assert!(verify_feedback.contains("hygiene.max-file-lines"));
     assert!(verify_feedback.contains("aim for <= 8"));
     assert!(verify_feedback.contains("do not trim blank lines"));
+    assert!(verify_feedback.contains("Opcore Project Sense requires intervention"));
+    assert!(verify_feedback.contains("sense.interface.growing_file_lines"));
+    assert!(verify_feedback.contains("aim for <= 4"));
+    assert_eq!(
+        verify_feedback
+            .matches("all selected uncommitted worktree changes against HEAD")
+            .count(),
+        1
+    );
 
     // Staying under Verify maxFileLines (10) while growing past Sense no-growth cap (5) + directory cap (2).
     fs::write(repo.join("src/a.ts"), numbered_exports(7)).unwrap();
@@ -575,6 +587,179 @@ fn post_write_gate_includes_headroom_remediation_hints_on_blocks() {
     assert!(sense_feedback.contains("sense.interface.directory_files"));
     assert!(sense_feedback.contains("aim for <= 4"));
     assert!(sense_feedback.contains("cohesive subdirectories"));
+}
+
+#[test]
+fn post_write_gate_surfaces_duplicate_locations_and_interface_targets() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    fs::write(
+        repo.join(".opcore.json"),
+        r#"{"schemaVersion":1,"sense":{"maxEdgeSelectors":2,"maxShapeMembers":2}}"#,
+    )
+    .unwrap();
+    fs::write(
+        repo.join("src/api.ts"),
+        concat!(
+            "export const one = 1;\n",
+            "export const two = 2;\n",
+            "export const three = 3;\n",
+            "export interface SessionState { a: number; b: number; }\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        repo.join("src/consumer.ts"),
+        "import { one } from './api';\nexport const used = one;\n",
+    )
+    .unwrap();
+    let duplicated_body = format!("export const payload = '{}';\n", "x".repeat(300));
+    fs::write(repo.join("src/original.ts"), &duplicated_body).unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-qm", "sense evidence baseline"]);
+
+    fs::write(repo.join("src/copy.ts"), &duplicated_body).unwrap();
+    fs::write(
+        repo.join("src/api.ts"),
+        concat!(
+            "export const one = 1;\n",
+            "export const two = 2;\n",
+            "export const three = 3;\n",
+            "export interface SessionState { a: number; b: number; c: number; }\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        repo.join("src/consumer.ts"),
+        "import { one, two, three } from './api';\nexport const used = one + two + three;\n",
+    )
+    .unwrap();
+
+    let feedback = blocking_feedback(&repo, &cache);
+    assert!(
+        feedback.contains("src/copy.ts: sense.duplication.identical_file"),
+        "{feedback}"
+    );
+    assert!(feedback.contains("  at src/copy.ts; changed"), "{feedback}");
+    assert!(feedback.contains("  at src/original.ts"), "{feedback}");
+    assert!(
+        feedback.contains("sense.interface.edge_selectors")
+            && feedback.contains("toward src/api.ts"),
+        "{feedback}"
+    );
+    assert!(
+        feedback.contains("sense.interface.shape_members") && feedback.contains("[SessionState]"),
+        "{feedback}"
+    );
+    assert!(
+        feedback.contains("hint: unify behind one clear abstraction"),
+        "{feedback}"
+    );
+    assert!(
+        feedback.contains("hint: narrow the boundary or move responsibility"),
+        "{feedback}"
+    );
+}
+
+#[test]
+fn post_write_gate_surfaces_documentation_details_and_hints() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    fs::create_dir_all(repo.join("docs")).unwrap();
+    fs::write(
+        repo.join(".opcore.json"),
+        r#"{
+  "schemaVersion": 1,
+  "sense": { "importantFanIn": 1 },
+  "documentation": {
+    "bindings": [{ "source": "src/api.ts", "document": "docs/api.md" }],
+    "maxDocumentLines": 3
+  }
+}"#,
+    )
+    .unwrap();
+    fs::write(repo.join("docs/api.md"), "# API\nStable contract.\n").unwrap();
+    fs::write(repo.join("src/api.ts"), "export const one = 1;\n").unwrap();
+    fs::write(
+        repo.join("src/consumer.ts"),
+        "import { one } from './api';\nexport const used = one;\n",
+    )
+    .unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-qm", "doc evidence baseline"]);
+
+    fs::write(
+        repo.join("src/api.ts"),
+        "export const one = 1;\nexport const two = 2;\n",
+    )
+    .unwrap();
+    let feedback = blocking_feedback(&repo, &cache);
+    assert!(
+        feedback.contains(
+            "src/api.ts: sense.documentation.document_not_updated: update the registered document with this source change (docs/api.md)"
+        ),
+        "{feedback}"
+    );
+    assert!(
+        feedback.contains("hint: update the bound document to reflect the real contract change"),
+        "{feedback}"
+    );
+
+    fs::write(repo.join("docs/api.md"), "# API\n1\n2\n3\n4\n").unwrap();
+    let doc_cap_feedback = blocking_feedback(&repo, &cache);
+    assert!(
+        doc_cap_feedback.contains(
+            "docs/api.md: sense.documentation.max_document_lines: bound document exceeds configured line limit (5 vs limit 3; was 2)"
+        ),
+        "{doc_cap_feedback}"
+    );
+    assert!(
+        doc_cap_feedback.contains("hint: bind to a focused subsystem document"),
+        "{doc_cap_feedback}"
+    );
+}
+
+#[test]
+fn post_write_gate_reports_verify_and_sense_together_including_introduced_gap_label() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    fs::write(
+        repo.join(".opcore.json"),
+        r#"{"schemaVersion":1,"coverage":{"allowPartial":true,"blockIntroducedGaps":true}}"#,
+    )
+    .unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-qm", "gap policy"]);
+
+    fs::write(
+        repo.join("src/a.ts"),
+        "import { missing } from './nope';\nexport function violation(a,b,c,d,e,f) { return missing + a; }\n",
+    )
+    .unwrap();
+
+    let feedback = blocking_feedback(&repo, &cache);
+    assert!(
+        feedback.contains("Opcore Verify requires intervention"),
+        "{feedback}"
+    );
+    assert!(feedback.contains("complexity.max-parameters"), "{feedback}");
+    assert!(
+        feedback.contains("Opcore Project Sense requires intervention"),
+        "{feedback}"
+    );
+    assert!(
+        feedback.contains(
+            "src/a.ts: sense.coverage.introduced_gap: introduced unresolved reference \"./nope\""
+        ),
+        "{feedback}"
+    );
+    assert_eq!(
+        feedback
+            .matches("all selected uncommitted worktree changes against HEAD")
+            .count(),
+        1,
+        "{feedback}"
+    );
 }
 
 fn numbered_exports(count: usize) -> String {

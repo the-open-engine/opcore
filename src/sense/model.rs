@@ -1,4 +1,7 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt::Write as _,
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -26,6 +29,18 @@ pub enum ResolutionGapKind {
     Ambiguous,
     Unresolved,
     UnsupportedDynamic,
+}
+
+impl ResolutionGapKind {
+    pub(crate) const fn label(self) -> &'static str {
+        match self {
+            Self::NodeBuiltin => "node built-in",
+            Self::External => "external reference",
+            Self::Ambiguous => "ambiguous reference",
+            Self::Unresolved => "unresolved reference",
+            Self::UnsupportedDynamic => "unsupported dynamic reference",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
@@ -85,6 +100,29 @@ pub struct DuplicateOccurrence {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub callable_kind: Option<CallableKind>,
     pub changed: bool,
+}
+
+impl DuplicateOccurrence {
+    pub(crate) fn format_location(&self) -> String {
+        let changed = if self.changed { "; changed" } else { "" };
+        match self.range {
+            Some(range) => format!("{}:{}{changed}", self.path, range.start.line),
+            None => format!("{}{changed}", self.path),
+        }
+    }
+}
+
+pub(crate) fn format_cycle_witness(witness: &[RepoPath], truncated: bool) -> Option<String> {
+    if witness.is_empty() {
+        return None;
+    }
+    let joined = witness
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(" -> ");
+    let suffix = if truncated { " (truncated)" } else { "" };
+    Some(format!("{joined}{suffix}"))
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -219,6 +257,19 @@ pub struct InterfaceFinding {
     pub basis: String,
 }
 
+impl InterfaceFinding {
+    pub(crate) fn target_suffix(&self) -> String {
+        let mut suffix = String::new();
+        if let Some(target) = &self.target {
+            let _ = write!(suffix, " toward {target}");
+        }
+        if let Some(entity) = &self.entity {
+            let _ = write!(suffix, " [{entity}]");
+        }
+        suffix
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[expect(
@@ -288,6 +339,40 @@ pub struct DocumentationRequirement {
     pub after: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<usize>,
+}
+
+impl DocumentationRequirement {
+    pub(crate) fn summary_message(&self) -> &'static str {
+        match self.code.as_str() {
+            "sense.documentation.missing_binding" => {
+                "add this source to .opcore.json documentation.bindings"
+            }
+            "sense.documentation.missing_document" => "the registered document is missing",
+            "sense.documentation.document_not_updated" => {
+                "update the registered document with this source change"
+            }
+            "sense.documentation.stale_binding" => "update or remove the old documentation binding",
+            "sense.documentation.max_document_lines" => {
+                "bound document exceeds configured line limit"
+            }
+            "sense.documentation.max_bindings_per_document" => {
+                "bound document exceeds configured binding limit"
+            }
+            _ => "documentation ownership needs attention",
+        }
+    }
+
+    pub(crate) fn detail(&self) -> String {
+        match (self.before, self.after, self.limit) {
+            (Some(before), Some(after), Some(limit)) => {
+                format!(" ({after} vs limit {limit}; was {before})")
+            }
+            _ => self
+                .document
+                .as_ref()
+                .map_or_else(String::new, |document| format!(" ({document})")),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
