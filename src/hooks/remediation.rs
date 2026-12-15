@@ -3,17 +3,24 @@
 use crate::{model::Diagnostic, sense::model::SenseReport};
 
 const COMPLEXITY_HINT: &str = concat!(
-    "hint: decompose into cohesive helpers or grouped inputs with headroom ",
-    "rather than shaving a single line or branch to barely pass."
+    "hint: simplify the design or split along real conceptual boundaries with headroom; ",
+    "do not shave a single line or branch or slice into pass-through helpers."
 );
 const DIRECTORY_FILES_HINT: &str = "hint: group related modules into cohesive subdirectories instead of adding more flat sibling files.";
 const INTERFACE_HEADROOM_HINT: &str = concat!(
-    "hint: split responsibilities to create headroom well below the interface limit ",
-    "rather than trimming just enough to pass."
+    "hint: narrow the boundary or move responsibility to the right side of the seam ",
+    "with headroom rather than trimming just enough to pass."
+);
+const DUPLICATION_HINT: &str = concat!(
+    "hint: unify behind one clear abstraction when the copies share the same concept; ",
+    "do not make cosmetic edits to evade detection or force unrelated logic together."
 );
 const DOCUMENTATION_HINT: &str = "hint: bind to a focused subsystem document rather than appending to a catch-all architecture doc.";
-const CYCLE_HINT: &str = "hint: extract shared contracts into a leaf module or invert the dependency rather than hiding the edge.";
-const COVERAGE_GAP_HINT: &str = "hint: resolve the introduced ambiguous, unresolved, or dynamic import locally instead of hiding the dependency edge.";
+const DOCUMENTATION_UPDATE_HINT: &str =
+    "hint: update the bound document to reflect the real contract change, not a cosmetic diff.";
+const CYCLE_HINT: &str = "hint: restore one-way dependencies along the witness path (extract a shared leaf or invert an edge) rather than hiding the edge.";
+const COVERAGE_GAP_HINT: &str =
+    "hint: make the dependency explicit and resolvable locally rather than hiding the edge.";
 
 pub(crate) fn verify_hints(diagnostics: &[Diagnostic]) -> Vec<String> {
     let mut hints = Vec::new();
@@ -22,9 +29,9 @@ pub(crate) fn verify_hints(diagnostics: &[Diagnostic]) -> Vec<String> {
             let hint = match diagnostic_limit(diagnostic) {
                 Some(limit) => file_lines_hint(limit),
                 None => concat!(
-                    "hint: extract a cohesive submodule (prefer a feature directory over flat sibling files) ",
-                    "to bring this well below the line limit; do not trim blank lines, compress formatting, ",
-                    "or stop just under the limit."
+                    "hint: extract a cohesive submodule with a narrow boundary ",
+                    "(prefer a feature directory over flat sibling files) to bring this well below ",
+                    "the line limit; do not trim blank lines, compress formatting, or stop just under the limit."
                 )
                 .into(),
             };
@@ -40,6 +47,9 @@ pub(crate) fn sense_hints(report: &SenseReport) -> Vec<String> {
     let mut hints = Vec::new();
     if !report.introduced_cycles.is_empty() || !report.introduced_directory_cycles.is_empty() {
         push_unique(&mut hints, CYCLE_HINT.into());
+    }
+    if !report.introduced_duplicates.is_empty() {
+        push_unique(&mut hints, DUPLICATION_HINT.into());
     }
     if !report.introduced_resolution_gaps.is_empty() {
         push_unique(&mut hints, COVERAGE_GAP_HINT.into());
@@ -67,13 +77,16 @@ fn collect_interface_hints(report: &SenseReport, hints: &mut Vec<String>) {
 
 fn collect_documentation_hints(report: &SenseReport, hints: &mut Vec<String>) {
     for requirement in &report.documentation_requirements {
-        if matches!(
-            requirement.code.as_str(),
+        match requirement.code.as_str() {
             "sense.documentation.missing_binding"
-                | "sense.documentation.max_bindings_per_document"
-                | "sense.documentation.max_document_lines"
-        ) {
-            push_unique(hints, DOCUMENTATION_HINT.into());
+            | "sense.documentation.max_bindings_per_document"
+            | "sense.documentation.max_document_lines" => {
+                push_unique(hints, DOCUMENTATION_HINT.into());
+            }
+            "sense.documentation.document_not_updated" => {
+                push_unique(hints, DOCUMENTATION_UPDATE_HINT.into());
+            }
+            _ => {}
         }
     }
 }
@@ -105,7 +118,8 @@ fn file_lines_hint(limit: usize) -> String {
     let target = headroom_target(limit);
     format!(
         concat!(
-            "hint: extract a cohesive submodule (prefer a feature directory over flat sibling files) ",
+            "hint: extract a cohesive submodule with a narrow boundary ",
+            "(prefer a feature directory over flat sibling files) ",
             "to bring this well below {limit} lines (aim for <= {target}); do not trim blank lines, ",
             "compress formatting, or stop just under the limit."
         ),
@@ -118,9 +132,9 @@ fn growth_file_lines_hint(limit: usize) -> String {
     let target = headroom_target(limit);
     format!(
         concat!(
-            "hint: this file is already above the {limit}-line growth cap; extract a cohesive ",
-            "submodule into a feature directory to cut well below {limit} lines (aim for <= {target}) ",
-            "instead of trimming to stay flat."
+            "hint: this file is above the {limit}-line cap; extract a cohesive ",
+            "submodule with a narrow boundary into a feature directory to cut well below {limit} ",
+            "lines (aim for <= {target}) instead of trimming to stay flat."
         ),
         limit = limit,
         target = target,
@@ -168,6 +182,7 @@ mod tests {
         ]);
         assert_eq!(hints.len(), 2);
         assert!(hints[0].contains("well below 450 lines (aim for <= 360)"));
-        assert!(hints[1].contains("decompose into cohesive helpers"));
+        assert!(hints[0].contains("narrow boundary"));
+        assert!(hints[1].contains("real conceptual boundaries"));
     }
 }

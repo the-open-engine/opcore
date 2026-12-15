@@ -590,23 +590,14 @@ fn post_write_gate_includes_headroom_remediation_hints_on_blocks() {
 }
 
 #[test]
-fn post_write_gate_surfaces_duplicate_locations_interface_targets_and_doc_details() {
+fn post_write_gate_surfaces_duplicate_locations_and_interface_targets() {
     let temp = tempfile::tempdir().unwrap();
     let (repo, cache) = initialized_repository(temp.path());
-    fs::create_dir_all(repo.join("docs")).unwrap();
     fs::write(
         repo.join(".opcore.json"),
-        r#"{
-  "schemaVersion": 1,
-  "sense": { "maxEdgeSelectors": 2, "maxShapeMembers": 2, "importantFanIn": 1 },
-  "documentation": {
-    "bindings": [{ "source": "src/api.ts", "document": "docs/api.md" }],
-    "maxDocumentLines": 3
-  }
-}"#,
+        r#"{"schemaVersion":1,"sense":{"maxEdgeSelectors":2,"maxShapeMembers":2}}"#,
     )
     .unwrap();
-    fs::write(repo.join("docs/api.md"), "# API\nStable contract.\n").unwrap();
     fs::write(
         repo.join("src/api.ts"),
         concat!(
@@ -627,8 +618,6 @@ fn post_write_gate_surfaces_duplicate_locations_interface_targets_and_doc_detail
     git(&repo, &["add", "."]);
     git(&repo, &["commit", "-qm", "sense evidence baseline"]);
 
-    // Introduce: duplicate identical file, edge_selectors toward src/api.ts, shape_members [SessionState],
-    // and document_not_updated on src/api.ts (bound to docs/api.md).
     fs::write(repo.join("src/copy.ts"), &duplicated_body).unwrap();
     fs::write(
         repo.join("src/api.ts"),
@@ -636,7 +625,6 @@ fn post_write_gate_surfaces_duplicate_locations_interface_targets_and_doc_detail
             "export const one = 1;\n",
             "export const two = 2;\n",
             "export const three = 3;\n",
-            "export const four = 4;\n",
             "export interface SessionState { a: number; b: number; c: number; }\n",
         ),
     )
@@ -664,19 +652,69 @@ fn post_write_gate_surfaces_duplicate_locations_interface_targets_and_doc_detail
         "{feedback}"
     );
     assert!(
+        feedback.contains("hint: unify behind one clear abstraction"),
+        "{feedback}"
+    );
+    assert!(
+        feedback.contains("hint: narrow the boundary or move responsibility"),
+        "{feedback}"
+    );
+}
+
+#[test]
+fn post_write_gate_surfaces_documentation_details_and_hints() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    fs::create_dir_all(repo.join("docs")).unwrap();
+    fs::write(
+        repo.join(".opcore.json"),
+        r#"{
+  "schemaVersion": 1,
+  "sense": { "importantFanIn": 1 },
+  "documentation": {
+    "bindings": [{ "source": "src/api.ts", "document": "docs/api.md" }],
+    "maxDocumentLines": 3
+  }
+}"#,
+    )
+    .unwrap();
+    fs::write(repo.join("docs/api.md"), "# API\nStable contract.\n").unwrap();
+    fs::write(repo.join("src/api.ts"), "export const one = 1;\n").unwrap();
+    fs::write(
+        repo.join("src/consumer.ts"),
+        "import { one } from './api';\nexport const used = one;\n",
+    )
+    .unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-qm", "doc evidence baseline"]);
+
+    fs::write(
+        repo.join("src/api.ts"),
+        "export const one = 1;\nexport const two = 2;\n",
+    )
+    .unwrap();
+    let feedback = blocking_feedback(&repo, &cache);
+    assert!(
         feedback.contains(
             "src/api.ts: sense.documentation.document_not_updated: update the registered document with this source change (docs/api.md)"
         ),
         "{feedback}"
     );
+    assert!(
+        feedback.contains("hint: update the bound document to reflect the real contract change"),
+        "{feedback}"
+    );
 
-    // Updating docs/api.md beyond maxDocumentLines surfaces the line limit detail.
     fs::write(repo.join("docs/api.md"), "# API\n1\n2\n3\n4\n").unwrap();
     let doc_cap_feedback = blocking_feedback(&repo, &cache);
     assert!(
         doc_cap_feedback.contains(
             "docs/api.md: sense.documentation.max_document_lines: bound document exceeds configured line limit (5 vs limit 3; was 2)"
         ),
+        "{doc_cap_feedback}"
+    );
+    assert!(
+        doc_cap_feedback.contains("hint: bind to a focused subsystem document"),
         "{doc_cap_feedback}"
     );
 }
