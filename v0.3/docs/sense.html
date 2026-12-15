@@ -64,6 +64,11 @@ extraction and resolution coverage fields still describe missing or unsupported
 dependencies, and exporting all confirmed edges does not imply complete coverage.</p>
 <p>Without <code>--edges</code>, these four fields are absent. The flag has no effect on human
 output and does not change edge resolution, policy, or caching.</p>
+<p>The Rust function <code>opcore::api::dependency_graph</code> can return confirmed imports
+when only duplicate fingerprint extraction or collection reached a limit. It sets
+<code>partial</code> to <code>true</code>. The CLI still reports an incomplete assessment. Any additional
+failure, including truncated dependency facts or output, still blocks the library
+export.</p>
 <h2 id="dependency-envelope"><a class="doc-anchor" href="#dependency-envelope">§</a>Dependency Envelope</h2>
 <p>An edge exists only when one local target is confirmed against the exact view. Resolution never executes or interprets project configuration.</p>
 <div><table><thead><tr><th>Family</th><th>Confirmed facts</th><th>Deliberately not resolved</th></tr></thead><tbody>
