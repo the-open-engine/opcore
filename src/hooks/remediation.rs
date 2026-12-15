@@ -6,10 +6,16 @@ const COMPLEXITY_HINT: &str = concat!(
     "hint: simplify the design or split along real conceptual boundaries with headroom; ",
     "do not shave a single line or branch or slice into pass-through helpers."
 );
+const LINE_BYTES_HINT: &str =
+    "hint: wrap oversized expressions or move large embedded literals out of logic lines.";
 const DIRECTORY_FILES_HINT: &str = "hint: group related modules into cohesive subdirectories instead of adding more flat sibling files.";
 const INTERFACE_HEADROOM_HINT: &str = concat!(
     "hint: narrow the boundary or move responsibility to the right side of the seam ",
     "with headroom rather than trimming just enough to pass."
+);
+const BLAST_RADIUS_HINT: &str = concat!(
+    "hint: high blast radius; isolate volatile logic away from widely depended-on hubs ",
+    "so downstream callers do not transitively depend on it."
 );
 const DUPLICATION_HINT: &str = concat!(
     "hint: unify behind one clear abstraction when the copies share the same concept; ",
@@ -36,6 +42,8 @@ pub(crate) fn verify_hints(diagnostics: &[Diagnostic]) -> Vec<String> {
                 .into(),
             };
             push_unique(&mut hints, hint);
+        } else if diagnostic.rule_id == "hygiene.max-line-bytes" {
+            push_unique(&mut hints, LINE_BYTES_HINT.into());
         } else if is_complexity_rule(&diagnostic.rule_id) {
             push_unique(&mut hints, COMPLEXITY_HINT.into());
         }
@@ -67,6 +75,9 @@ fn collect_interface_hints(report: &SenseReport, hints: &mut Vec<String>) {
             }
             "sense.interface.directory_files" => {
                 push_unique(hints, DIRECTORY_FILES_HINT.into());
+            }
+            "sense.interface.reachable_dependents" => {
+                push_unique(hints, BLAST_RADIUS_HINT.into());
             }
             _ => {
                 push_unique(hints, INTERFACE_HEADROOM_HINT.into());
@@ -177,12 +188,14 @@ mod tests {
         let hints = verify_hints(&[
             make("hygiene.max-file-lines", evidence.clone()),
             make("hygiene.max-file-lines", evidence),
+            make("hygiene.max-line-bytes", BTreeMap::new()),
             make("complexity.max-cyclomatic-complexity", BTreeMap::new()),
             make("complexity.max-parameters", BTreeMap::new()),
         ]);
-        assert_eq!(hints.len(), 2);
+        assert_eq!(hints.len(), 3);
         assert!(hints[0].contains("well below 450 lines (aim for <= 360)"));
         assert!(hints[0].contains("narrow boundary"));
-        assert!(hints[1].contains("real conceptual boundaries"));
+        assert!(hints[1].contains("wrap oversized expressions"));
+        assert!(hints[2].contains("real conceptual boundaries"));
     }
 }

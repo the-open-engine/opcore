@@ -323,12 +323,19 @@ fn append_duplicate_feedback(feedback: &mut String, report: &SenseReport, limit:
         let Some(occurrence) = duplicate.occurrences.first() else {
             continue;
         };
-        let line = occurrence.range.map_or(0, |range| range.start.line);
-        let _ = write!(
-            feedback,
-            "\n{}:{line}: {rule}: duplicate {kind} ({} occurrences, was {})",
-            occurrence.path, duplicate.after_count, duplicate.before_count,
-        );
+        if let Some(range) = occurrence.range {
+            let _ = write!(
+                feedback,
+                "\n{}:{}: {rule}: duplicate {kind} ({} occurrences, was {})",
+                occurrence.path, range.start.line, duplicate.after_count, duplicate.before_count,
+            );
+        } else {
+            let _ = write!(
+                feedback,
+                "\n{}: {rule}: duplicate {kind} ({} occurrences, was {})",
+                occurrence.path, duplicate.after_count, duplicate.before_count,
+            );
+        }
         for item in duplicate.occurrences.iter().take(MAX_DUPLICATE_OCCURRENCES) {
             let _ = write!(feedback, "\n  at {}", item.format_location());
         }

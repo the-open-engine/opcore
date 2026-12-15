@@ -637,7 +637,7 @@ fn post_write_gate_surfaces_duplicate_locations_and_interface_targets() {
 
     let feedback = blocking_feedback(&repo, &cache);
     assert!(
-        feedback.contains("sense.duplication.identical_file"),
+        feedback.contains("src/copy.ts: sense.duplication.identical_file"),
         "{feedback}"
     );
     assert!(feedback.contains("  at src/copy.ts; changed"), "{feedback}");
