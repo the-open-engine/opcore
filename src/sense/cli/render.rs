@@ -1,10 +1,10 @@
 use std::fmt::Write as _;
 
-use crate::{limits::MAX_OBSERVATION_PATHS, path::RepoPath};
+use crate::limits::MAX_OBSERVATION_PATHS;
 
 use super::super::model::{
-    DuplicateKind, FingerprintCoverage, GraphViewSummary, InterfaceCoverage, ResolutionGapKind,
-    SenseReport, SenseStatus,
+    DuplicateKind, FingerprintCoverage, GraphViewSummary, InterfaceCoverage, SenseReport,
+    SenseStatus, format_cycle_witness,
 };
 use super::partial_only_for_node_builtins;
 
@@ -56,24 +56,15 @@ pub(super) fn human_output(report: &SenseReport) -> String {
 
 fn append_interfaces(output: &mut String, report: &SenseReport) {
     for finding in &report.interface_findings {
-        let target = finding
-            .target
-            .as_ref()
-            .map_or_else(String::new, |target| format!(" toward {target}"));
-        let entity = finding
-            .entity
-            .as_ref()
-            .map_or_else(String::new, |entity| format!(" [{entity}]"));
         let _ = writeln!(
             output,
-            "interface: {} has {} {} (was {}; limit {}){}{}",
+            "interface: {} has {} {} (was {}; limit {}){}",
             finding.path,
             finding.after,
             finding.metric,
             finding.before,
             finding.limit,
-            target,
-            entity,
+            finding.target_suffix(),
         );
     }
 }
@@ -84,7 +75,7 @@ fn append_introduced_gaps(output: &mut String, report: &SenseReport) {
             output,
             "coverage gap: {} introduces {} {:?} [sense.coverage.introduced_gap]",
             gap.path,
-            resolution_gap_label(gap.kind),
+            gap.kind.label(),
             gap.specifier,
         );
     }
@@ -92,21 +83,12 @@ fn append_introduced_gaps(output: &mut String, report: &SenseReport) {
 
 fn append_documentation(output: &mut String, report: &SenseReport) {
     for requirement in &report.documentation_requirements {
-        let detail = match (requirement.before, requirement.after, requirement.limit) {
-            (Some(before), Some(after), Some(limit)) => {
-                format!(" ({after} vs limit {limit}; was {before})")
-            }
-            _ => requirement
-                .document
-                .as_ref()
-                .map_or_else(String::new, |document| format!(" ({document})")),
-        };
         let _ = writeln!(
             output,
             "documentation: {}: {}{} [{}]",
             requirement.path,
-            documentation_message(&requirement.code),
-            detail,
+            requirement.summary_message(),
+            requirement.detail(),
             requirement.code,
         );
     }
@@ -177,17 +159,10 @@ fn append_cycles(output: &mut String, report: &SenseReport) {
     }
 }
 
-fn append_cycle_witness(output: &mut String, witness: &[RepoPath], truncated: bool) {
-    if witness.is_empty() {
-        return;
+fn append_cycle_witness(output: &mut String, witness: &[crate::path::RepoPath], truncated: bool) {
+    if let Some(formatted) = format_cycle_witness(witness, truncated) {
+        let _ = writeln!(output, "  witness: {formatted}");
     }
-    let joined = witness
-        .iter()
-        .map(ToString::to_string)
-        .collect::<Vec<_>>()
-        .join(" -> ");
-    let suffix = if truncated { " (truncated)" } else { "" };
-    let _ = writeln!(output, "  witness: {joined}{suffix}");
 }
 
 fn append_duplicates(output: &mut String, report: &SenseReport) {
@@ -207,38 +182,11 @@ fn append_duplicates(output: &mut String, report: &SenseReport) {
             duplicate.after_count, duplicate.before_count
         );
         for occurrence in duplicate.occurrences.iter().take(4) {
-            let changed = if occurrence.changed { "; changed" } else { "" };
-            if let Some(range) = occurrence.range {
-                let _ = writeln!(
-                    output,
-                    "  at {}:{}{changed}",
-                    occurrence.path, range.start.line
-                );
-            } else {
-                let _ = writeln!(output, "  at {}{changed}", occurrence.path);
-            }
+            let _ = writeln!(output, "  at {}", occurrence.format_location());
         }
         if duplicate.occurrences_truncated || duplicate.occurrences.len() > 4 {
             let _ = writeln!(output, "  more occurrences are available in --json output");
         }
-    }
-}
-
-fn documentation_message(code: &str) -> &'static str {
-    match code {
-        "sense.documentation.missing_binding" => {
-            "add this source to .opcore.json documentation.bindings"
-        }
-        "sense.documentation.missing_document" => "the registered document is missing",
-        "sense.documentation.document_not_updated" => {
-            "update the registered document with this source change"
-        }
-        "sense.documentation.stale_binding" => "update or remove the old documentation binding",
-        "sense.documentation.max_document_lines" => "bound document exceeds configured line limit",
-        "sense.documentation.max_bindings_per_document" => {
-            "bound document exceeds configured binding limit"
-        }
-        _ => "documentation ownership needs attention",
     }
 }
 
@@ -305,7 +253,7 @@ fn append_resolution_coverage(output: &mut String, label: &str, view: &GraphView
         let _ = writeln!(
             output,
             "  {}: {} imports {:?}",
-            resolution_gap_label(gap.kind),
+            gap.kind.label(),
             gap.path,
             gap.specifier
         );
@@ -315,16 +263,6 @@ fn append_resolution_coverage(output: &mut String, label: &str, view: &GraphView
             output,
             "  more resolution gaps are available than this bounded sample"
         );
-    }
-}
-
-const fn resolution_gap_label(kind: ResolutionGapKind) -> &'static str {
-    match kind {
-        ResolutionGapKind::NodeBuiltin => "node built-in",
-        ResolutionGapKind::External => "external reference",
-        ResolutionGapKind::Ambiguous => "ambiguous reference",
-        ResolutionGapKind::Unresolved => "unresolved reference",
-        ResolutionGapKind::UnsupportedDynamic => "unsupported dynamic reference",
     }
 }
 

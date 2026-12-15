@@ -147,6 +147,20 @@ impl WorkflowEvaluation {
         Ok(())
     }
 
+    pub(crate) fn sense_requires_intervention(&self) -> bool {
+        let WorkflowOutcome::Evaluated(evaluated) = &self.outcome else {
+            return false;
+        };
+        let coverage = &self.configuration.policy.coverage;
+        sense_cli::enforce_report(
+            &evaluated.sense,
+            false,
+            coverage.allow_partial,
+            coverage.allow_node_builtins,
+        )
+        .is_err()
+    }
+
     fn report(&self, args: &RunRequest<'_>) -> Value {
         match &self.outcome {
             WorkflowOutcome::Disabled => json!({
