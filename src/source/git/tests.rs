@@ -1,4 +1,4 @@
-use super::*;
+use super::{test_support::initialize_repository, *};
 
 #[test]
 fn git_process_output_is_actively_bounded() {
@@ -9,20 +9,6 @@ fn git_process_output_is_actively_bounded() {
         objects::bounded_command_output(&mut command, 8, 8),
         Err(SourceError::Incomplete(_))
     ));
-}
-
-fn initialize_repository(root: &Path) {
-    fs::create_dir_all(root.join("src")).unwrap();
-    git_at(root, ["init", "-q"]).unwrap();
-    git_at(root, ["config", "user.name", "Test"]).unwrap();
-    git_at(root, ["config", "user.email", "test@example.com"]).unwrap();
-    fs::write(
-        root.join("src/a.ts"),
-        "export function ok(a) { return a; }\n",
-    )
-    .unwrap();
-    git_at(root, ["add", "src/a.ts"]).unwrap();
-    git_at(root, ["commit", "-qm", "initial"]).unwrap();
 }
 
 #[test]

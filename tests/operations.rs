@@ -27,7 +27,7 @@ fn git(repo: &Path, args: &[&str]) {
 
 fn initialize(repo: &Path) {
     fs::create_dir_all(repo.join("src")).unwrap();
-    git(repo, &["init", "-q"]);
+    git(repo, &["init", "-q", "--template="]);
     git(repo, &["config", "user.name", "Test"]);
     git(repo, &["config", "user.email", "test@example.com"]);
     fs::write(repo.join("src/a.ts"), "export const first = 1;\n").unwrap();
@@ -98,7 +98,7 @@ fn strict_policy_drives_verify_and_sense_and_binds_freshness() {
     let (repo, cache) = repository_and_cache(temp.path());
     fs::write(
         repo.join(".opcore.json"),
-        r#"{"schemaVersion":1,"verify":{"maxParameters":1},"sense":{"maxModuleExports":0}}"#,
+        r#"{"schemaVersion":1,"verify":{"maxParameters":1},"sense":{"maxModuleExports":0},"rules":{"sense.interface.module_exports":{"severity":"error"}}}"#,
     )
     .unwrap();
     fs::write(

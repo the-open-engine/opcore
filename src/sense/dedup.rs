@@ -1,3 +1,6 @@
+use super::rules::includes_duplicate;
+use crate::policy::RulePolicies;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{
@@ -23,6 +26,7 @@ pub(super) type FactKeyLookup = BTreeMap<ContentId, BTreeMap<String, FileFactKey
 
 #[derive(Clone, Copy)]
 pub(super) struct DedupInputs<'a> {
+    pub rules: &'a RulePolicies,
     pub before: &'a SourceSnapshot,
     pub after: &'a SourceSnapshot,
     pub file_facts: &'a facts::FactMap,
@@ -48,6 +52,7 @@ pub(super) fn introduced_duplicates(inputs: DedupInputs<'_>) -> DedupResult {
     let changed_paths = canonical_changed_paths(inputs.changed_paths, inputs.continuity);
     let (mut findings, suppressed_paths, mut findings_truncated) =
         identical_file_findings(IdenticalFileInputs {
+            rules: inputs.rules,
             before: inputs.before,
             after: inputs.after,
             changed_paths: &changed_paths,
@@ -57,51 +62,39 @@ pub(super) fn introduced_duplicates(inputs: DedupInputs<'_>) -> DedupResult {
         });
     let empty_continuity = BTreeMap::new();
     let before = callable_view(
+        inputs.rules,
         inputs.before,
         inputs.file_facts,
         inputs.fact_keys,
         inputs.continuity,
     );
     let after = callable_view(
+        inputs.rules,
         inputs.after,
         inputs.file_facts,
         inputs.fact_keys,
         &empty_continuity,
     );
+    let empty_suppressed = BTreeSet::new();
+    let file_severity = duplicate_severity(inputs.rules, DuplicateKind::IdenticalFile);
+    let callable_severity = duplicate_severity(inputs.rules, DuplicateKind::CallableBody);
+    let callable_suppressed = if file_severity >= callable_severity {
+        &suppressed_paths
+    } else {
+        &empty_suppressed
+    };
     let callable_limit = inputs.finding_limit.saturating_sub(findings.len());
     let (callable_findings, callable_truncated) = callable_findings(
         &before.groups,
         &after.groups,
         &changed_paths,
-        &suppressed_paths,
+        callable_suppressed,
         callable_limit,
     );
     findings.extend(callable_findings);
     findings_truncated |= callable_truncated;
-    let region_limit = inputs.finding_limit.saturating_sub(findings.len());
-    let region_result = regions::region_findings(regions::RegionInputs {
-        before: inputs.before,
-        after: inputs.after,
-        file_facts: inputs.file_facts,
-        fact_keys: inputs.fact_keys,
-        changed_paths: &changed_paths,
-        continuity: inputs.continuity,
-        suppressed_paths: &suppressed_paths,
-        callable_findings: &findings,
-        finding_limit: region_limit,
-    });
-    issues.extend(snapshot_limit_issues(
-        inputs.before,
-        inputs.file_facts,
-        inputs.fact_keys,
-        &[SenseView::Before],
-    ));
-    issues.extend(snapshot_limit_issues(
-        inputs.after,
-        inputs.file_facts,
-        inputs.fact_keys,
-        &[SenseView::After],
-    ));
+    let region_result = collect_regions(inputs, &changed_paths, &suppressed_paths, &findings);
+    issues.extend(collect_limit_issues(inputs));
     findings.extend(region_result.findings);
     findings_truncated |= region_result.findings_truncated;
     let mut before_coverage = before.coverage;
@@ -120,14 +113,89 @@ pub(super) fn introduced_duplicates(inputs: DedupInputs<'_>) -> DedupResult {
     }
 }
 
+fn duplicate_severity(rules: &RulePolicies, kind: DuplicateKind) -> crate::policy::RuleSeverity {
+    rules.severity(super::rules::duplicate_code(kind))
+}
+
+fn collect_regions(
+    inputs: DedupInputs<'_>,
+    changed_paths: &BTreeSet<RepoPath>,
+    suppressed_paths: &BTreeSet<RepoPath>,
+    findings: &[IntroducedDuplicate],
+) -> regions::RegionResult {
+    let file_severity = duplicate_severity(inputs.rules, DuplicateKind::IdenticalFile);
+    let callable_severity = duplicate_severity(inputs.rules, DuplicateKind::CallableBody);
+    let region_severity = inputs.rules.severity(crate::policy::TOKEN_REGION);
+    let empty = BTreeSet::new();
+    regions::region_findings(regions::RegionInputs {
+        rules: inputs.rules,
+        before: inputs.before,
+        after: inputs.after,
+        file_facts: inputs.file_facts,
+        fact_keys: inputs.fact_keys,
+        changed_paths,
+        continuity: inputs.continuity,
+        suppressed_paths: if file_severity >= region_severity {
+            suppressed_paths
+        } else {
+            &empty
+        },
+        callable_findings: if callable_severity >= region_severity {
+            findings
+        } else {
+            &[]
+        },
+        finding_limit: inputs.finding_limit.saturating_sub(findings.len()),
+    })
+}
+
+fn collect_limit_issues(inputs: DedupInputs<'_>) -> Vec<SenseIssue> {
+    let empty_continuity = BTreeMap::new();
+    [
+        (inputs.before, SenseView::Before),
+        (inputs.after, SenseView::After),
+    ]
+    .into_iter()
+    .flat_map(|(snapshot, view)| {
+        snapshot_limit_issues(
+            SnapshotLimitInputs {
+                rules: inputs.rules,
+                continuity: if view == SenseView::Before {
+                    inputs.continuity
+                } else {
+                    &empty_continuity
+                },
+                snapshot,
+                file_facts: inputs.file_facts,
+                fact_keys: inputs.fact_keys,
+            },
+            &[view],
+        )
+    })
+    .collect()
+}
+
 fn identical_snapshot_result(inputs: DedupInputs<'_>) -> DedupResult {
-    let mut coverage = fingerprint_coverage(inputs.before, inputs.file_facts, inputs.fact_keys);
-    let (region_coverage, region_issues) =
-        regions::validate_identical_snapshot(inputs.before, inputs.file_facts, inputs.fact_keys);
-    let mut issues = snapshot_limit_issues(
+    let mut coverage = fingerprint_coverage(
+        inputs.rules,
         inputs.before,
         inputs.file_facts,
         inputs.fact_keys,
+    );
+    let (region_coverage, region_issues) = regions::validate_identical_snapshot(
+        inputs.rules,
+        inputs.before,
+        inputs.file_facts,
+        inputs.fact_keys,
+    );
+    let mut issues = snapshot_limit_issues(
+        SnapshotLimitInputs {
+            rules: inputs.rules,
+            continuity: inputs.continuity,
+            snapshot: inputs.before,
+            file_facts: inputs.file_facts,
+            fact_keys: inputs.fact_keys,
+        },
         &[SenseView::Before, SenseView::After],
     );
     region_coverage.apply(&mut coverage);
@@ -164,19 +232,34 @@ struct SnapshotLimitState {
     callables: usize,
 }
 
-fn snapshot_limit_issues(
-    snapshot: &SourceSnapshot,
-    file_facts: &facts::FactMap,
-    fact_keys: &FactKeyLookup,
-    views: &[SenseView],
-) -> Vec<SenseIssue> {
+#[derive(Clone, Copy)]
+struct SnapshotLimitInputs<'a> {
+    rules: &'a RulePolicies,
+    continuity: &'a BTreeMap<RepoPath, RepoPath>,
+    snapshot: &'a SourceSnapshot,
+    file_facts: &'a facts::FactMap,
+    fact_keys: &'a FactKeyLookup,
+}
+
+fn snapshot_limit_issues(inputs: SnapshotLimitInputs<'_>, views: &[SenseView]) -> Vec<SenseIssue> {
+    let SnapshotLimitInputs {
+        rules,
+        continuity,
+        snapshot,
+        file_facts,
+        fact_keys,
+    } = inputs;
     let mut state = SnapshotLimitState::default();
     for file in snapshot.files() {
         let Some((_, file_facts)) = lookup_file_fact(file, file_facts, fact_keys) else {
             continue;
         };
-        observe_callable_limits(&mut state, &file.path, file_facts);
-        observe_region_limits(&mut state, &file.path, file_facts);
+        if includes_duplicate(rules, DuplicateKind::CallableBody, &file.path, continuity) {
+            observe_callable_limits(&mut state, &file.path, file_facts);
+        }
+        if includes_duplicate(rules, DuplicateKind::TokenRegion, &file.path, continuity) {
+            observe_region_limits(&mut state, &file.path, file_facts);
+        }
     }
     render_snapshot_limit_issues(state, views)
 }
@@ -321,6 +404,7 @@ struct FileGroup {
 
 #[derive(Clone, Copy)]
 struct IdenticalFileInputs<'a> {
+    rules: &'a RulePolicies,
     before: &'a SourceSnapshot,
     after: &'a SourceSnapshot,
     changed_paths: &'a BTreeSet<RepoPath>,
@@ -333,8 +417,18 @@ fn identical_file_findings(
     inputs: IdenticalFileInputs<'_>,
 ) -> (Vec<IntroducedDuplicate>, BTreeSet<RepoPath>, bool) {
     let empty_continuity = BTreeMap::new();
-    let before_groups = file_groups(inputs.before, inputs.minimum_bytes, inputs.continuity);
-    let after_groups = file_groups(inputs.after, inputs.minimum_bytes, &empty_continuity);
+    let before_groups = file_groups(
+        inputs.rules,
+        inputs.before,
+        inputs.minimum_bytes,
+        inputs.continuity,
+    );
+    let after_groups = file_groups(
+        inputs.rules,
+        inputs.after,
+        inputs.minimum_bytes,
+        &empty_continuity,
+    );
     let mut findings = Vec::new();
     let mut suppressed_paths = BTreeSet::new();
     let mut truncated = false;
@@ -389,15 +483,16 @@ fn identical_file_findings(
 }
 
 fn file_groups(
+    rules: &RulePolicies,
     snapshot: &SourceSnapshot,
     minimum_bytes: usize,
     continuity: &BTreeMap<RepoPath, RepoPath>,
 ) -> BTreeMap<ContentId, FileGroup> {
     let mut groups = BTreeMap::<ContentId, FileGroup>::new();
-    for file in snapshot
-        .files()
-        .filter(|file| file.bytes.len() >= minimum_bytes)
-    {
+    for file in snapshot.files().filter(|file| {
+        file.bytes.len() >= minimum_bytes
+            && includes_duplicate(rules, DuplicateKind::IdenticalFile, &file.path, continuity)
+    }) {
         let path = continuity
             .get(&file.path)
             .cloned()
@@ -427,23 +522,16 @@ struct CallableView {
 }
 
 fn fingerprint_coverage(
+    rules: &RulePolicies,
     snapshot: &SourceSnapshot,
     file_facts: &facts::FactMap,
     fact_keys: &FactKeyLookup,
 ) -> FingerprintCoverage {
-    let mut coverage = FingerprintCoverage::default();
-    for file in snapshot.files() {
-        coverage.files = coverage.files.saturating_add(1);
-        let Some(file_facts) = lookup_file_facts(file, file_facts, fact_keys) else {
-            coverage.unsupported_files = coverage.unsupported_files.saturating_add(1);
-            continue;
-        };
-        record_non_region_coverage(&mut coverage, file_facts);
-    }
-    coverage
+    callable_view(rules, snapshot, file_facts, fact_keys, &BTreeMap::new()).coverage
 }
 
 fn callable_view(
+    rules: &RulePolicies,
     snapshot: &SourceSnapshot,
     file_facts: &facts::FactMap,
     fact_keys: &FactKeyLookup,
@@ -452,16 +540,19 @@ fn callable_view(
     let mut groups = CallableGroups::new();
     let mut coverage = FingerprintCoverage::default();
     for file in snapshot.files() {
+        let callable =
+            includes_duplicate(rules, DuplicateKind::CallableBody, &file.path, continuity);
+        let region = includes_duplicate(rules, DuplicateKind::TokenRegion, &file.path, continuity);
+        if !callable && !region {
+            continue;
+        }
         coverage.files = coverage.files.saturating_add(1);
         let Some(file_facts) = lookup_file_facts(file, file_facts, fact_keys) else {
             coverage.unsupported_files = coverage.unsupported_files.saturating_add(1);
             continue;
         };
-        record_fingerprint_status(&mut coverage, file_facts);
-        if file_facts.callable_fingerprints.status != FingerprintExtractionStatus::Complete
-            || file_facts.callable_fingerprints.callables.is_empty()
-            || file_facts.callable_fingerprints.callables.len() > MAX_CALLABLE_FINGERPRINTS_PER_FILE
-        {
+        record_fingerprint_status(&mut coverage, file_facts, callable, region);
+        if !callable || !has_bounded_callables(file_facts) {
             continue;
         }
         let path = continuity
@@ -495,6 +586,13 @@ fn callable_view(
     CallableView { groups, coverage }
 }
 
+fn has_bounded_callables(file_facts: &FileFacts) -> bool {
+    let fingerprints = &file_facts.callable_fingerprints;
+    fingerprints.status == FingerprintExtractionStatus::Complete
+        && !fingerprints.callables.is_empty()
+        && fingerprints.callables.len() <= MAX_CALLABLE_FINGERPRINTS_PER_FILE
+}
+
 fn lookup_file_facts<'a>(
     file: &crate::model::SourceFile,
     file_facts: &'a facts::FactMap,
@@ -514,35 +612,20 @@ fn lookup_file_fact<'a>(
     file_facts.get(key).map(|facts| (*key, facts.as_ref()))
 }
 
-fn record_non_region_coverage(coverage: &mut FingerprintCoverage, file_facts: &FileFacts) {
-    record_fingerprint_status(coverage, file_facts);
-    if file_facts.callable_fingerprints.status != FingerprintExtractionStatus::Complete
-        || file_facts.callable_fingerprints.callables.len() > MAX_CALLABLE_FINGERPRINTS_PER_FILE
-    {
-        return;
-    }
-    let remaining =
-        MAX_CALLABLE_FINGERPRINTS_PER_REQUEST.saturating_sub(coverage.callable_occurrences);
-    coverage.callable_occurrences = coverage.callable_occurrences.saturating_add(
-        file_facts
-            .callable_fingerprints
-            .callables
-            .len()
-            .min(remaining),
-    );
-    coverage.request_truncated |= file_facts.callable_fingerprints.callables.len() > remaining;
-}
-
-fn record_fingerprint_status(coverage: &mut FingerprintCoverage, file_facts: &FileFacts) {
-    let mut status = file_facts
-        .callable_fingerprints
-        .status
-        .max(file_facts.region_fingerprints.status);
-    if file_facts.callable_fingerprints.callables.len() > MAX_CALLABLE_FINGERPRINTS_PER_FILE
-        || file_facts.region_fingerprints.anchors.len() > MAX_REGION_FINGERPRINTS_PER_FILE
-    {
-        status = FingerprintExtractionStatus::Truncated;
-    }
+fn record_fingerprint_status(
+    coverage: &mut FingerprintCoverage,
+    file_facts: &FileFacts,
+    callable: bool,
+    region: bool,
+) {
+    let callable_status =
+        selected_fingerprint_status(callable, file_facts.callable_fingerprints.status);
+    let region_status = selected_fingerprint_status(region, file_facts.region_fingerprints.status);
+    let status = if selected_fingerprints_overflow(file_facts, callable, region) {
+        FingerprintExtractionStatus::Truncated
+    } else {
+        callable_status.max(region_status)
+    };
     match status {
         FingerprintExtractionStatus::Complete => {
             coverage.complete_files = coverage.complete_files.saturating_add(1);
@@ -557,6 +640,24 @@ fn record_fingerprint_status(coverage: &mut FingerprintCoverage, file_facts: &Fi
             coverage.truncated_files = coverage.truncated_files.saturating_add(1);
         }
     }
+}
+
+fn selected_fingerprint_status(
+    enabled: bool,
+    status: FingerprintExtractionStatus,
+) -> FingerprintExtractionStatus {
+    if enabled {
+        status
+    } else {
+        FingerprintExtractionStatus::Complete
+    }
+}
+
+fn selected_fingerprints_overflow(file_facts: &FileFacts, callable: bool, region: bool) -> bool {
+    (callable
+        && file_facts.callable_fingerprints.callables.len() > MAX_CALLABLE_FINGERPRINTS_PER_FILE)
+        || (region
+            && file_facts.region_fingerprints.anchors.len() > MAX_REGION_FINGERPRINTS_PER_FILE)
 }
 
 fn callable_findings(
@@ -760,6 +861,7 @@ mod tests {
         let (changed, continuity) = change;
         let fact_keys = fact_key_lookup(&[before, after], parser_options);
         introduced_duplicates(DedupInputs {
+            rules: &RulePolicies::default(),
             before,
             after,
             file_facts: facts_by_file,
@@ -793,7 +895,24 @@ mod tests {
         let facts_by_file =
             facts::FactMap::from([(facts::key(&file, &options), Arc::new(file_facts))]);
         let fact_keys = fact_key_lookup(&[&snapshot], &options);
-        snapshot_limit_issues(&snapshot, &facts_by_file, &fact_keys, &[SenseView::After])
+        test_snapshot_limit_issues(&snapshot, &facts_by_file, &fact_keys)
+    }
+
+    fn test_snapshot_limit_issues(
+        snapshot: &SourceSnapshot,
+        file_facts: &facts::FactMap,
+        fact_keys: &FactKeyLookup,
+    ) -> Vec<SenseIssue> {
+        snapshot_limit_issues(
+            SnapshotLimitInputs {
+                rules: &RulePolicies::default(),
+                continuity: &BTreeMap::new(),
+                snapshot,
+                file_facts,
+                fact_keys,
+            },
+            &[SenseView::After],
+        )
     }
 
     fn request_limit_snapshot() -> SourceSnapshot {
@@ -1043,15 +1162,41 @@ mod tests {
             }),
         )]);
         let fact_keys = fact_key_lookup(&[&snapshot], &options);
-        let issue =
-            snapshot_limit_issues(&snapshot, &facts_by_file, &fact_keys, &[SenseView::After])
-                .into_iter()
-                .find(|issue| issue.code == "dedup_callable_request_limit")
-                .unwrap();
+        let issue = test_snapshot_limit_issues(&snapshot, &facts_by_file, &fact_keys)
+            .into_iter()
+            .find(|issue| issue.code == "dedup_callable_request_limit")
+            .unwrap();
 
         assert_eq!(issue.paths, vec![path("file-48.ts"), path("file-49.ts")]);
         assert_eq!(issue.processed, Some(MAX_CALLABLE_FINGERPRINTS_PER_REQUEST));
         assert!(!issue.paths_truncated);
+    }
+
+    #[test]
+    fn selected_fingerprint_limits_preserve_truncation_and_ignore_disabled_rules() {
+        let file_facts = FileFacts {
+            callable_fingerprints: CallableFingerprintFacts {
+                status: FingerprintExtractionStatus::Complete,
+                callables: vec![test_callable(); MAX_CALLABLE_FINGERPRINTS_PER_FILE + 1],
+            },
+            ..FileFacts::default()
+        };
+        // An enabled overflow remains truncated even if another extraction is unsupported.
+        let mut coverage = FingerprintCoverage::default();
+        record_fingerprint_status(&mut coverage, &file_facts, true, true);
+        assert_eq!(coverage.truncated_files, 1);
+        assert_eq!(coverage.unsupported_files, 0);
+
+        let mut coverage = FingerprintCoverage::default();
+        record_fingerprint_status(&mut coverage, &file_facts, false, true);
+        assert_eq!(coverage.truncated_files, 0);
+        assert_eq!(coverage.unsupported_files, 1);
+
+        let mut coverage = FingerprintCoverage::default();
+        record_fingerprint_status(&mut coverage, &file_facts, false, false);
+        assert_eq!(coverage.complete_files, 1);
+        assert_eq!(coverage.truncated_files, 0);
+        assert_eq!(coverage.unsupported_files, 0);
     }
 
     #[test]

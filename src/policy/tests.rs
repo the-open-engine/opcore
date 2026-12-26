@@ -21,7 +21,7 @@ fn git(root: &Path, args: &[&str]) {
 }
 
 fn repository(root: &Path) -> GitRepository {
-    git(root, &["init", "-q"]);
+    git(root, &["init", "-q", "--template="]);
     git(root, &["config", "user.name", "Configuration test"]);
     git(
         root,

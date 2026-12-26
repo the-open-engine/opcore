@@ -9,7 +9,7 @@ use support::{git, json, sense};
 
 fn initialize(repo: &Path, files: &[(String, String)]) {
     fs::create_dir_all(repo).unwrap();
-    git(repo, &["init", "-q"]);
+    git(repo, &["init", "-q", "--template="]);
     git(repo, &["config", "user.name", "Test"]);
     git(repo, &["config", "user.email", "test@example.com"]);
     for (path, source) in files {
@@ -17,6 +17,7 @@ fn initialize(repo: &Path, files: &[(String, String)]) {
         fs::create_dir_all(absolute.parent().unwrap()).unwrap();
         fs::write(absolute, source).unwrap();
     }
+    fs::write(repo.join(".opcore.json"), r#"{"schemaVersion":1,"rules":{"sense.interface.edge_selectors":{"severity":"error"},"sense.interface.module_exports":{"severity":"error"}}}"#).unwrap();
     git(repo, &["add", "."]);
     git(repo, &["commit", "-qm", "initial"]);
 }

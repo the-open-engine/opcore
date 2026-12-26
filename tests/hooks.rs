@@ -25,7 +25,7 @@ fn git(repo: &Path, args: &[&str]) {
 
 fn initialize(repo: &Path) {
     fs::create_dir_all(repo.join("src")).unwrap();
-    git(repo, &["init", "-q"]);
+    git(repo, &["init", "-q", "--template="]);
     git(repo, &["config", "user.name", "Test"]);
     git(repo, &["config", "user.email", "test@example.com"]);
     fs::write(repo.join("src/a.ts"), "export const clean = true;\n").unwrap();
@@ -595,7 +595,7 @@ fn post_write_gate_surfaces_duplicate_locations_and_interface_targets() {
     let (repo, cache) = initialized_repository(temp.path());
     fs::write(
         repo.join(".opcore.json"),
-        r#"{"schemaVersion":1,"sense":{"maxEdgeSelectors":2,"maxShapeMembers":2}}"#,
+        r#"{"schemaVersion":1,"sense":{"maxEdgeSelectors":2,"maxShapeMembers":2},"rules":{"sense.interface.edge_selectors":{"severity":"error"}}}"#,
     )
     .unwrap();
     fs::write(

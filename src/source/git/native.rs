@@ -558,7 +558,7 @@ mod tests {
 
     fn initialize_repository(root: &Path) {
         fs::create_dir_all(root.join("src")).unwrap();
-        git_at(root, ["init", "-q"]).unwrap();
+        git_at(root, ["init", "-q", "--template="]).unwrap();
         for (key, value) in [
             ("user.name", "Native Capture Test"),
             ("user.email", "native-capture@example.com"),

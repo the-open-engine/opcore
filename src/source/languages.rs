@@ -457,3 +457,98 @@ mod tests {
         }
     }
 }
+
+/// Shared path-only test classification. Inline test blocks do not make a production file a test.
+pub(crate) fn is_test_like(path: &RepoPath) -> bool {
+    let Some(text) = path.as_utf8() else {
+        return false;
+    };
+    let Some((language, _)) = detect_language(path) else {
+        return false;
+    };
+    let lower = text.to_ascii_lowercase();
+    if lower
+        .split('/')
+        .any(|part| matches!(part, "test" | "tests" | "__tests__"))
+    {
+        return true;
+    }
+    let name = lower.rsplit('/').next().unwrap_or(&lower);
+    match language {
+        Language::JavaScript | Language::TypeScript => is_node_test_name(name),
+        Language::Python => is_python_test_name(name),
+        Language::Rust => is_rust_test_name(name),
+        Language::Go => name.ends_with("_test.go"),
+        _ => false,
+    }
+}
+
+fn is_node_test_name(name: &str) -> bool {
+    name.contains(".test.")
+        || name.contains(".spec.")
+        || name
+            .split('.')
+            .next()
+            .is_some_and(|stem| stem.ends_with("_test") || stem.starts_with("test_"))
+}
+
+fn is_python_test_name(name: &str) -> bool {
+    name.starts_with("test_") || name.ends_with("_test.py") || name.ends_with("_test.pyi")
+}
+
+fn is_rust_test_name(name: &str) -> bool {
+    matches!(name, "tests.rs" | "test.rs")
+        || name.starts_with("test_")
+        || name.ends_with("_test.rs")
+        || name.ends_with("_tests.rs")
+}
+
+#[cfg(test)]
+mod test_classification {
+    use super::*;
+
+    #[test]
+    fn recognizes_language_conventions_without_classifying_production_names() {
+        for path in [
+            "widget.test.ts",
+            "widget.spec.tsx",
+            "widget.test.js",
+            "widget.spec.jsx",
+            "widget.test.mts",
+            "widget.spec.cjs",
+            "pkg/__tests__/widget.ts",
+            "test_widget.py",
+            "pkg/widget_test.py",
+            "pkg/test_widget.pyi",
+            "src/widget_test.rs",
+            "src/widget_tests.rs",
+            "src/tests.rs",
+            "tests/integration.rs",
+            "src/test_widget.rs",
+            "pkg/widget_test.go",
+            "test_widget.ts",
+            "widget_test.js",
+        ] {
+            assert!(
+                is_test_like(&RepoPath::from_protocol(path).unwrap()),
+                "{path}"
+            );
+        }
+        for path in [
+            "latest.ts",
+            "contest.py",
+            "testimony.rs",
+            "src/lib.rs",
+            "src/main.go",
+            "test_widget.go",
+            "widget_test.txt",
+            "src/test_widget.hcl",
+            "src/testing/widget.ts",
+        ] {
+            assert!(
+                !is_test_like(&RepoPath::from_protocol(path).unwrap()),
+                "{path}"
+            );
+        }
+    }
+}

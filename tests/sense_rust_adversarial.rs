@@ -12,7 +12,7 @@ use support::{
 
 fn initialize(repo: &Path, path: &str, source: &str) {
     fs::create_dir_all(repo).unwrap();
-    git(repo, &["init", "-q"]);
+    git(repo, &["init", "-q", "--template="]);
     git(repo, &["config", "user.name", "Test"]);
     git(repo, &["config", "user.email", "test@example.com"]);
     write(repo, path, source);

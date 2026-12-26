@@ -4,6 +4,7 @@ use crate::path::RepoPath;
 
 pub mod git;
 mod languages;
+pub(crate) use languages::is_test_like;
 pub mod snapshot;
 
 pub(crate) use languages::{has_extension, strip_language_suffix};

@@ -32,7 +32,7 @@ fn git_text(repo: &Path, args: &[&str]) -> String {
 
 fn initialize(repo: &Path) {
     fs::create_dir_all(repo.join("src")).unwrap();
-    git(repo, &["init", "-q"]);
+    git(repo, &["init", "-q", "--template="]);
     git(repo, &["config", "user.name", "Test"]);
     git(repo, &["config", "user.email", "test@example.com"]);
     fs::write(
@@ -666,7 +666,7 @@ fn staged_scope_checks_an_unborn_repository_against_the_empty_tree() {
     let repo = temp.path().join("repo");
     let cache = temp.path().join("cache");
     fs::create_dir_all(repo.join("src")).unwrap();
-    git(&repo, &["init", "-q"]);
+    git(&repo, &["init", "-q", "--template="]);
     fs::write(
         repo.join("src/a.ts"),
         "export function first_commit(a,b,c,d,e,f) { return a; }\n",

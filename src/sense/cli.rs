@@ -761,9 +761,12 @@ fn evaluate_documentation_files(
             .len()
             .saturating_add(report.introduced_directory_cycles.len())
             .saturating_add(report.introduced_duplicates.len())
-            .saturating_add(report.interface_findings.len()),
+            .saturating_add(report.interface_findings.len())
+            .saturating_add(report.warnings.len())
+            .saturating_add(report.introduced_resolution_gaps.len()),
     );
     let result = evaluate_documentation(DocumentationInputs {
+        rules: &report.effective_policy.rules,
         nodes: &report.observations.important_nodes,
         before_registry: evaluation.before_registry.as_ref(),
         after_registry: evaluation.after_registry.as_ref(),
@@ -796,6 +799,7 @@ fn evaluate_documentation_files(
             report.status = SenseStatus::Partial;
         }
     }
+    super::rules::apply(report);
     bind_documentation_freshness(report, &evaluation.captures);
     evaluation.captures
 }
@@ -994,7 +998,8 @@ fn shrink_duplicate_occurrences(report: &mut SenseReport) -> bool {
 }
 
 fn shrink_findings(report: &mut SenseReport) -> bool {
-    if truncate_half(&mut report.interface_findings)
+    if truncate_half(&mut report.warnings)
+        || truncate_half(&mut report.interface_findings)
         || truncate_half(&mut report.documentation_requirements)
         || truncate_half(&mut report.introduced_cycles)
         || truncate_half(&mut report.introduced_directory_cycles)
@@ -1115,12 +1120,7 @@ fn partial_coverage_blocks(
 }
 
 fn has_sense_findings(report: &SenseReport) -> bool {
-    !report.introduced_cycles.is_empty()
-        || !report.introduced_directory_cycles.is_empty()
-        || !report.introduced_duplicates.is_empty()
-        || !report.interface_findings.is_empty()
-        || !report.introduced_resolution_gaps.is_empty()
-        || !report.documentation_requirements.is_empty()
+    super::rules::has_blocking_findings(report)
 }
 
 fn partial_only_for_node_builtins(report: &SenseReport) -> bool {
@@ -1187,6 +1187,7 @@ fn incomplete_report(code: &str, message: String, started: Instant) -> SenseRepo
         interface_coverage: super::model::InterfaceCoverage::default(),
     };
     SenseReport {
+        warnings: Vec::new(),
         status: SenseStatus::Incomplete,
         issues: vec![SenseIssue::new(code, message)],
         introduced_cycles: Vec::new(),

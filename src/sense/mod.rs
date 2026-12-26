@@ -12,5 +12,6 @@ mod hypothesis;
 pub mod library;
 mod metrics;
 mod resolver;
+mod rules;
 
 pub use engine::{GoModuleViews, SenseEngine, SenseOptions, SenseRequest};

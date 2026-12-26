@@ -21,6 +21,7 @@ pub(super) struct DocumentationPolicy {
 
 #[derive(Clone, Copy)]
 pub(super) struct DocumentationInputs<'a> {
+    pub rules: &'a crate::policy::RulePolicies,
     pub nodes: &'a [ImportantNodeObservation],
     pub before_registry: Option<&'a DocumentationRegistry>,
     pub after_registry: Option<&'a DocumentationRegistry>,
@@ -114,6 +115,7 @@ pub(super) fn evaluate(inputs: DocumentationInputs<'_>) -> DocumentationResult {
         coverage_issues.push(issue);
     }
     evaluate_document_caps(&inputs, &mut requirements);
+    requirements.retain(|item| inputs.rules.includes(&item.code, &item.path));
     requirements.sort();
     coverage_issues.sort_by(|left, right| left.paths.cmp(&right.paths));
     let result_count = requirements.len().saturating_add(coverage_issues.len());
@@ -555,6 +557,7 @@ mod tests {
         docs: &BTreeMap<RepoPath, AuxiliaryPathState>,
     ) -> DocumentationResult {
         evaluate(DocumentationInputs {
+            rules: &crate::policy::RulePolicies::default(),
             nodes: &[node],
             before_registry: before,
             after_registry: after,
@@ -731,6 +734,7 @@ mod tests {
             BTreeSet::from([path("docs/arch.md")])
         );
         let result = evaluate(DocumentationInputs {
+            rules: &crate::policy::RulePolicies::default(),
             nodes: &[],
             before_registry: Some(&before_reg),
             after_registry: Some(&after_reg),
@@ -765,6 +769,7 @@ mod tests {
         let shrunk_docs =
             documents(&[("docs/arch.md", Some(b"1\n2\n3\n4\n"), Some(b"1\n2\n3\n4"))]);
         let baseline = evaluate(DocumentationInputs {
+            rules: &crate::policy::RulePolicies::default(),
             nodes: &[],
             before_registry: Some(&after_reg),
             after_registry: Some(&after_reg),

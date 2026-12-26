@@ -31,7 +31,7 @@ fn repeated_sense_has_identical_full_semantic_output() {
     let repo = temp.path().join("repo");
     let cache = temp.path().join("cache");
     fs::create_dir_all(repo.join("src")).unwrap();
-    git(&repo, &["init", "-q"]);
+    git(&repo, &["init", "-q", "--template="]);
     git(&repo, &["config", "user.name", "Test"]);
     git(&repo, &["config", "user.email", "test@example.com"]);
     fs::write(

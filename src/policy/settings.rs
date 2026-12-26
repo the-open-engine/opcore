@@ -268,6 +268,7 @@ pub struct WorkflowOverride {
     pub enabled: Option<bool>,
     pub verify: VerifyOverride,
     pub sense: SenseOverride,
+    pub rules: super::RuleOverrides,
     pub targets: TargetOverride,
     pub providers: ProvidersOverride,
     pub coverage: CoverageOverride,

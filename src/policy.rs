@@ -26,6 +26,8 @@ use crate::{
     source::git::{GitAuxiliaryCapture, GitRepository},
 };
 
+mod rules;
+pub use rules::{RULE_CODES, RuleOverrides, RulePolicies, RuleSeverity, TOKEN_REGION};
 mod schema;
 mod settings;
 mod shape;
@@ -77,6 +79,8 @@ pub struct Policy {
     #[serde(default)]
     pub sense: SensePolicy,
     #[serde(default)]
+    pub rules: RulePolicies,
+    #[serde(default)]
     pub documentation: DocumentationSettings,
     #[serde(default)]
     pub targets: TargetPolicy,
@@ -96,6 +100,7 @@ impl Default for Policy {
             schema_version: POLICY_SCHEMA_VERSION,
             verify: RuleLimits::default(),
             sense: SensePolicy::default(),
+            rules: RulePolicies::default(),
             documentation: DocumentationSettings::default(),
             targets: TargetPolicy::default(),
             providers: ProviderSettings::default(),
@@ -150,6 +155,7 @@ impl Policy {
     pub fn sense_options(&self) -> SenseOptions {
         SenseOptions {
             include_edges: false,
+            rules: self.rules.clone(),
             limits: self.verify,
             high_impact_threshold: self.sense.important_fan_in,
             important_max_file_lines: self.sense.important_max_file_lines,
@@ -176,6 +182,7 @@ impl Policy {
             let settings = self.workflows.selected(workflow);
             settings.verify.apply(&mut resolved.verify);
             settings.sense.apply(&mut resolved.sense);
+            resolved.rules.apply(&settings.rules);
             settings.targets.apply(&mut resolved.targets);
             settings.providers.apply(&mut resolved.providers);
             settings.coverage.apply(&mut resolved.coverage);
@@ -216,6 +223,7 @@ impl Policy {
             "schemaVersion must be {POLICY_SCHEMA_VERSION}"
         );
         validate_verify(&self.verify)?;
+        self.rules.validate()?;
         ensure!(
             (1..=MAX_SOURCE_BYTES).contains(&self.sense.minimum_identical_bytes),
             "sense.minimumIdenticalBytes must be within 1..={MAX_SOURCE_BYTES}"
