@@ -224,6 +224,9 @@ override_fields!(#[expect(clippy::struct_field_names, reason = "threshold fields
     max_file_lines: u32, max_line_bytes: u32, max_function_lines: u32,
     max_parameters: u32, max_nesting: u32, max_cyclomatic_complexity: u32,
 });
+override_fields!(HeadroomOverride, super::HeadroomPolicy, {
+    enabled: bool, threshold_percent: u8, metrics: Vec<super::HeadroomMetric>,
+});
 override_fields!(SenseOverride, SensePolicy, {
     important_fan_in: usize, important_max_file_lines: usize,
     max_growing_file_lines: usize, max_directory_files: usize,
@@ -268,6 +271,7 @@ pub struct WorkflowOverride {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
     pub verify: VerifyOverride,
+    pub headroom: HeadroomOverride,
     pub sense: SenseOverride,
     pub rules: super::RuleOverrides,
     pub targets: TargetOverride,

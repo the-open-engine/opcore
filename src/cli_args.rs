@@ -44,6 +44,8 @@ pub(crate) enum Command {
     Sense(api::SenseArgs),
     /// Report effective configuration and workflow settings without evaluating source.
     Status(api::RepositoryArgs),
+    /// Advise before editing a file near its line, dependency, or export cap.
+    Headroom(api::HeadroomArgs),
     /// Diagnose CLI setup, workflow prerequisites, and agent integrations.
     Doctor(api::RepositoryArgs),
     /// Render the exact built-in rule and policy manifest.

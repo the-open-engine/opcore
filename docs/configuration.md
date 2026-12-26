@@ -59,6 +59,41 @@ Add `"$schema": "./.opcore.schema.json"` to the configuration for editor complet
 
 Unknown or duplicate fields, explicit `null`, unsafe paths, unsupported schema versions, symlinks, files over 256 KiB, and settings outside hard bounds fail validation. Doctor identifies configuration errors without evaluating source. The entire file must be valid, including unselected workflows.
 
+## Pre-edit headroom advisories
+
+Run `opcore headroom src/requests.ts` before adding code to an existing file. The query emits one advisory line when any enabled metric reaches its configured percentage of the cap, including at or above the cap. It exits successfully for warnings and prints nothing below the threshold. Invalid configuration, unsafe paths, or unavailable capture produce an error instead of claiming spare capacity.
+
+```json
+{
+  "schemaVersion": 1,
+  "headroom": {
+    "enabled": true,
+    "thresholdPercent": 85,
+    "metrics": ["fileLines", "dependencyTargets", "moduleExports"]
+  }
+}
+```
+
+These are the defaults. `thresholdPercent` is an integer from 1 through 100, so `85` represents a fraction of `0.85`. Set `headroom.enabled` to `false` or `headroom.metrics` to `[]` to disable advisories. Unknown or duplicate metrics, null values, and out-of-range thresholds are rejected. Workflow overrides merge these fields, and a workflow's metric array replaces the inherited list. `opcore status --json` reports effective settings and origins, while human status also shows the advisory threshold and metric list.
+
+| Metric | Cap and measurement |
+| --- | --- |
+| `fileLines` | `verify.maxFileLines`, including the longest matching literal `targets.overrides` entry. Counts CR, LF, and CRLF like Verify, without counting a trailing newline as an extra line. |
+| `dependencyTargets` | `sense.maxDependencyTargets`. Counts distinct confirmed local targets across runtime, type-only, and structural edges using Sense resolution. Partial resolution remains a lower bound, identified as confirmed targets in the advisory. |
+| `moduleExports` | `sense.maxModuleExports`. Counts Sense's explicit export identities only when the public surface is authoritative. Go uses the production package aggregate, and Python requires its supported explicit public surface. |
+
+Dependency-target and module-export advisories share Sense enforcement eligibility, so tests and declaration files are exempt. Pure re-export barrels are also exempt from the module-export cap, while their dependency caps still apply. Verify file-line advisories remain applicable to these files. Sense rule severity `off` and per-rule exclusions suppress the corresponding semantic advisory. Target exclusions suppress all metrics. A zero cap means no capacity for that metric, as in Verify and the two Sense interface rules. File-line advisories also use enabled `sense.maxGrowingFileLines` and applicable `sense.importantMaxFileLines` caps, respecting Sense test/declaration eligibility and rule exclusions. The tightest cap for the same measurement is reported. Hub dependency advisories use `sense.importantMaxDependencyTargets` and Sense's distinct non-type-only targets. Go Sense caps apply to the deterministic package representative, matching enforcement. Hub eligibility uses confirmed current fan-in against `sense.importantFanIn`. These opt-in Sense caps are disabled at zero, while the base Verify and interface caps retain their existing zero semantics.
+
+Paths are literal and relative to the repository root, even with `--repo` pointing to a nested directory. Absolute paths inside the worktree are accepted, including alternate spellings of a symlinked repository root. Only that root spelling is resolved, so source-file and source-directory symlinks remain subject to no-follow capture checks. New files and unsupported source suffixes produce no advisory, and symlinks are never followed. `--workflow post-edit` selects that workflow's caps and advisory settings from current worktree configuration. This query always measures current worktree bytes, including when another workflow is selected.
+
+### Read and pre-edit hooks
+
+`opcore headroom --hook --workflow post-edit` accepts bounded hook JSON with `cwd`, `hook_event_name` (`PreToolUse` or `PostToolUse`), and `tool_input.file_path` or `tool_input.path`. Relative hook paths resolve from `cwd`. A warning is returned as `hookSpecificOutput.additionalContext` for that event, with no permission or blocking decision. The adapter always exits zero, including on malformed input or unavailable measurements, so it never prevents a read or edit. Payloads without a direct file target are ignored, and shell commands and patches are not parsed for paths.
+
+Hosts can invoke this adapter before file edits or after file reads to provide context before the next edit. Enrollment is host-owned and opt-in. The installer continues to own its existing post-edit gate, which enforces findings independently of these advisories. The installed skill also directs agents to run the query before editing.
+
+The query writes no source, Git objects, or cache entries. Selecting only `fileLines` without additional Sense line or hub caps uses a bounded exact-file capture without parsing or building a graph. Semantic metrics capture bounded workspace source for resolution, parse the target module (the Go package or Rust reachability context where required), and build only the requested module's projection unless configured hub caps require workspace dependency projection to establish fan-in. Captures and configuration are revalidated after rendering, with one retry on concurrent changes.
+
 ## Repository-scaled blast-radius budgets
 
 `sense.maxReachableDependents` accepts an integer or a scaling object. The default

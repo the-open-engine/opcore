@@ -194,12 +194,9 @@ impl<'a> InterfaceMetricContext<'a> {
         metrics: &InterfacePathMetrics,
         findings: &mut Vec<InterfaceFinding>,
     ) {
-        let Some(after_module) = self.after.interfaces.get(path) else {
+        let Some(after_module) = eligible_interface(self.after, path) else {
             return;
         };
-        if is_test_like(path) || after_module.declaration_file {
-            return;
-        }
         self.collect_dependency_finding(path, metrics, findings);
         self.collect_module_finding(path, metrics, after_module, findings);
         self.collect_edge_findings(path, findings);
@@ -435,6 +432,17 @@ impl InterfaceDelta {
             || self.before_max_edge_selectors != self.after_max_edge_selectors
             || self.before_max_shape_members != self.after_max_shape_members
     }
+}
+
+// Shared by enforcement and proactive headroom so exempt files never acquire a cap.
+pub(super) fn eligible_interface<'a>(
+    projection: &'a Projection,
+    path: &RepoPath,
+) -> Option<&'a ModuleInterface> {
+    projection
+        .interfaces
+        .get(path)
+        .filter(|module| !is_test_like(path) && !module.declaration_file)
 }
 
 fn export_count(module: Option<&ModuleInterface>) -> usize {

@@ -380,7 +380,7 @@ fn forward_adjacency(projection: &Projection) -> BTreeMap<RepoPath, BTreeSet<Rep
     forward
 }
 
-fn eligible_node(projection: &Projection, path: &RepoPath) -> bool {
+pub(super) fn eligible_node(projection: &Projection, path: &RepoPath) -> bool {
     projection.nodes.contains(path)
         && !is_test_like(path)
         && !projection
@@ -389,7 +389,7 @@ fn eligible_node(projection: &Projection, path: &RepoPath) -> bool {
             .is_some_and(|module| module.declaration_file)
 }
 
-fn outgoing_targets(
+pub(super) fn outgoing_targets(
     projection: &Projection,
     paths: &BTreeSet<RepoPath>,
 ) -> HashMap<RepoPath, usize> {
@@ -410,7 +410,7 @@ fn outgoing_targets(
         .collect()
 }
 
-pub(super) fn count_lines(bytes: &[u8]) -> usize {
+pub(crate) fn count_lines(bytes: &[u8]) -> usize {
     let mut lines = 0usize;
     let mut line_start = 0usize;
     let mut cursor = 0usize;

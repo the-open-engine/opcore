@@ -200,14 +200,17 @@ struct CompiledPathOverride {
     parser_options: Vec<u8>,
 }
 
-struct LimitsPlan {
+pub(crate) struct LimitsPlan {
     default_limits: RuleLimits,
     default_parser_options: Vec<u8>,
     overrides: Vec<CompiledPathOverride>,
 }
 
 impl LimitsPlan {
-    fn build(default_limits: RuleLimits, overrides: &[PathVerifyOverride]) -> anyhow::Result<Self> {
+    pub(crate) fn build(
+        default_limits: RuleLimits,
+        overrides: &[PathVerifyOverride],
+    ) -> anyhow::Result<Self> {
         let default_parser_options = serde_json::to_vec(&default_limits)?;
         let mut compiled = Vec::with_capacity(overrides.len());
         for entry in overrides {
@@ -227,7 +230,7 @@ impl LimitsPlan {
         })
     }
 
-    fn resolve(&self, path: &RepoPath) -> (&RuleLimits, &[u8]) {
+    pub(crate) fn resolve(&self, path: &RepoPath) -> (&RuleLimits, &[u8]) {
         let mut best: Option<(usize, &CompiledPathOverride)> = None;
         for entry in &self.overrides {
             for prefix in &entry.paths {

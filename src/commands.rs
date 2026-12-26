@@ -1,6 +1,7 @@
 //! Repository workflows and read-only operational commands.
 
 pub(crate) mod docs;
+pub(crate) mod headroom;
 pub(crate) mod workflows;
 
 use std::{
@@ -174,6 +175,23 @@ fn print_status(policy: &PolicySnapshot, resolved: &Value) -> Result<()> {
     println!(
         "native providers: {}",
         if native.is_empty() { "none" } else { &native }
+    );
+    println!(
+        "headroom: {} at {}% ({})",
+        if policy.policy.headroom.enabled {
+            "enabled"
+        } else {
+            "disabled"
+        },
+        policy.policy.headroom.threshold_percent,
+        policy
+            .policy
+            .headroom
+            .metrics
+            .iter()
+            .map(|metric| metric.label())
+            .collect::<Vec<_>>()
+            .join(", ")
     );
     let effective = serde_json::to_value(&policy.policy)?;
     for (field, origin) in &policy.origins {
