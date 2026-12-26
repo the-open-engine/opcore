@@ -259,7 +259,7 @@ fn evaluate_node(
     if (trigger.renamed || trigger.deleted)
         && let Some(document) = inputs
             .after_registry
-            .and_then(|registry| registry.document_for(before_source))
+            .and_then(|registry| registry.exact_document_for(before_source))
     {
         requirements.push(requirement(
             "sense.documentation.stale_binding",

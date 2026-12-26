@@ -1,5 +1,6 @@
 //! Repository workflows and read-only operational commands.
 
+pub(crate) mod docs;
 pub(crate) mod workflows;
 
 use std::{

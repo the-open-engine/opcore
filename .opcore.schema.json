@@ -38,6 +38,11 @@
                 "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
                 "type": "string"
               },
+              "prefix": {
+                "default": false,
+                "description": "Bind descendants at path-component boundaries; exact files win, then the longest prefix.",
+                "type": "boolean"
+              },
               "source": {
                 "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
                 "maxLength": 4096,

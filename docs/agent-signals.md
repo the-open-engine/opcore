@@ -90,7 +90,7 @@ under partial coverage; truncation makes the report incomplete.
 ## Documentation Ownership
 
 Documentation ownership is explicit rather than inferred from Markdown prose.
-Root `.opcore.json` holds the optional exact bindings in its `documentation` section:
+Root `.opcore.json` holds optional exact-file and directory-prefix bindings in its `documentation` section.
 
 ```json
 {
@@ -103,10 +103,13 @@ Root `.opcore.json` holds the optional exact bindings in its `documentation` sec
 }
 ```
 
-Paths are exact normalized repository-relative paths. There are no globs,
-regular expressions, inheritance rules, plugins, or basename matching. The
-configuration is limited to 256 KiB and 4,096 bindings; duplicate sources, unknown
-fields, invalid paths, source-to-self bindings, registry-as-document bindings,
+Paths are normalized repository-relative literals. An optional `prefix: true` binds
+descendants of a directory at path-component boundaries. Exact files win, then
+the longest prefix wins, independently of array order. Omitted `prefix` keeps exact
+matching. There are no globs, regular expressions, plugins, or basename matching.
+Use [`docs bind` and `docs sync`](configuration.md#register-documentation-ownership)
+to maintain the array. The configuration is limited to 256 KiB and 4,096 declarations.
+Duplicate source/match-kind pairs, unknown fields, invalid paths, source-to-self bindings, registry-as-document bindings,
 unsafe files, and required-read truncation fail closed.
 
 A module is mechanically important when it has at least 10 confirmed direct
@@ -117,8 +120,9 @@ unmodified target. When an already-important module's explicit export set or
 exported TypeScript or Go shape fingerprint changes, the document bound in the after
 view must itself differ from its own HEAD bytes. Rebinding to a pre-existing
 unchanged document does not satisfy the obligation. Rename and deletion handling
-uses the same content continuity and exact binding semantics; stale bindings
-never count as documentation.
+uses the same content continuity. Retained exact entries to renamed or deleted
+important files are stale, while directory bindings survive descendant moves and
+deletions. Stale bindings never count as documentation.
 
 Configuration follows the selected worktree, index, or committed view. Sense
 captures referenced documents from that same view and the selected baseline only

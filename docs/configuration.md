@@ -35,7 +35,7 @@ Post-edit permits eight parameters and excludes legacy code. Pre-commit inherits
 | `verify` | `maxFileLines`, `maxLineBytes`, `maxFunctionLines`, `maxParameters`, `maxNesting`, `maxCyclomaticComplexity`. |
 | `sense` | `importantFanIn`, `importantMaxFileLines`, `maxGrowingFileLines`, `maxDirectoryFiles`, `importantMaxDependencyTargets`, `maxReachableDependents`, `reachableDependentsOverrides`, `blockStructuralCycles`, `blockDirectoryCycles`, `minimumIdenticalBytes`, `maxDependencyTargets`, `maxEdgeSelectors`, `maxModuleExports`, `maxShapeMembers`. |
 | `rules` | Per-rule `severity` and literal `exclude` paths for Sense. Duplication rules also accept `excludeTests` and `testPatterns`. |
-| `documentation` | Exact source-to-document `bindings`, plus optional `maxDocumentLines` and `maxBindingsPerDocument` caps (both `0` / disabled by default), shared by every workflow. |
+| `documentation` | Exact-file and directory-prefix source-to-document `bindings`, plus optional `maxDocumentLines` and `maxBindingsPerDocument` caps (both `0` / disabled by default), shared by every workflow. |
 | `targets` | Literal excluded file/subtree paths (`exclude`) and per-subtree Verify threshold `overrides` (`[{ "paths": [...], "verify": {...} }]`, longest matching prefix wins). |
 | `providers` | Project `roots` for `rust-native`, `node-native`, and `python-native`; each defaults to `["."]`. |
 | `native` | Required native providers for pre-commit and CI; defaults to `[]`. |
@@ -223,20 +223,37 @@ The host resolves configuration once per attempt and supplies each provider's se
 
 ## Register documentation ownership
 
-Add exact bindings to the same `.opcore.json`:
+Add exact-file or directory-prefix bindings to the same `.opcore.json`.
 
 ```json
 {
   "schemaVersion": 1,
   "documentation": {
     "bindings": [
+      { "source": "src", "document": "docs/architecture.md", "prefix": true },
       { "source": "src/core.ts", "document": "docs/core.md" }
     ]
   }
 }
 ```
 
-Create the referenced document too. Each source gets one binding, with at most 4,096 bindings in the configuration. Paths are literal repository-relative paths; duplicate sources, unsafe paths, source-to-self bindings, and binding the configuration as a document are invalid.
+Create the referenced documents too. Omitted `prefix` or `prefix: false` keeps the existing exact-file behavior. `prefix: true` matches descendants of the normalized source directory at path-component boundaries. For example, `src/core` covers `src/core/api.ts` but neither `src/core.ts` nor `src/core-other/api.ts`. Write directory paths without a trailing slash. No glob expansion, filesystem inspection, or ownership inference occurs.
+
+An exact-file binding wins over every prefix, then the longest matching prefix wins. Order in the array has no effect. An exact entry and a prefix entry may share a source, but duplicate entries of the same source and match kind are invalid. Paths must be normalized and repository-relative. Empty, absolute, dot, parent, repeated-separator, and backslash paths are rejected. Metacharacters remain literal Git path bytes. Source-to-self bindings and the configuration as a document remain invalid.
+
+The configuration allows at most 4,096 declarations. `maxBindingsPerDocument` counts declarations pointing to a document, with each prefix counting once, rather than expanding into matched source files. `maxDocumentLines` still applies to each registered document. Both limits default to `0` and remain introduced-only. Directory bindings survive individual descendant renames and deletions, while retained exact bindings to renamed or deleted important files still produce stale-binding findings.
+
+Use the CLI helpers to maintain the array.
+
+```sh
+opcore docs bind src docs/architecture.md --prefix --repo .
+opcore docs bind src/core.ts docs/core.md --repo .
+opcore docs sync --repo .
+```
+
+`docs bind` adds or replaces the selected source and match kind, including conflicting entries for that key. Both commands sort the array and collapse identical entries. `docs sync` rejects conflicting owners so it cannot silently choose a document. Resolve a conflict with an explicit `docs bind`. Sync never enumerates source files, expands prefixes, removes missing paths, or prunes exact overrides.
+
+These commands edit only the worktree root `.opcore.json`, even from a nested working directory. Source and document arguments are always relative to that root. Bind creates a minimal configuration when absent, while sync leaves an absent configuration or bindings section alone. Other settings and `$schema` retain their values, though JSON formatting and key order may change. Invalid settings, duplicate JSON keys, symlinks, non-regular files, oversized inputs, and detected concurrent edits fail without replacement. Writers use a repository directory lock, preserve existing permissions, revalidate bytes and file generations, and publish through a same-directory atomic replacement. Editors that do not take the lock must not write concurrently. The helpers do not stage changes or create source or document files.
 
 When an important module changes its public surface, its registered document must change in the same selected view. Stage configuration and document updates with the source change for pre-commit. Rebinding to an unchanged document does not satisfy the obligation. [Documentation ownership](agent-signals.md#documentation-ownership) defines the exact triggers.
 

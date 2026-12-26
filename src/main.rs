@@ -3,7 +3,7 @@ use clap::Parser;
 use opcore::api;
 
 mod cli_args;
-use cli_args::{Cli, Command};
+use cli_args::{Cli, Command, DocsCommand};
 
 fn main() -> Result<()> {
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -46,6 +46,18 @@ async fn dispatch(command: Command) -> Result<()> {
 
 fn dispatch_sync(command: Command) -> Result<()> {
     match command {
+        Command::Docs {
+            command:
+                DocsCommand::Bind {
+                    repo,
+                    source,
+                    document,
+                    prefix,
+                },
+        } => api::bind_documentation(&repo, &source, &document, prefix),
+        Command::Docs {
+            command: DocsCommand::Sync { repo },
+        } => api::sync_documentation(&repo),
         Command::Status(args) => api::status(&args),
         Command::Doctor(args) => api::doctor(&args),
         Command::Rules { schema: false } => api::rules(),

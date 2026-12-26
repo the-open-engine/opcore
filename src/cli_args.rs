@@ -25,6 +25,11 @@ pub(crate) struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum Command {
+    /// Maintain documentation bindings in the worktree .opcore.json.
+    Docs {
+        #[command(subcommand)]
+        command: DocsCommand,
+    },
     /// Run Verify, Sense, and configured native checks for post-edit, pre-commit, or CI.
     Run {
         #[command(flatten)]
@@ -73,5 +78,28 @@ pub(crate) enum Command {
         /// Select the bundled provider manifest.
         #[arg(long, value_enum, default_value_t)]
         profile: api::ProviderProfile,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum DocsCommand {
+    /// Add or replace one binding; also sort and remove identical duplicate entries.
+    Bind {
+        /// Repository directory; nested directories resolve to the Git worktree root.
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+        /// Normalized source path relative to the repository root.
+        source: String,
+        /// Normalized document path relative to the repository root.
+        document: String,
+        /// Bind descendants of the source directory at path-component boundaries.
+        #[arg(long)]
+        prefix: bool,
+    },
+    /// Sort and deduplicate bindings, rejecting conflicting owners; never infer or prune paths.
+    Sync {
+        /// Repository directory; nested directories resolve to the Git worktree root.
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
     },
 }

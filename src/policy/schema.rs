@@ -58,7 +58,9 @@ pub fn schema() -> Value {
         "bindings": {
             "type":"array", "maxItems":crate::documentation::MAX_DOCUMENTATION_BINDINGS,"default":[],
             "items": {"type":"object", "additionalProperties":false,
-                "required":["source","document"], "properties":{"source":path(),"document":path()}}
+                "required":["source","document"], "properties":{"source":path(),"document":path(),
+                    "prefix":{"type":"boolean","default":false,
+                        "description":"Bind descendants at path-component boundaries; exact files win, then the longest prefix."}}}
         },
         "maxDocumentLines": {
             "type":"integer","minimum":0,"maximum":crate::limits::MAX_SOURCE_BYTES,"default":0

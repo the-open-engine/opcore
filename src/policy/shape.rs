@@ -17,7 +17,8 @@ pub(super) fn validate(value: &Value) -> Result<()> {
     defaults["sense"]["reachableDependentsOverrides"] =
         json!([{ "path":"path", "maxReachableDependents":0 }]);
     defaults["native"] = json!(["rust-native"]);
-    defaults["documentation"]["bindings"] = json!([{"source":"path","document":"path"}]);
+    defaults["documentation"]["bindings"] =
+        json!([{"source":"path","document":"path","prefix":false}]);
     let mut workflow = defaults.clone();
     if let Some(fields) = workflow.as_object_mut() {
         for key in ["$schema", "schemaVersion", "documentation"] {
