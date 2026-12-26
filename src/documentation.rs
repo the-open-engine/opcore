@@ -17,6 +17,8 @@ pub const MAX_DOCUMENTATION_BINDINGS: usize = 4_096;
 pub struct DocumentationBinding {
     pub source: RepoPath,
     pub document: RepoPath,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub prefix: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -29,10 +31,36 @@ pub struct DocumentationRegistry {
 impl DocumentationRegistry {
     #[must_use]
     pub fn document_for(&self, source: &RepoPath) -> Option<&RepoPath> {
-        self.bindings
-            .binary_search_by(|binding| binding.source.cmp(source))
-            .ok()
-            .map(|index| &self.bindings[index].document)
+        if let Some(document) = self.exact_document_for(source) {
+            return Some(document);
+        }
+        let bytes = source.as_bytes();
+        for (index, _) in bytes
+            .iter()
+            .enumerate()
+            .rev()
+            .filter(|(_, byte)| **byte == b'/')
+        {
+            if let Some(binding) = self.binding_for(&bytes[..index], true) {
+                return Some(&binding.document);
+            }
+        }
+        None
+    }
+
+    pub fn exact_document_for(&self, source: &RepoPath) -> Option<&RepoPath> {
+        self.binding_for(source.as_bytes(), false)
+            .map(|binding| &binding.document)
+    }
+
+    fn binding_for(&self, source: &[u8], prefix: bool) -> Option<&DocumentationBinding> {
+        let start = self
+            .bindings
+            .partition_point(|binding| binding.source.as_bytes() < source);
+        self.bindings[start..]
+            .iter()
+            .take_while(|binding| binding.source.as_bytes() == source)
+            .find(|binding| binding.prefix == prefix)
     }
 }
 
@@ -107,7 +135,7 @@ pub fn validate_bindings(
     }
     let mut seen = BTreeSet::new();
     for binding in bindings {
-        if !seen.insert(&binding.source) {
+        if !seen.insert((&binding.source, binding.prefix)) {
             return Err(DocumentationRegistryError::DuplicateSource(
                 binding.source.clone(),
             ));
@@ -127,6 +155,83 @@ pub fn validate_bindings(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exact_then_longest_component_prefix_wins_independent_of_input_order() {
+        let entries = [
+            r#"{"source":"src/deep","document":"deep.md","prefix":true}"#,
+            r#"{"source":"src","document":"root.md","prefix":true}"#,
+            r#"{"source":"src/deep/file.ts","document":"exact.md"}"#,
+            r#"{"source":"src","document":"literal.md"}"#,
+        ];
+        for entries in [entries.to_vec(), entries.into_iter().rev().collect()] {
+            let parsed = parse_documentation_registry(&registry(&entries.join(","))).unwrap();
+            for (source, document) in [
+                ("src/deep/file.ts", Some("exact.md")),
+                ("src/deep/other.ts", Some("deep.md")),
+                ("src/deeper/file.ts", Some("root.md")),
+                ("src", Some("literal.md")),
+                ("src-extra/file.ts", None),
+                ("outside.ts", None),
+            ] {
+                assert_eq!(
+                    parsed
+                        .document_for(&RepoPath::from_protocol(source).unwrap())
+                        .and_then(RepoPath::as_utf8),
+                    document
+                );
+            }
+            assert!(
+                parsed
+                    .exact_document_for(&RepoPath::from_protocol("src/deep/other.ts").unwrap())
+                    .is_none()
+            );
+        }
+    }
+
+    #[test]
+    fn prefix_defaults_to_exact_and_rejects_invalid_flags_and_paths() {
+        let bytes = registry(r#"{"source":"src","document":"guide.md"}"#);
+        let parsed = parse_documentation_registry(&bytes).unwrap();
+        assert!(!parsed.bindings[0].prefix);
+        assert!(
+            serde_json::to_value(&parsed.bindings[0])
+                .unwrap()
+                .get("prefix")
+                .is_none()
+        );
+        for prefix in ["null", "1", "\"true\""] {
+            assert!(
+                crate::policy::parse_policy(&registry(&format!(
+                    r#"{{"source":"src","document":"guide.md","prefix":{prefix}}}"#
+                )))
+                .is_err()
+            );
+        }
+        for path in [
+            "",
+            ".",
+            "src/",
+            "src//dir",
+            "../src",
+            "src/../dir",
+            "/src",
+            "C:/src",
+            "src\\dir",
+        ] {
+            let bytes = registry(&format!(
+                r#"{{"source":{},"document":"guide.md","prefix":true}}"#,
+                serde_json::to_string(path).unwrap()
+            ));
+            assert!(crate::policy::parse_policy(&bytes).is_err(), "{path}");
+        }
+        let duplicate = registry(
+            r#"{"source":"src","document":"a.md","prefix":true},{"source":"src","document":"b.md","prefix":true}"#,
+        );
+        assert!(crate::policy::parse_policy(&duplicate).is_err());
+        let valid = registry(r#"{"source":"src","document":"guide.md","prefix":true}"#);
+        assert!(crate::policy::parse_policy(&valid).is_ok());
+    }
 
     fn registry(bindings: &str) -> Vec<u8> {
         format!(r#"{{"schemaVersion":1,"documentation":{{"bindings":[{bindings}]}}}}"#).into_bytes()

@@ -3,7 +3,7 @@
 //! Start with the [`api`] module for the supported application entrypoints and the
 //! [`api::ProviderProfile`] reference for Fast Verify, Rust-native, Node-native,
 //! and Python-native. The executable exposes these through `check`, `sense`,
-//! `run`, `doctor`, `status`, `rules`, `manifest`, and `serve --stdio`.
+//! `run`, `docs`, `doctor`, `status`, `rules`, `manifest`, and `serve --stdio`.
 //!
 //! The default checks parse an immutable Git view without executing repository code.
 //! Native providers are explicitly selected and require trusted code or an external sandbox.
