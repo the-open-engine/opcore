@@ -412,3 +412,81 @@ fn insert_native_path(
     paths.insert(path);
     Ok(())
 }
+
+// Inspect the same supported-source envelope as Sense without reading source blobs.
+// Tests and declaration files count toward repository size, as they do in SourceSnapshot.
+impl super::GitRepository {
+    pub(crate) fn sense_size_paths(
+        &self,
+        view: &crate::policy::ConfigView,
+    ) -> Result<BTreeSet<RepoPath>, SourceError> {
+        let selected =
+            |path: &RepoPath| self.targets.includes(path) && super::detect_language(path).is_some();
+        let entries = match view {
+            crate::policy::ConfigView::Tree(reference) => {
+                let tree = super::resolve_tree(&self.root, reference)?;
+                super::objects::all_tree_entries_filtered(&self.root, &tree, &selected)?
+            }
+            _ => super::objects::all_index_entries_filtered(&self.root, &selected)?,
+        };
+        let mut paths = entries
+            .into_iter()
+            .filter(|(_, entry)| is_regular_mode(&entry.mode))
+            .map(|(path, _)| path)
+            .collect::<BTreeSet<_>>();
+        if matches!(view, crate::policy::ConfigView::Worktree) {
+            paths = worktree_size_paths(&self.root, paths, &selected)?;
+        }
+        if paths.len() > crate::limits::MAX_FILES {
+            return Err(SourceError::Incomplete(
+                "Sense size exceeds file safety bound".into(),
+            ));
+        }
+        Ok(paths)
+    }
+}
+
+fn present_source_paths(
+    root: &Path,
+    paths: BTreeSet<RepoPath>,
+) -> Result<BTreeSet<RepoPath>, SourceError> {
+    let mut present = BTreeSet::new();
+    let mut missing = BTreeSet::new();
+    for path in paths {
+        match fs::symlink_metadata(root.join(path.to_path_buf())) {
+            Ok(metadata) if metadata.is_file() => {
+                present.insert(path);
+            }
+            Ok(_) => {
+                return Err(SourceError::Invalid(format!(
+                    "non-regular source path {path}"
+                )));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                missing.insert(path);
+            }
+            Err(error) => return Err(io_error(error)),
+        }
+    }
+    present.extend(super::sparse_paths(root, &missing)?);
+    Ok(present)
+}
+
+fn worktree_size_paths(
+    root: &Path,
+    mut paths: BTreeSet<RepoPath>,
+    selected: &dyn Fn(&RepoPath) -> bool,
+) -> Result<BTreeSet<RepoPath>, SourceError> {
+    // Sense overlays HEAD, so an index deletion can still leave a source file
+    // in the worktree even when ignore rules hide it from ls-files --others.
+    let head = super::head_tree_or_empty(root)?;
+    let head_entries = super::objects::all_tree_entries_filtered(root, &head, selected)?;
+    paths.extend(
+        head_entries
+            .into_iter()
+            .filter(|(_, entry)| is_regular_mode(&entry.mode))
+            .map(|(path, _)| path),
+    );
+    paths.extend(untracked_paths(root, selected)?);
+    present_source_paths(root, paths)
+}

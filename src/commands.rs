@@ -63,70 +63,144 @@ impl RepositoryArgs {
 ///
 /// Returns an error when the repository or policy cannot be read or the report cannot be encoded.
 pub fn status(args: &RepositoryArgs) -> Result<()> {
-    let repository = GitRepository::discover(&args.repo).context("discover Git repository")?;
-    let policy = PolicySnapshot::capture(&repository, args.config_view(), args.workflow)
-        .context("load selected repository configuration")?;
-    let mut policy_report = policy.report_configuration();
-    policy_report["path"] = json!(POLICY_PATH);
-    policy_report["workflow"] = json!(policy.workflow);
-    let report = json!({
-        "schema": "opcore.status.v2",
-        "status": "fast_check_ready",
-        "version": env!("CARGO_PKG_VERSION"),
-        "buildFingerprint": build_digest(),
-        "repository": {
-            "root": repository.root(),
-            "commonDir": repository.common_dir(),
-            "repositoryId": repository.repository_id().hex(),
-        },
-        "policy": policy_report,
-        "runtime": {
-            "persistentFacts": "content_only",
-            "persistentGraph": false,
-            "daemon": false,
-        },
-        "rules": {
-            "verify": VERIFY_RULES.len(),
-            "native": NATIVE_RULES.len(),
-            "sense": SENSE_RULES.len(),
-        },
-    });
-    if args.json {
-        println!("{}", serde_json::to_string(&report)?);
-    } else {
-        println!(
-            "configuration: {POLICY_PATH} ({:?}; {:?})",
-            policy.state, policy.view
-        );
-        if let Some(workflow) = policy.workflow {
-            if policy.workflow_enabled {
-                println!("workflow: {}", workflow.as_str());
-            } else {
-                println!("workflow: {} (disabled)", workflow.as_str());
-            }
+    for _ in 0..2 {
+        let repository = GitRepository::discover(&args.repo).context("discover Git repository")?;
+        let policy = PolicySnapshot::capture(&repository, args.config_view(), args.workflow)
+            .context("load selected repository configuration")?;
+        let repository = repository.with_targets(&policy.policy.targets);
+        let (resolved, size_paths) = blast_radius_status(&repository, &policy)?;
+        let mut policy_report = policy.report_configuration();
+        policy_report["resolvedReachableDependents"] = resolved.clone();
+        policy_report["path"] = json!(POLICY_PATH);
+        policy_report["workflow"] = json!(policy.workflow);
+        let report = json!({
+            "schema": "opcore.status.v2",
+            "status": "fast_check_ready",
+            "version": env!("CARGO_PKG_VERSION"),
+            "buildFingerprint": build_digest(),
+            "repository": {
+                "root": repository.root(),
+                "commonDir": repository.common_dir(),
+                "repositoryId": repository.repository_id().hex(),
+            },
+            "policy": policy_report,
+            "runtime": {
+                "persistentFacts": "content_only",
+                "persistentGraph": false,
+                "daemon": false,
+            },
+            "rules": {
+                "verify": VERIFY_RULES.len(),
+                "native": NATIVE_RULES.len(),
+                "sense": SENSE_RULES.len(),
+            },
+        });
+        let rendered = serde_json::to_string(&report)?;
+        if !status_is_current(&repository, &policy, size_paths.as_ref())? {
+            continue;
         }
-        let native = policy
-            .policy
-            .native
-            .iter()
-            .map(|provider| provider.as_str())
-            .collect::<Vec<_>>()
-            .join(", ");
-        println!(
-            "native providers: {}",
-            if native.is_empty() { "none" } else { &native }
-        );
-        let effective = serde_json::to_value(&policy.policy)?;
-        for (field, origin) in &policy.origins {
-            if origin != "default" {
-                println!(
-                    "{field}: {} ({origin})",
-                    effective.pointer(field).unwrap_or(&Value::Null)
-                );
-            }
+        if args.json {
+            println!("{rendered}");
+        } else {
+            print_status(&policy, &resolved)?;
         }
-        println!("Use --json for all effective values and their origins.");
+        return Ok(());
     }
+    anyhow::bail!("repository changed while resolving status")
+}
+
+fn status_is_current(
+    repository: &GitRepository,
+    policy: &PolicySnapshot,
+    paths: Option<&std::collections::BTreeSet<crate::path::RepoPath>>,
+) -> Result<bool> {
+    if !policy.is_current()? {
+        return Ok(false);
+    }
+    let Some(paths) = paths else {
+        return Ok(true);
+    };
+    Ok(*paths == repository.sense_size_paths(&policy.view)?)
+}
+
+fn blast_radius_status(
+    repository: &GitRepository,
+    policy: &PolicySnapshot,
+) -> Result<(
+    Value,
+    Option<std::collections::BTreeSet<crate::path::RepoPath>>,
+)> {
+    let sense = &policy.policy.sense;
+    let scaled = sense.max_reachable_dependents.is_scaled()
+        || sense
+            .reachable_dependents_overrides
+            .iter()
+            .any(|entry| entry.max_reachable_dependents.is_scaled());
+    let size_paths = scaled
+        .then(|| repository.sense_size_paths(&policy.view))
+        .transpose()?;
+    let files = size_paths
+        .as_ref()
+        .map_or(0, std::collections::BTreeSet::len);
+    let resolved = json!({
+        "limit": sense.max_reachable_dependents.resolve(files),
+        "sourceFiles": size_paths.as_ref().map(std::collections::BTreeSet::len),
+        "origins": policy.origins.iter().filter(|(key, _)| key.starts_with("/sense/maxReachableDependents") || key.as_str() == "/sense/reachableDependentsOverrides").collect::<std::collections::BTreeMap<_, _>>(),
+        "overrides": sense.reachable_dependents_overrides.iter().map(|entry| json!({"path":entry.path,"limit":entry.max_reachable_dependents.resolve(files)})).collect::<Vec<_>>()
+    });
+    Ok((resolved, size_paths))
+}
+
+fn print_status(policy: &PolicySnapshot, resolved: &Value) -> Result<()> {
+    println!(
+        "configuration: {POLICY_PATH} ({:?}; {:?})",
+        policy.state, policy.view
+    );
+    if let Some(workflow) = policy.workflow {
+        if policy.workflow_enabled {
+            println!("workflow: {}", workflow.as_str());
+        } else {
+            println!("workflow: {} (disabled)", workflow.as_str());
+        }
+    }
+    let native = policy
+        .policy
+        .native
+        .iter()
+        .map(|provider| provider.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    println!(
+        "native providers: {}",
+        if native.is_empty() { "none" } else { &native }
+    );
+    let effective = serde_json::to_value(&policy.policy)?;
+    for (field, origin) in &policy.origins {
+        if origin != "default" {
+            println!(
+                "{field}: {} ({origin})",
+                effective.pointer(field).unwrap_or(&Value::Null)
+            );
+        }
+    }
+    println!(
+        "resolved blast-radius budget: {} ({}; source files {})",
+        resolved["limit"],
+        resolved["origins"]["/sense/maxReachableDependents"]
+            .as_str()
+            .unwrap_or("default"),
+        resolved["sourceFiles"]
+    );
+    if let Some(overrides) = resolved["overrides"].as_array() {
+        for entry in overrides {
+            println!(
+                "  {}: {}",
+                entry["path"].as_str().unwrap_or(""),
+                entry["limit"]
+            );
+        }
+    }
+    println!("Use --json for all effective values and their origins.");
     Ok(())
 }
 

@@ -33,7 +33,7 @@ Post-edit permits eight parameters and excludes legacy code. Pre-commit inherits
 | Section | Settings |
 | --- | --- |
 | `verify` | `maxFileLines`, `maxLineBytes`, `maxFunctionLines`, `maxParameters`, `maxNesting`, `maxCyclomaticComplexity`. |
-| `sense` | `importantFanIn`, `importantMaxFileLines`, `maxGrowingFileLines`, `maxDirectoryFiles`, `importantMaxDependencyTargets`, `maxReachableDependents`, `blockStructuralCycles`, `blockDirectoryCycles`, `minimumIdenticalBytes`, `maxDependencyTargets`, `maxEdgeSelectors`, `maxModuleExports`, `maxShapeMembers`. |
+| `sense` | `importantFanIn`, `importantMaxFileLines`, `maxGrowingFileLines`, `maxDirectoryFiles`, `importantMaxDependencyTargets`, `maxReachableDependents`, `reachableDependentsOverrides`, `blockStructuralCycles`, `blockDirectoryCycles`, `minimumIdenticalBytes`, `maxDependencyTargets`, `maxEdgeSelectors`, `maxModuleExports`, `maxShapeMembers`. |
 | `rules` | Per-rule `severity` and literal `exclude` paths for Sense. Duplication rules also accept `excludeTests` and `testPatterns`. |
 | `documentation` | Exact source-to-document `bindings`, plus optional `maxDocumentLines` and `maxBindingsPerDocument` caps (both `0` / disabled by default), shared by every workflow. |
 | `targets` | Literal excluded file/subtree paths (`exclude`) and per-subtree Verify threshold `overrides` (`[{ "paths": [...], "verify": {...} }]`, longest matching prefix wins). |
@@ -58,6 +58,57 @@ opcore doctor --workflow pre-commit
 Add `"$schema": "./.opcore.schema.json"` to the configuration for editor completion and validation. Regenerate the schema after upgrading Opcore. `rules` also contains `policy.defaults` in the configuration-file shape; the outer rule manifest is not a valid configuration file.
 
 Unknown or duplicate fields, explicit `null`, unsafe paths, unsupported schema versions, symlinks, files over 256 KiB, and settings outside hard bounds fail validation. Doctor identifies configuration errors without evaluating source. The entire file must be valid, including unselected workflows.
+
+## Repository-scaled blast-radius budgets
+
+`sense.maxReachableDependents` accepts an integer or a scaling object. The default
+remains `0`, which disables the cap. Existing integer configurations keep their
+exact limit regardless of repository size. An empty object opts into scaling with
+`percent` of 10, `minimum` of 15, and `maximum` of 10000.
+
+```json
+{
+  "schemaVersion": 1,
+  "sense": {
+    "maxReachableDependents": { "percent": 10, "minimum": 15, "maximum": 100 },
+    "reachableDependentsOverrides": [
+      { "path": "src/foundation", "maxReachableDependents": { "percent": 25, "minimum": 30 } },
+      { "path": "src/foundation/contracts.ts", "maxReachableDependents": 60 }
+    ]
+  }
+}
+```
+
+The scaled limit is `min(maximum, max(minimum, ceil(N * percent / 100)))`.
+`N` counts supported-language source files in the selected candidate view after
+`targets.exclude`, including test and declaration files. Documentation, unknown
+or unsupported-language files, and Sense-only metadata such as `go.mod` do not
+increase the budget. The count is taken before parsing, so syntax errors and
+unresolved dependencies do not shrink it. With the scaling defaults, 20 files
+resolve to 15 dependents and 250 files resolve to 25.
+
+`percent` must be an integer from 1 through 100, and the bounds must satisfy
+`1 <= minimum <= maximum <= 10000`. Each path override uses the same integer or
+scaling syntax. Paths are literal repository-relative files or subtrees, matched
+on component boundaries. The longest matching path wins, independently of array
+order. There may be at most 256 overrides, with no duplicate paths. A path budget
+of `0` exempts that path from this rule. An override can also enable the rule on a
+subtree when the repository cap is disabled. Other rules still apply.
+
+Workflow scaling objects merge individual fields. Switching between an integer
+and an object replaces the previous mode, with omitted object fields using scaling
+defaults. Override arrays replace as a whole, and `[]` clears them. The candidate
+view's resolved budget applies to the comparison, and only increased transitive
+dependent counts above it produce findings. Unchanged or reduced baseline debt
+remains non-blocking even if a smaller repository lowers the scaled budget.
+
+`opcore status` reports the resolved limit, source count, path budgets, and field
+origins in `policy.resolvedReachableDependents`. Fixed-only configurations need no
+source count and report `sourceFiles` as `null`. Scaling inspection lists bounded
+Git paths and file metadata in the selected worktree, index, or tree view without
+reading source contents, evaluating source, creating cache state, or building a
+graph. Sense JSON retains the numeric `effectivePolicy.maxReachableDependents`
+and adds resolved `reachableDependentsOverrides` only when configured.
 
 ## Rule severity and duplication scope
 

@@ -12,6 +12,15 @@ pub fn schema() -> Value {
     for name in ["verify", "sense", "coverage"] {
         properties.insert(name.into(), scalar_section(&defaults[name]));
     }
+    if let Some(sense) = properties.get_mut("sense") {
+        sense["properties"]["maxReachableDependents"] = reachable_limit_schema();
+        sense["properties"]["reachableDependentsOverrides"] = json!({
+            "type":"array", "maxItems":MAX_TARGET_PATHS, "default":[],
+            "items": {"type":"object","additionalProperties":false,
+                "required":["path","maxReachableDependents"],
+                "properties":{"path":path(),"maxReachableDependents":reachable_limit_schema()}}
+        });
+    }
     properties.insert("rules".into(), rule_section(&defaults["rules"]));
     let mut verify_override = scalar_section(&defaults["verify"]);
     remove_override_defaults(&mut verify_override);
@@ -191,4 +200,15 @@ fn rule_section(defaults: &Value) -> Value {
         }
         ((*code).into(), object(fields))
     }).collect::<serde_json::Map<_, _>>().into())
+}
+
+fn reachable_limit_schema() -> Value {
+    json!({"default":0,"oneOf":[
+        {"type":"integer","minimum":0,"maximum":crate::limits::MAX_FILES},
+        {"type":"object","additionalProperties":false,"properties":{
+            "percent":{"type":"integer","minimum":1,"maximum":100,"default":super::blast_radius::DEFAULT_PERCENT},
+            "minimum":{"type":"integer","minimum":1,"maximum":crate::limits::MAX_FILES,"default":super::blast_radius::DEFAULT_MINIMUM},
+            "maximum":{"type":"integer","minimum":1,"maximum":crate::limits::MAX_FILES,"default":crate::limits::MAX_FILES}
+        }}
+    ]})
 }

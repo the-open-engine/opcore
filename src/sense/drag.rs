@@ -25,6 +25,7 @@ pub(super) struct DragInputs<'a> {
     pub max_directory_files: usize,
     pub important_max_dependency_targets: usize,
     pub max_reachable_dependents: usize,
+    pub reachable_dependents_overrides: &'a [crate::policy::ReachableOverride],
 }
 
 #[derive(Default)]
@@ -34,12 +35,22 @@ pub(super) struct DragResults {
 }
 
 impl DragInputs<'_> {
-    const fn has_enabled_gate(&self) -> bool {
+    fn has_enabled_gate(&self) -> bool {
         self.important_max_file_lines > 0
             || self.max_growing_file_lines > 0
             || self.max_directory_files > 0
             || self.important_max_dependency_targets > 0
-            || self.max_reachable_dependents > 0
+            || self.has_blast_radius_gate()
+    }
+
+    fn has_blast_radius_gate(&self) -> bool {
+        self.max_reachable_dependents > 0
+            || self.reachable_dependents_overrides.iter().any(|entry| {
+                entry
+                    .max_reachable_dependents
+                    .resolve(self.after_snapshot.len())
+                    > 0
+            })
     }
 
     const fn has_hub_gate(&self) -> bool {
@@ -62,7 +73,7 @@ pub(super) fn collect(inputs: DragInputs<'_>) -> DragResults {
     if inputs.max_directory_files > 0 {
         collect_directory_files(&inputs, &mut results.findings);
     }
-    if inputs.max_reachable_dependents > 0 {
+    if inputs.has_blast_radius_gate() {
         collect_blast_radius_findings(&inputs, &changed_paths, &mut results);
     }
     results.findings.sort();
@@ -262,8 +273,16 @@ fn collect_blast_radius_findings(
     }
     let before_reverse = reverse_adjacency(inputs.before);
     let after_reverse = reverse_adjacency(inputs.after);
-    let limit = inputs.max_reachable_dependents;
     for path in candidates {
+        let limit = crate::policy::limit_for_path(
+            inputs.max_reachable_dependents,
+            inputs.reachable_dependents_overrides,
+            &path,
+            inputs.after_snapshot.len(),
+        );
+        if limit == 0 {
+            continue;
+        }
         let (after_set, after_complete) = reverse_reachable(&path, &after_reverse, &mut budget);
         results.impact_truncated |= !after_complete;
         if after_set.len() <= limit {
@@ -512,6 +531,7 @@ mod tests {
             max_directory_files: 0,
             important_max_dependency_targets: 0,
             max_reachable_dependents: 0,
+            reachable_dependents_overrides: &[],
         });
         assert_eq!(results.findings.len(), 1);
         assert_eq!(
