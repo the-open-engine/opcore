@@ -271,6 +271,14 @@ Future ASP dimensions remain independent capabilities:
 
 Adding Sense, inspect, edit, or another native backend beyond this fixed set must not widen the fast provider's requested permissions or introduce a privileged fast path.
 
+## Pre-edit Headroom
+
+Headroom includes applicable Sense growth and hub caps, with existing rule exclusions and test/declaration eligibility. Enabled hub caps require a request-local workspace dependency projection for current fan-in, without comparisons or cache writes. Identical metric measurements report the tightest applicable cap.
+
+`src/commands/headroom.rs` implements the read-only `headroom` CLI and its optional non-blocking hook adapter. Repository and workflow `headroom` settings control the advisory percentage and metric selection. Verify's existing `LimitsPlan` resolves literal path overrides for file lines. `src/sense/headroom.rs` and the targeted resolver projection reuse Sense's dependency and interface semantics without evaluating comparisons, cycles, duplication, or documentation obligations. Only exact-file or workspace captures and request-local facts are retained, with no cache writes or native execution. The command revalidates every capture after rendering and retries once if inputs changed.
+
+The hook adapter consumes a bounded direct file target, emits event-specific additional context, and always exits zero. It neither changes the owned post-edit gate nor adds an ASP capability. The CLI returns errors for unavailable measurements rather than presenting them as unused capacity. `status`, `doctor`, and `rules` continue to inspect metadata without evaluating source.
+
 ## Agent Hook
 
 The installer-managed Codex/Claude `PostToolUse` adapter runs the post-edit workflow in-process with worktree configuration. It uses the payload only for a bounded `cwd` hint and skips confirmed non-Git directories. Verify findings, Verify infrastructure/incomplete failures, Sense findings, and incomplete Sense evaluation return intervention feedback to the agent. Unsupported Verify gaps produce one non-blocking coverage warning, while allowed partial Sense coverage produces one hint. The hook runs after the tool and does not prevent writes, undo commits, or enforce final handoff; pre-commit and CI run their own workflows. It never parses patches or invokes native providers.

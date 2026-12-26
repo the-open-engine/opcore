@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
 mod classification;
 mod evidence;
 mod go;
+pub(super) mod headroom;
 mod node;
 mod pair;
 mod python;

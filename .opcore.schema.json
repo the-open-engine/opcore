@@ -75,6 +75,39 @@
       },
       "type": "object"
     },
+    "headroom": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "metrics": {
+          "default": [
+            "fileLines",
+            "dependencyTargets",
+            "moduleExports"
+          ],
+          "items": {
+            "enum": [
+              "fileLines",
+              "dependencyTargets",
+              "moduleExports"
+            ]
+          },
+          "maxItems": 3,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "thresholdPercent": {
+          "default": 85,
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "native": {
       "default": [],
       "items": {
@@ -1288,6 +1321,32 @@
               },
               "type": "object"
             },
+            "headroom": {
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "metrics": {
+                  "items": {
+                    "enum": [
+                      "fileLines",
+                      "dependencyTargets",
+                      "moduleExports"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "thresholdPercent": {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
             "native": {
               "items": {
                 "enum": [
@@ -2374,6 +2433,32 @@
               "default": true,
               "type": "boolean"
             },
+            "headroom": {
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "metrics": {
+                  "items": {
+                    "enum": [
+                      "fileLines",
+                      "dependencyTargets",
+                      "moduleExports"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "thresholdPercent": {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
             "native": {
               "items": {
                 "enum": [
@@ -3452,6 +3537,32 @@
                 },
                 "blockIntroducedGaps": {
                   "type": "boolean"
+                }
+              },
+              "type": "object"
+            },
+            "headroom": {
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "metrics": {
+                  "items": {
+                    "enum": [
+                      "fileLines",
+                      "dependencyTargets",
+                      "moduleExports"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "thresholdPercent": {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
                 }
               },
               "type": "object"

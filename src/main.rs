@@ -46,18 +46,8 @@ async fn dispatch(command: Command) -> Result<()> {
 
 fn dispatch_sync(command: Command) -> Result<()> {
     match command {
-        Command::Docs {
-            command:
-                DocsCommand::Bind {
-                    repo,
-                    source,
-                    document,
-                    prefix,
-                },
-        } => api::bind_documentation(&repo, &source, &document, prefix),
-        Command::Docs {
-            command: DocsCommand::Sync { repo },
-        } => api::sync_documentation(&repo),
+        Command::Docs { command } => dispatch_docs(command),
+        Command::Headroom(args) => api::headroom(&args),
         Command::Status(args) => api::status(&args),
         Command::Doctor(args) => api::doctor(&args),
         Command::Rules { schema: false } => api::rules(),
@@ -83,5 +73,17 @@ fn dispatch_sync(command: Command) -> Result<()> {
         | Command::Serve { .. } => {
             anyhow::bail!("internal asynchronous command dispatch mismatch")
         }
+    }
+}
+
+fn dispatch_docs(command: DocsCommand) -> Result<()> {
+    match command {
+        DocsCommand::Bind {
+            repo,
+            source,
+            document,
+            prefix,
+        } => api::bind_documentation(&repo, &source, &document, prefix),
+        DocsCommand::Sync { repo } => api::sync_documentation(&repo),
     }
 }

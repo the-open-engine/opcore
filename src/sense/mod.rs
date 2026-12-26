@@ -8,6 +8,7 @@ mod drag;
 mod engine;
 mod export;
 mod graph;
+pub(crate) mod headroom;
 mod hypothesis;
 pub mod library;
 mod metrics;

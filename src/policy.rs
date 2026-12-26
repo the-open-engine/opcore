@@ -26,6 +26,8 @@ use crate::{
     source::git::{GitAuxiliaryCapture, GitRepository},
 };
 
+mod headroom;
+pub use headroom::{HeadroomMetric, HeadroomPolicy};
 mod blast_radius;
 pub use blast_radius::{ReachableLimit, ReachableOverride, limit_for_path};
 mod rules;
@@ -79,6 +81,8 @@ pub struct Policy {
     #[serde(default)]
     pub verify: RuleLimits,
     #[serde(default)]
+    pub headroom: HeadroomPolicy,
+    #[serde(default)]
     pub sense: SensePolicy,
     #[serde(default)]
     pub rules: RulePolicies,
@@ -101,6 +105,7 @@ impl Default for Policy {
         Self {
             schema_version: POLICY_SCHEMA_VERSION,
             verify: RuleLimits::default(),
+            headroom: HeadroomPolicy::default(),
             sense: SensePolicy::default(),
             rules: RulePolicies::default(),
             documentation: DocumentationSettings::default(),
@@ -187,6 +192,7 @@ impl Policy {
         if let Some(workflow) = workflow {
             let settings = self.workflows.selected(workflow);
             settings.verify.apply(&mut resolved.verify);
+            settings.headroom.apply(&mut resolved.headroom);
             settings.sense.apply(&mut resolved.sense);
             if let Some(limit) = settings.sense.max_reachable_dependents {
                 resolved.sense.max_reachable_dependents =
@@ -238,6 +244,7 @@ impl Policy {
             "schemaVersion must be {POLICY_SCHEMA_VERSION}"
         );
         validate_verify(&self.verify)?;
+        self.headroom.validate()?;
         self.rules.validate()?;
         ensure!(
             (1..=MAX_SOURCE_BYTES).contains(&self.sense.minimum_identical_bytes),
@@ -279,6 +286,10 @@ impl Policy {
                 "sense.{name} exceeds the per-file fact bound"
             );
         }
+        self.validate_local_inputs()
+    }
+
+    fn validate_local_inputs(&self) -> Result<()> {
         self.targets.validate(self.verify)?;
         self.providers.validate()?;
         validate_bindings(&self.documentation.bindings)?;

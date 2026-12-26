@@ -59,7 +59,9 @@ pub use crate::{
     commands::{
         RepositoryArgs, configuration_schema,
         docs::{bind_documentation, sync_documentation},
-        doctor, rules, status,
+        doctor,
+        headroom::{HeadroomArgs, run as headroom},
+        rules, status,
         workflows::{
             RunArgs, run as run_workflow, run_with_comparison as run_workflow_with_comparison,
         },

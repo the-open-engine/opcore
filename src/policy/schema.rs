@@ -21,6 +21,7 @@ pub fn schema() -> Value {
                 "properties":{"path":path(),"maxReachableDependents":reachable_limit_schema()}}
         });
     }
+    properties.insert("headroom".into(), headroom_section(&defaults["headroom"]));
     properties.insert("rules".into(), rule_section(&defaults["rules"]));
     let mut verify_override = scalar_section(&defaults["verify"]);
     remove_override_defaults(&mut verify_override);
@@ -76,7 +77,14 @@ pub fn schema() -> Value {
             .filter(|(key, _)| {
                 matches!(
                     key.as_str(),
-                    "verify" | "sense" | "rules" | "coverage" | "targets" | "providers" | "native"
+                    "verify"
+                        | "headroom"
+                        | "sense"
+                        | "rules"
+                        | "coverage"
+                        | "targets"
+                        | "providers"
+                        | "native"
                 )
             })
             .map(|(key, value)| (key.clone(), value.clone()))
@@ -213,4 +221,14 @@ fn reachable_limit_schema() -> Value {
             "maximum":{"type":"integer","minimum":1,"maximum":crate::limits::MAX_FILES,"default":crate::limits::MAX_FILES}
         }}
     ]})
+}
+
+fn headroom_section(defaults: &Value) -> Value {
+    object(json!({
+        "enabled":{"type":"boolean","default":defaults["enabled"]},
+        "thresholdPercent":{"type":"integer","minimum":1,"maximum":100,"default":defaults["thresholdPercent"]},
+        "metrics":{"type":"array","uniqueItems":true,"maxItems":3,
+            "default":defaults["metrics"],
+            "items":{"enum":["fileLines","dependencyTargets","moduleExports"]}}
+    }))
 }
