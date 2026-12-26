@@ -93,7 +93,7 @@ remains observable. A confirmed lower bound above a limit is a sound finding
 under partial coverage; truncation makes the report incomplete.</p>
 <h2 id="documentation-ownership"><a class="doc-anchor" href="#documentation-ownership">§</a>Documentation Ownership</h2>
 <p>Documentation ownership is explicit rather than inferred from Markdown prose.
-Root <code>.opcore.json</code> holds the optional exact bindings in its <code>documentation</code> section:</p>
+Root <code>.opcore.json</code> holds optional exact-file and directory-prefix bindings in its <code>documentation</code> section.</p>
 <div class="example-wrap"><pre class="language-json"><code>{
   &quot;schemaVersion&quot;: 1,
   &quot;documentation&quot;: {
@@ -102,10 +102,13 @@ Root <code>.opcore.json</code> holds the optional exact bindings in its <code>do
     ]
   }
 }</code></pre></div>
-<p>Paths are exact normalized repository-relative paths. There are no globs,
-regular expressions, inheritance rules, plugins, or basename matching. The
-configuration is limited to 256 KiB and 4,096 bindings; duplicate sources, unknown
-fields, invalid paths, source-to-self bindings, registry-as-document bindings,
+<p>Paths are normalized repository-relative literals. An optional <code>prefix: true</code> binds
+descendants of a directory at path-component boundaries. Exact files win, then
+the longest prefix wins, independently of array order. Omitted <code>prefix</code> keeps exact
+matching. There are no globs, regular expressions, plugins, or basename matching.
+Use <a href="configuration.html#register-documentation-ownership"><code>docs bind</code> and <code>docs sync</code></a>
+to maintain the array. The configuration is limited to 256 KiB and 4,096 declarations.
+Duplicate source/match-kind pairs, unknown fields, invalid paths, source-to-self bindings, registry-as-document bindings,
 unsafe files, and required-read truncation fail closed.</p>
 <p>A module is mechanically important when it has at least 10 confirmed direct
 non-type-only importers or more than 20 explicit public exports. A binding and existing
@@ -115,8 +118,9 @@ unmodified target. When an already-important module’s explicit export set or
 exported TypeScript or Go shape fingerprint changes, the document bound in the after
 view must itself differ from its own HEAD bytes. Rebinding to a pre-existing
 unchanged document does not satisfy the obligation. Rename and deletion handling
-uses the same content continuity and exact binding semantics; stale bindings
-never count as documentation.</p>
+uses the same content continuity. Retained exact entries to renamed or deleted
+important files are stale, while directory bindings survive descendant moves and
+deletions. Stale bindings never count as documentation.</p>
 <p>Configuration follows the selected worktree, index, or committed view. Sense
 captures referenced documents from that same view and the selected baseline only
 when documentation policy needs them. Final freshness validation covers source,
@@ -130,7 +134,7 @@ cache publication, deterministic output, output bounds, and dense/10k-file
 stress. Verify and Sense record latency, RSS, and scaling measurements for
 regression investigation; none of those measurements is a release threshold.
 No-trigger documentation policy must perform no referenced-document reads.</p>
-<p class="page-updated">Last updated <time datetime="2026-09-15">15 September 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="sense.html"><span>Previous</span>Project Sense</a><a href="../cli.html"><span>Next</span>CLI</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+<p class="page-updated">Last updated <time datetime="2026-12-26">26 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="sense.html"><span>Previous</span>Project Sense</a><a href="../cli.html"><span>Next</span>CLI</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#decision" title="Decision">Decision</a><ul></ul></li>
 <li><a href="#comparison" title="Comparison">Comparison</a><ul></ul></li>
 <li><a href="#exact-duplication" title="Exact Duplication">Exact Duplication</a><ul></ul></li>

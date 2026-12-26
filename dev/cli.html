@@ -24,6 +24,7 @@
 Usage: opcore &lt;COMMAND&gt;
 
 Commands:
+  docs      Maintain documentation bindings in the worktree .opcore.json
   run       Run Verify, Sense, and configured native checks for post-edit, pre-commit, or CI
   check     Evaluate a local Git source view
   sense     Analyze exact local dependency changes and introduced runtime cycles
@@ -45,7 +46,50 @@ Start with: opcore doctor --repo .
 Then run:   opcore check --repo . --all
 Without a selection flag, check compares current worktree changes with HEAD.
 Exit status: 0 accepted or nothing checked; 1 findings, coverage, or runtime failure;
-2 argument-parsing errors (installed hooks also use 2 for intervention).</code></pre></div><h2 id="opcore-run"><a class="doc-anchor" href="#opcore-run">§</a><code>opcore run</code></h2><div class="example-wrap"><pre class="language-text"><code>Run Verify, Sense, and configured native checks for post-edit, pre-commit, or CI
+2 argument-parsing errors (installed hooks also use 2 for intervention).</code></pre></div><h2 id="opcore-docs"><a class="doc-anchor" href="#opcore-docs">§</a><code>opcore docs</code></h2><div class="example-wrap"><pre class="language-text"><code>Maintain documentation bindings in the worktree .opcore.json
+
+Usage: opcore docs &lt;COMMAND&gt;
+
+Commands:
+  bind  Add or replace one binding; also sort and remove identical duplicate entries
+  sync  Sort and deduplicate bindings, rejecting conflicting owners; never infer or prune paths
+  help  Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help
+          Print help</code></pre></div><h2 id="opcore-docs-bind"><a class="doc-anchor" href="#opcore-docs-bind">§</a><code>opcore docs bind</code></h2><div class="example-wrap"><pre class="language-text"><code>Add or replace one binding; also sort and remove identical duplicate entries
+
+Usage: opcore docs bind [OPTIONS] &lt;SOURCE&gt; &lt;DOCUMENT&gt;
+
+Arguments:
+  &lt;SOURCE&gt;
+          Normalized source path relative to the repository root
+
+  &lt;DOCUMENT&gt;
+          Normalized document path relative to the repository root
+
+Options:
+      --repo &lt;REPO&gt;
+          Repository directory; nested directories resolve to the Git worktree root
+          
+          [default: .]
+
+      --prefix
+          Bind descendants of the source directory at path-component boundaries
+
+  -h, --help
+          Print help</code></pre></div><h2 id="opcore-docs-sync"><a class="doc-anchor" href="#opcore-docs-sync">§</a><code>opcore docs sync</code></h2><div class="example-wrap"><pre class="language-text"><code>Sort and deduplicate bindings, rejecting conflicting owners; never infer or prune paths
+
+Usage: opcore docs sync [OPTIONS]
+
+Options:
+      --repo &lt;REPO&gt;
+          Repository directory; nested directories resolve to the Git worktree root
+          
+          [default: .]
+
+  -h, --help
+          Print help</code></pre></div><h2 id="opcore-run"><a class="doc-anchor" href="#opcore-run">§</a><code>opcore run</code></h2><div class="example-wrap"><pre class="language-text"><code>Run Verify, Sense, and configured native checks for post-edit, pre-commit, or CI
 
 Usage: opcore run [OPTIONS] &lt;WORKFLOW&gt;
 
@@ -309,8 +353,11 @@ Options:
           [default: fast]
 
   -h, --help
-          Print help (see a summary with &#39;-h&#39;)</code></pre></div><p class="page-updated">Last updated <time datetime="2026-09-22">22 September 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="docs/agent-signals.html"><span>Previous</span>Agent feedback</a><a href="api/opcore/api/index.html"><span>Next</span>Rust API</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+          Print help (see a summary with &#39;-h&#39;)</code></pre></div><p class="page-updated">Last updated <time datetime="2026-12-26">26 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="docs/agent-signals.html"><span>Previous</span>Agent feedback</a><a href="api/opcore/api/index.html"><span>Next</span>Rust API</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#opcore" title="`opcore`"><code>opcore</code></a><ul></ul></li>
+<li><a href="#opcore-docs" title="`opcore docs`"><code>opcore docs</code></a><ul></ul></li>
+<li><a href="#opcore-docs-bind" title="`opcore docs bind`"><code>opcore docs bind</code></a><ul></ul></li>
+<li><a href="#opcore-docs-sync" title="`opcore docs sync`"><code>opcore docs sync</code></a><ul></ul></li>
 <li><a href="#opcore-run" title="`opcore run`"><code>opcore run</code></a><ul></ul></li>
 <li><a href="#opcore-check" title="`opcore check`"><code>opcore check</code></a><ul></ul></li>
 <li><a href="#opcore-sense" title="`opcore sense`"><code>opcore sense</code></a><ul></ul></li>
