@@ -1232,7 +1232,7 @@
 <a href=#1222 id=1222 data-nosnippet>1222</a>        <span class="kw">let </span>root = directory.path();
 <a href=#1223 id=1223 data-nosnippet>1223</a>        <span class="macro">assert!</span>(
 <a href=#1224 id=1224 data-nosnippet>1224</a>            std::process::Command::new(<span class="string">"git"</span>)
-<a href=#1225 id=1225 data-nosnippet>1225</a>                .args([<span class="string">"init"</span>, <span class="string">"-q"</span>])
+<a href=#1225 id=1225 data-nosnippet>1225</a>                .args([<span class="string">"init"</span>, <span class="string">"-q"</span>, <span class="string">"--template="</span>])
 <a href=#1226 id=1226 data-nosnippet>1226</a>                .current_dir(root)
 <a href=#1227 id=1227 data-nosnippet>1227</a>                .status()
 <a href=#1228 id=1228 data-nosnippet>1228</a>                .unwrap()

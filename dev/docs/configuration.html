@@ -43,6 +43,7 @@
 <div><table><thead><tr><th>Section</th><th>Settings</th></tr></thead><tbody>
 <tr><td><code>verify</code></td><td><code>maxFileLines</code>, <code>maxLineBytes</code>, <code>maxFunctionLines</code>, <code>maxParameters</code>, <code>maxNesting</code>, <code>maxCyclomaticComplexity</code>.</td></tr>
 <tr><td><code>sense</code></td><td><code>importantFanIn</code>, <code>importantMaxFileLines</code>, <code>maxGrowingFileLines</code>, <code>maxDirectoryFiles</code>, <code>importantMaxDependencyTargets</code>, <code>maxReachableDependents</code>, <code>blockStructuralCycles</code>, <code>blockDirectoryCycles</code>, <code>minimumIdenticalBytes</code>, <code>maxDependencyTargets</code>, <code>maxEdgeSelectors</code>, <code>maxModuleExports</code>, <code>maxShapeMembers</code>.</td></tr>
+<tr><td><code>rules</code></td><td>Per-rule <code>severity</code> and literal <code>exclude</code> paths for Sense. Duplication rules also accept <code>excludeTests</code> and <code>testPatterns</code>.</td></tr>
 <tr><td><code>documentation</code></td><td>Exact source-to-document <code>bindings</code>, plus optional <code>maxDocumentLines</code> and <code>maxBindingsPerDocument</code> caps (both <code>0</code> / disabled by default), shared by every workflow.</td></tr>
 <tr><td><code>targets</code></td><td>Literal excluded file/subtree paths (<code>exclude</code>) and per-subtree Verify threshold <code>overrides</code> (<code>[{ "paths": [...], "verify": {...} }]</code>, longest matching prefix wins).</td></tr>
 <tr><td><code>providers</code></td><td>Project <code>roots</code> for <code>rust-native</code>, <code>node-native</code>, and <code>python-native</code>; each defaults to <code>["."]</code>.</td></tr>
@@ -61,9 +62,69 @@ opcore status --workflow pre-commit --json
 opcore doctor --workflow pre-commit</code></pre></div>
 <p>Add <code>"$schema": "./.opcore.schema.json"</code> to the configuration for editor completion and validation. Regenerate the schema after upgrading Opcore. <code>rules</code> also contains <code>policy.defaults</code> in the configuration-file shape; the outer rule manifest is not a valid configuration file.</p>
 <p>Unknown or duplicate fields, explicit <code>null</code>, unsafe paths, unsupported schema versions, symlinks, files over 256 KiB, and settings outside hard bounds fail validation. Doctor identifies configuration errors without evaluating source. The entire file must be valid, including unselected workflows.</p>
+<h2 id="rule-severity-and-duplication-scope"><a class="doc-anchor" href="#rule-severity-and-duplication-scope">§</a>Rule severity and duplication scope</h2>
+<p>Every Sense rule listed by <code>opcore rules</code> accepts <code>off</code>, <code>warn</code>, or <code>error</code> under
+<code>rules.&lt;rule-id&gt;.severity</code>. <code>error</code> retains blocking introduced-only enforcement.
+<code>warn</code> reports advisory findings in human output and in the JSON <code>warnings</code> array,
+with the rule code, severity, and typed evidence. Warnings alone never produce
+<code>requires_attention</code> in workflows or intervention in hooks. <code>off</code> suppresses that
+rule’s findings. Coverage and infrastructure failures remain independent of rule
+severity, so unavailable required evidence still cannot become a clean result.</p>
+<p><code>sense.interface.edge_selectors</code> and <code>sense.interface.module_exports</code> default to
+<code>warn</code>. Other Sense rules default to <code>error</code>, subject to their existing thresholds
+and opt-in switches. Fast Verify and native provider diagnostics retain their
+existing enforcement settings.</p>
+<div class="example-wrap"><pre class="language-json"><code>{
+  &quot;schemaVersion&quot;: 1,
+  &quot;rules&quot;: {
+    &quot;sense.interface.module_exports&quot;: { &quot;severity&quot;: &quot;warn&quot;, &quot;exclude&quot;: [&quot;migrations&quot;] },
+    &quot;sense.duplication.token_region&quot;: {
+      &quot;severity&quot;: &quot;error&quot;,
+      &quot;excludeTests&quot;: true,
+      &quot;testPatterns&quot;: [&quot;**/checks/*.ts&quot;, &quot;quality/check_*.py&quot;],
+      &quot;exclude&quot;: [&quot;generated&quot;]
+    }
+  },
+  &quot;workflows&quot;: {
+    &quot;ci&quot;: {
+      &quot;rules&quot;: {
+        &quot;sense.interface.module_exports&quot;: { &quot;severity&quot;: &quot;error&quot;, &quot;exclude&quot;: [] },
+        &quot;sense.duplication.token_region&quot;: { &quot;excludeTests&quot;: false }
+      }
+    }
+  }
+}</code></pre></div>
+<p>Rule <code>exclude</code> entries are literal repository-relative files or subtrees, with
+path-component matching and a maximum of 256 unique entries. They affect only
+that rule and leave source parsing, dependency graphs, and other rules intact.
+Interface, documentation, and coverage findings use their subject path. Cycle
+findings use the triggering edge’s source path. Duplication exclusions remove
+occurrences from both comparison views before grouping and counting, using exact
+rename continuity to avoid fabricated growth.</p>
+<p>All three duplication rules accept <code>excludeTests</code> and <code>testPatterns</code>.
+<code>excludeTests</code> defaults to <code>true</code> only for <code>sense.duplication.token_region</code>.
+The shared source classifier recognizes Node <code>.test.*</code>, <code>.spec.*</code>, <code>test_*.*</code>, and
+<code>*_test.*</code> names, Python <code>test_*.py</code> and <code>*_test.py</code> names including <code>.pyi</code>, Rust
+<code>test.rs</code>, <code>tests.rs</code>, <code>test_*.rs</code>, <code>*_test.rs</code>, and <code>*_tests.rs</code>, and Go <code>*_test.go</code>.
+Recognized source under <code>test</code>, <code>tests</code>, or <code>__tests__</code> components is also classified
+as test code. Inline Rust test modules do not exclude their surrounding production
+file. Classification does not execute tests or read framework configuration.</p>
+<p><code>testPatterns</code> adds case-sensitive patterns to this classification when
+<code>excludeTests</code> is enabled. Patterns match the whole repository-relative path.
+<code>*</code> matches bytes within a component, <code>?</code> matches one byte, and a complete <code>**</code>
+component matches zero or more directory components. Each rule permits up to 256
+unique patterns of at most 256 bytes. Absolute paths, parent/dot components,
+backslashes, character classes, braces, and embedded <code>**</code> are rejected.
+Setting <code>excludeTests</code> to <code>false</code> includes classified tests and ignores custom
+patterns. An empty workflow array clears inherited exclusions or custom patterns,
+and omitted fields inherit individually within each rule.</p>
+<p>The JSON <code>effectivePolicy.rules</code> records resolved Sense settings. Existing finding
+arrays contain blocking findings, while <code>warnings</code> carries advisory evidence and
+is omitted when empty. Rule settings are request-local and do not alter cached
+parser facts or the public ASP assessment format.</p>
 <h2 id="workflow-overrides"><a class="doc-anchor" href="#workflow-overrides">§</a>Workflow overrides</h2>
 <p>Resolution is built-in defaults, then repository settings, then the selected workflow, then explicitly supplied CLI options. Objects merge by their defined fields; scalar values and arrays replace inherited values. Omission inherits, and <code>[]</code> clears a list. Workflows inherit directly from repository settings and cannot inherit another workflow.</p>
-<p>Workflows may override <code>verify</code>, <code>sense</code>, <code>targets</code>, <code>providers</code>, <code>native</code>, and <code>coverage</code>. Documentation ownership remains repository-wide. Configuration cannot select executable commands, grant native execution permission, or change hard resource limits. Post-edit always uses Fast Verify and Sense; selecting native providers inside <code>workflows.post-edit</code> is invalid.</p>
+<p>Workflows may override <code>verify</code>, <code>sense</code>, <code>rules</code>, <code>targets</code>, <code>providers</code>, <code>native</code>, and <code>coverage</code>. Documentation ownership remains repository-wide. Configuration cannot select executable commands, grant native execution permission, or change hard resource limits. Post-edit always uses Fast Verify and Sense; selecting native providers inside <code>workflows.post-edit</code> is invalid.</p>
 <p>Set <code>workflows.post-edit.enabled</code> to <code>false</code> to opt a repository out of automatic post-edit hooks and <code>opcore run post-edit</code> while keeping <code>pre-commit</code> and <code>ci</code> active:</p>
 <div class="example-wrap"><pre class="language-json"><code>{
   &quot;schemaVersion&quot;: 1,
@@ -105,8 +166,9 @@ opcore doctor --workflow pre-commit</code></pre></div>
   ]
 }</code></pre></div><div class="example-wrap"><pre class="language-sh"><code>opcore sense --hypothetical proposed-changes.json --json</code></pre></div>
 <p>Use <code>--hypothetical -</code> to read stdin. Writes contain complete UTF-8 contents, including the final newline; deletes have no <code>content</code>. Each path must be unique and normalized. The request may change supported source, relevant <code>go.mod</code> files, documents, and <code>documentation.bindings</code> in the configuration. Other configuration settings must remain unchanged. This mode cannot combine with staged or committed selection; hypothetical Verify uses <a href="../asp/README.html">ASP</a>.</p>
-<p class="page-updated">Last updated <time datetime="2026-12-14">14 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="getting-started.html"><span>Previous</span>Installation and first check</a><a href="providers.html"><span>Next</span>Providers</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+<p class="page-updated">Last updated <time datetime="2026-12-26">26 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="getting-started.html"><span>Previous</span>Installation and first check</a><a href="providers.html"><span>Next</span>Providers</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#one-repository-file" title="One repository file">One repository file</a><ul></ul></li>
+<li><a href="#rule-severity-and-duplication-scope" title="Rule severity and duplication scope">Rule severity and duplication scope</a><ul></ul></li>
 <li><a href="#workflow-overrides" title="Workflow overrides">Workflow overrides</a><ul></ul></li>
 <li><a href="#select-targets" title="Select targets">Select targets</a><ul></ul></li>
 <li><a href="#match-configuration-to-source" title="Match configuration to source">Match configuration to source</a><ul></ul></li>

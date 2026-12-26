@@ -34,6 +34,7 @@ Post-edit permits eight parameters and excludes legacy code. Pre-commit inherits
 | --- | --- |
 | `verify` | `maxFileLines`, `maxLineBytes`, `maxFunctionLines`, `maxParameters`, `maxNesting`, `maxCyclomaticComplexity`. |
 | `sense` | `importantFanIn`, `importantMaxFileLines`, `maxGrowingFileLines`, `maxDirectoryFiles`, `importantMaxDependencyTargets`, `maxReachableDependents`, `blockStructuralCycles`, `blockDirectoryCycles`, `minimumIdenticalBytes`, `maxDependencyTargets`, `maxEdgeSelectors`, `maxModuleExports`, `maxShapeMembers`. |
+| `rules` | Per-rule `severity` and literal `exclude` paths for Sense. Duplication rules also accept `excludeTests` and `testPatterns`. |
 | `documentation` | Exact source-to-document `bindings`, plus optional `maxDocumentLines` and `maxBindingsPerDocument` caps (both `0` / disabled by default), shared by every workflow. |
 | `targets` | Literal excluded file/subtree paths (`exclude`) and per-subtree Verify threshold `overrides` (`[{ "paths": [...], "verify": {...} }]`, longest matching prefix wins). |
 | `providers` | Project `roots` for `rust-native`, `node-native`, and `python-native`; each defaults to `["."]`. |
@@ -58,11 +59,81 @@ Add `"$schema": "./.opcore.schema.json"` to the configuration for editor complet
 
 Unknown or duplicate fields, explicit `null`, unsafe paths, unsupported schema versions, symlinks, files over 256 KiB, and settings outside hard bounds fail validation. Doctor identifies configuration errors without evaluating source. The entire file must be valid, including unselected workflows.
 
+## Rule severity and duplication scope
+
+Every Sense rule listed by `opcore rules` accepts `off`, `warn`, or `error` under
+`rules.<rule-id>.severity`. `error` retains blocking introduced-only enforcement.
+`warn` reports advisory findings in human output and in the JSON `warnings` array,
+with the rule code, severity, and typed evidence. Warnings alone never produce
+`requires_attention` in workflows or intervention in hooks. `off` suppresses that
+rule's findings. Coverage and infrastructure failures remain independent of rule
+severity, so unavailable required evidence still cannot become a clean result.
+
+`sense.interface.edge_selectors` and `sense.interface.module_exports` default to
+`warn`. Other Sense rules default to `error`, subject to their existing thresholds
+and opt-in switches. Fast Verify and native provider diagnostics retain their
+existing enforcement settings.
+
+```json
+{
+  "schemaVersion": 1,
+  "rules": {
+    "sense.interface.module_exports": { "severity": "warn", "exclude": ["migrations"] },
+    "sense.duplication.token_region": {
+      "severity": "error",
+      "excludeTests": true,
+      "testPatterns": ["**/checks/*.ts", "quality/check_*.py"],
+      "exclude": ["generated"]
+    }
+  },
+  "workflows": {
+    "ci": {
+      "rules": {
+        "sense.interface.module_exports": { "severity": "error", "exclude": [] },
+        "sense.duplication.token_region": { "excludeTests": false }
+      }
+    }
+  }
+}
+```
+
+Rule `exclude` entries are literal repository-relative files or subtrees, with
+path-component matching and a maximum of 256 unique entries. They affect only
+that rule and leave source parsing, dependency graphs, and other rules intact.
+Interface, documentation, and coverage findings use their subject path. Cycle
+findings use the triggering edge's source path. Duplication exclusions remove
+occurrences from both comparison views before grouping and counting, using exact
+rename continuity to avoid fabricated growth.
+
+All three duplication rules accept `excludeTests` and `testPatterns`.
+`excludeTests` defaults to `true` only for `sense.duplication.token_region`.
+The shared source classifier recognizes Node `.test.*`, `.spec.*`, `test_*.*`, and
+`*_test.*` names, Python `test_*.py` and `*_test.py` names including `.pyi`, Rust
+`test.rs`, `tests.rs`, `test_*.rs`, `*_test.rs`, and `*_tests.rs`, and Go `*_test.go`.
+Recognized source under `test`, `tests`, or `__tests__` components is also classified
+as test code. Inline Rust test modules do not exclude their surrounding production
+file. Classification does not execute tests or read framework configuration.
+
+`testPatterns` adds case-sensitive patterns to this classification when
+`excludeTests` is enabled. Patterns match the whole repository-relative path.
+`*` matches bytes within a component, `?` matches one byte, and a complete `**`
+component matches zero or more directory components. Each rule permits up to 256
+unique patterns of at most 256 bytes. Absolute paths, parent/dot components,
+backslashes, character classes, braces, and embedded `**` are rejected.
+Setting `excludeTests` to `false` includes classified tests and ignores custom
+patterns. An empty workflow array clears inherited exclusions or custom patterns,
+and omitted fields inherit individually within each rule.
+
+The JSON `effectivePolicy.rules` records resolved Sense settings. Existing finding
+arrays contain blocking findings, while `warnings` carries advisory evidence and
+is omitted when empty. Rule settings are request-local and do not alter cached
+parser facts or the public ASP assessment format.
+
 ## Workflow overrides
 
 Resolution is built-in defaults, then repository settings, then the selected workflow, then explicitly supplied CLI options. Objects merge by their defined fields; scalar values and arrays replace inherited values. Omission inherits, and `[]` clears a list. Workflows inherit directly from repository settings and cannot inherit another workflow.
 
-Workflows may override `verify`, `sense`, `targets`, `providers`, `native`, and `coverage`. Documentation ownership remains repository-wide. Configuration cannot select executable commands, grant native execution permission, or change hard resource limits. Post-edit always uses Fast Verify and Sense; selecting native providers inside `workflows.post-edit` is invalid.
+Workflows may override `verify`, `sense`, `rules`, `targets`, `providers`, `native`, and `coverage`. Documentation ownership remains repository-wide. Configuration cannot select executable commands, grant native execution permission, or change hard resource limits. Post-edit always uses Fast Verify and Sense; selecting native providers inside `workflows.post-edit` is invalid.
 
 Set `workflows.post-edit.enabled` to `false` to opt a repository out of automatic post-edit hooks and `opcore run post-edit` while keeping `pre-commit` and `ci` active:
 
