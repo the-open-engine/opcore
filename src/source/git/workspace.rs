@@ -574,24 +574,13 @@ pub(super) fn workspace_generation_state(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{model::Language, source::git::git_at};
+    use crate::{
+        model::Language,
+        source::git::{git_at, test_support::initialize_repository},
+    };
 
     fn source(path: RepoPath, contents: &[u8]) -> SourceFile {
         SourceFile::new(path, contents, Language::TypeScript, "typescript".into())
-    }
-
-    fn initialize_repository(root: &Path) {
-        fs::create_dir_all(root.join("src")).unwrap();
-        git_at(root, ["init", "-q"]).unwrap();
-        git_at(root, ["config", "user.name", "Test"]).unwrap();
-        git_at(root, ["config", "user.email", "test@example.com"]).unwrap();
-        fs::write(
-            root.join("src/a.ts"),
-            "export function ok(a) { return a; }\n",
-        )
-        .unwrap();
-        git_at(root, ["add", "src/a.ts"]).unwrap();
-        git_at(root, ["commit", "-qm", "initial"]).unwrap();
     }
 
     #[test]

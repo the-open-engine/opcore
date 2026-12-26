@@ -12,7 +12,7 @@ fn path(value: &str) -> RepoPath {
 }
 
 fn repository(root: &std::path::Path) -> GitRepository {
-    git_at(root, ["init", "-q"]).unwrap();
+    git_at(root, ["init", "-q", "--template="]).unwrap();
     git_at(root, ["config", "user.name", "Selection test"]).unwrap();
     git_at(root, ["config", "user.email", "selection@example.invalid"]).unwrap();
     GitRepository::discover(root).unwrap()

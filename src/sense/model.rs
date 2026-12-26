@@ -209,6 +209,8 @@ pub struct InterfaceCoverage {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EffectiveSensePolicy {
+    #[serde(default)]
+    pub rules: crate::policy::RulePolicies,
     pub minimum_identical_bytes: usize,
     pub minimum_callable_tokens: usize,
     pub minimum_region_tokens: usize,
@@ -564,6 +566,8 @@ pub struct SenseTiming {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SenseReport {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<super::rules::RuleWarning>,
     pub status: SenseStatus,
     pub issues: Vec<SenseIssue>,
     pub introduced_cycles: Vec<IntroducedCycle>,

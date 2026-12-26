@@ -1222,7 +1222,7 @@ mod tests {
         let root = directory.path();
         assert!(
             std::process::Command::new("git")
-                .args(["init", "-q"])
+                .args(["init", "-q", "--template="])
                 .current_dir(root)
                 .status()
                 .unwrap()

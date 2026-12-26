@@ -93,7 +93,7 @@ fn package_interfaces_aggregate_on_one_logical_path() {
     let fixture = RepositoryFixture::new(&[
         (
             ".opcore.json",
-            r#"{"schemaVersion":1,"sense":{"maxModuleExports":1}}"#,
+            r#"{"schemaVersion":1,"sense":{"maxModuleExports":1},"rules":{"sense.interface.module_exports":{"severity":"error"}}}"#,
         ),
         ("go.mod", "module example.com/project\n"),
         ("pkg/one.go", "package pkg\nfunc One() {}\n"),

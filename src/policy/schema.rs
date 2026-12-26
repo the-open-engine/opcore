@@ -12,6 +12,7 @@ pub fn schema() -> Value {
     for name in ["verify", "sense", "coverage"] {
         properties.insert(name.into(), scalar_section(&defaults[name]));
     }
+    properties.insert("rules".into(), rule_section(&defaults["rules"]));
     let mut verify_override = scalar_section(&defaults["verify"]);
     remove_override_defaults(&mut verify_override);
     properties.insert(
@@ -64,7 +65,7 @@ pub fn schema() -> Value {
             .filter(|(key, _)| {
                 matches!(
                     key.as_str(),
-                    "verify" | "sense" | "coverage" | "targets" | "providers" | "native"
+                    "verify" | "sense" | "rules" | "coverage" | "targets" | "providers" | "native"
                 )
             })
             .map(|(key, value)| (key.clone(), value.clone()))
@@ -170,4 +171,24 @@ fn path_list(root: bool) -> Value {
     };
     json!({"type":"array","uniqueItems":true,"maxItems":MAX_TARGET_PATHS,"items":item,
         "default":if root { json!(["."]) } else { json!([]) }})
+}
+
+fn rule_section(defaults: &Value) -> Value {
+    object(super::RULE_CODES.iter().map(|code| {
+        let mut fields = json!({
+            "severity": {"enum":["off","warn","error"], "default":defaults[code]["severity"]},
+            "exclude": path_list(false)
+        });
+        if code.starts_with("sense.duplication.") {
+            fields["excludeTests"] = json!({"type":"boolean", "default":defaults[code]["excludeTests"]});
+            fields["testPatterns"] = json!({"type":"array", "default":[], "maxItems":MAX_TARGET_PATHS,
+                "uniqueItems":true, "items":{"type":"string", "minLength":1,"maxLength":256,
+                "pattern": "^(?!.*[\\\\\\[\\]{}:\\u0000])(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!/)(?!.*(?:^|/)(?!\\*\\*(?:/|$))[^/]*\\*\\*)[^/]+(?:/[^/]+)*$"}});
+        }
+        else {
+            fields["excludeTests"] = json!({"const":false,"default":false});
+            fields["testPatterns"] = json!({"const":[],"default":[]});
+        }
+        ((*code).into(), object(fields))
+    }).collect::<serde_json::Map<_, _>>().into())
 }

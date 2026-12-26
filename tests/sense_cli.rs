@@ -9,8 +9,12 @@ use std::{
 
 use serde_json::Value;
 
+#[path = "sense_cli/interface_limits.rs"]
+mod interface_limits;
 mod support;
-use support::{RepositoryFixture, assert_clean_sense, assert_region_duplicate, blocking_sense};
+use support::{
+    RepositoryFixture, assert_clean_sense, assert_region_duplicate, blocking_sense, initialize,
+};
 
 fn git(repo: &Path, args: &[&str]) {
     let output = Command::new("git")
@@ -24,20 +28,6 @@ fn git(repo: &Path, args: &[&str]) {
         "git {args:?}: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-}
-
-fn initialize(repo: &Path, files: &[(&str, &str)]) {
-    fs::create_dir_all(repo).unwrap();
-    git(repo, &["init", "-q"]);
-    git(repo, &["config", "user.name", "Test"]);
-    git(repo, &["config", "user.email", "test@example.com"]);
-    for (path, source) in files {
-        let absolute = repo.join(path);
-        fs::create_dir_all(absolute.parent().unwrap()).unwrap();
-        fs::write(absolute, source).unwrap();
-    }
-    git(repo, &["add", "."]);
-    git(repo, &["commit", "-qm", "initial"]);
 }
 
 fn sense(repo: &Path, cache: &Path, advisory: bool) -> Output {
@@ -1278,84 +1268,6 @@ fn important_rename_and_deletion_require_exact_registry_cleanup() {
 }
 
 #[test]
-fn introduced_module_surface_blocks_with_effective_policy_and_coverage() {
-    let temp = tempfile::tempdir().unwrap();
-    let repo = temp.path().join("repo");
-    let cache = temp.path().join("cache");
-    let exports = |count: usize| {
-        (0..count).fold(String::new(), |mut source, index| {
-            writeln!(source, "export const value_{index:02} = {index};").unwrap();
-            source
-        })
-    };
-    initialize(&repo, &[("src/api.ts", &exports(20))]);
-
-    fs::write(repo.join("src/api.ts"), exports(21)).unwrap();
-    let report = blocking_sense(&repo, &cache);
-    assert_eq!(report["status"], "findings");
-    assert_eq!(report["interfaceFindings"].as_array().unwrap().len(), 1);
-    assert_eq!(
-        report["interfaceFindings"][0]["code"],
-        "sense.interface.module_exports"
-    );
-    assert_eq!(report["interfaceFindings"][0]["before"], 20);
-    assert_eq!(report["interfaceFindings"][0]["after"], 21);
-    assert_eq!(report["interfaceFindings"][0]["basis"], "confirmed");
-    assert_eq!(report["effectivePolicy"]["maxModuleExports"], 20);
-    assert_eq!(report["effectivePolicy"]["minimumCallableTokens"], 48);
-    assert_eq!(report["after"]["interfaceCoverage"]["completeFiles"], 1);
-    assert_eq!(
-        report["after"]["interfaceCoverage"]["completePublicSurfaces"],
-        1
-    );
-    assert!(sense(&repo, &cache, true).status.success());
-
-    git(&repo, &["add", "src/api.ts"]);
-    git(&repo, &["commit", "-qm", "accept broad surface"]);
-    let baseline_debt = sense(&repo, &cache, false);
-    assert!(baseline_debt.status.success());
-    assert_eq!(json(&baseline_debt)["status"], "clean");
-}
-
-#[test]
-fn confirmed_module_export_lower_bound_blocks_under_partial_surface_coverage() {
-    let temp = tempfile::tempdir().unwrap();
-    let repo = temp.path().join("repo");
-    let cache = temp.path().join("cache");
-    let exports = |count: usize| {
-        (0..count).fold(String::new(), |mut source, index| {
-            writeln!(source, "export const value_{index:02} = {index};").unwrap();
-            source
-        })
-    };
-    initialize(
-        &repo,
-        &[
-            ("src/api.ts", &exports(20)),
-            ("src/more.ts", "export const more = 1;\n"),
-        ],
-    );
-
-    fs::write(
-        repo.join("src/api.ts"),
-        format!("{}export * from './more';\n", exports(21)),
-    )
-    .unwrap();
-    let report = blocking_sense(&repo, &cache);
-    assert_eq!(report["status"], "partial");
-    assert_eq!(
-        report["after"]["interfaceCoverage"]["partialPublicSurfaces"],
-        1
-    );
-    assert_eq!(
-        report["interfaceFindings"][0]["code"],
-        "sense.interface.module_exports"
-    );
-    assert_eq!(report["interfaceFindings"][0]["before"], 20);
-    assert_eq!(report["interfaceFindings"][0]["after"], 21);
-}
-
-#[test]
 fn python_without_static_all_keeps_dependency_sense_partial_and_surface_coverage_honest() {
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -1385,7 +1297,7 @@ fn unborn_head_and_parser_failure_never_fabricate_a_clean_graph() {
     let repo = temp.path().join("repo");
     let cache = temp.path().join("cache");
     fs::create_dir_all(repo.join("src")).unwrap();
-    git(&repo, &["init", "-q"]);
+    git(&repo, &["init", "-q", "--template="]);
     fs::write(repo.join("src/a.ts"), "import './b';\n").unwrap();
     fs::write(repo.join("src/b.ts"), "import './a';\n").unwrap();
 

@@ -151,13 +151,8 @@ fn collect_growing_file_lines(
         .iter()
         .map(|(before, after)| (after, before))
         .collect::<BTreeMap<_, _>>();
-    let hub_flagged = findings
-        .iter()
-        .filter(|finding| finding.code == "sense.interface.important_file_lines")
-        .map(|finding| finding.path.clone())
-        .collect::<BTreeSet<_>>();
     for path in changed_paths {
-        if !eligible_node(inputs.after, path) || hub_flagged.contains(path) {
+        if !eligible_node(inputs.after, path) {
             continue;
         }
         let (before_lines, after_lines) = file_line_counts(inputs, path, &prior_path);

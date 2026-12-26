@@ -20,7 +20,6 @@ pub(super) struct MetricInputs<'a> {
     pub changed_paths: &'a BTreeSet<RepoPath>,
     pub continuity: &'a BTreeMap<RepoPath, RepoPath>,
     pub high_impact_threshold: usize,
-    pub important_max_dependency_targets: usize,
     pub max_dependency_targets: usize,
     pub max_edge_selectors: usize,
     pub max_module_exports: usize,
@@ -57,7 +56,6 @@ pub(super) fn collect(inputs: MetricInputs<'_>) -> MetricResults {
         inputs.continuity,
         InterfacePolicy {
             dependency_targets_limit: inputs.max_dependency_targets,
-            important_dependency_targets_limit: inputs.important_max_dependency_targets,
             edge_selectors_limit: inputs.max_edge_selectors,
             module_exports_limit: inputs.max_module_exports,
             shape_members_limit: inputs.max_shape_members,
@@ -81,7 +79,6 @@ pub(super) fn collect(inputs: MetricInputs<'_>) -> MetricResults {
 #[derive(Clone, Copy)]
 struct InterfacePolicy {
     dependency_targets_limit: usize,
-    important_dependency_targets_limit: usize,
     edge_selectors_limit: usize,
     module_exports_limit: usize,
     shape_members_limit: usize,
@@ -215,12 +212,6 @@ impl<'a> InterfaceMetricContext<'a> {
         metrics: &InterfacePathMetrics,
         findings: &mut Vec<InterfaceFinding>,
     ) {
-        if metrics.after.fan_in >= self.policy.important_fan_in
-            && self.policy.important_dependency_targets_limit > 0
-            && self.policy.important_dependency_targets_limit < self.policy.dependency_targets_limit
-        {
-            return;
-        }
         if !introduced_violation(
             metrics.before.targets,
             metrics.after.targets,
@@ -663,20 +654,7 @@ fn interface_finding(input: InterfaceFindingInput<'_>) -> InterfaceFinding {
     }
 }
 
-pub(super) fn is_test_like(path: &RepoPath) -> bool {
-    let Some(path) = path.as_utf8() else {
-        return false;
-    };
-    let lower = path.to_ascii_lowercase();
-    if lower.ends_with("_test.go") {
-        return true;
-    }
-    lower.split('/').any(|segment| {
-        matches!(segment, "test" | "tests" | "__tests__")
-            || segment.contains(".test.")
-            || segment.contains(".spec.")
-    })
-}
+pub(super) use crate::source::is_test_like;
 
 pub(super) fn canonical_changed_paths(
     changed_paths: &BTreeSet<RepoPath>,
@@ -944,7 +922,6 @@ mod tests {
     fn interface_policy() -> InterfacePolicy {
         InterfacePolicy {
             dependency_targets_limit: 20,
-            important_dependency_targets_limit: 0,
             edge_selectors_limit: 8,
             module_exports_limit: 20,
             shape_members_limit: 20,
@@ -980,7 +957,6 @@ mod tests {
             changed_paths: &changed_paths,
             continuity: &continuity,
             high_impact_threshold: 1,
-            important_max_dependency_targets: 0,
             max_dependency_targets: 20,
             max_edge_selectors: 8,
             max_module_exports: 20,

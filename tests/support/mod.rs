@@ -21,19 +21,7 @@ impl RepositoryFixture {
         let root = tempfile::tempdir().unwrap();
         let repository = root.path().join("repo");
         let cache = root.path().join("cache");
-        fs::create_dir_all(&repository).unwrap();
-        for args in [
-            &["init", "-q"][..],
-            &["config", "user.name", "Test"][..],
-            &["config", "user.email", "test@example.com"][..],
-        ] {
-            git(&repository, args);
-        }
-        for (path, source) in files {
-            write_source(&repository, path, source);
-        }
-        git(&repository, &["add", "."]);
-        git(&repository, &["commit", "-qm", "initial"]);
+        initialize(&repository, files);
         Self {
             _root: root,
             repo: repository,
@@ -52,6 +40,22 @@ impl RepositoryFixture {
     pub fn write(&self, path: &str, source: &str) {
         write_source(&self.repo, path, source);
     }
+}
+
+pub fn initialize(repo: &Path, files: &[(&str, &str)]) {
+    fs::create_dir_all(repo).unwrap();
+    for args in [
+        &["init", "-q", "--template="][..],
+        &["config", "user.name", "Test"][..],
+        &["config", "user.email", "test@example.com"][..],
+    ] {
+        git(repo, args);
+    }
+    for (path, source) in files {
+        write_source(repo, path, source);
+    }
+    git(repo, &["add", "."]);
+    git(repo, &["commit", "-qm", "initial"]);
 }
 
 pub fn write_source(repo: &Path, path: &str, source: &str) {

@@ -63,7 +63,7 @@ fn cycle_source(index: usize) -> String {
 
 fn initialize_fixture(repo: &Path, files: usize) {
     fs::create_dir_all(repo.join("src")).unwrap();
-    git(repo, &["init", "-q"]);
+    git(repo, &["init", "-q", "--template="]);
     git(repo, &["config", "user.name", "Test"]);
     git(repo, &["config", "user.email", "test@example.com"]);
     for index in 0..files {
@@ -583,7 +583,7 @@ fn assert_divergent_results(profiles: &[ProfiledOutput], warm: bool) {
 fn initialize_documentation_fixture(repo: &Path) {
     fs::create_dir_all(repo.join("src")).unwrap();
     fs::create_dir_all(repo.join("docs")).unwrap();
-    git(repo, &["init", "-q"]);
+    git(repo, &["init", "-q", "--template="]);
     git(repo, &["config", "user.name", "Test"]);
     git(repo, &["config", "user.email", "test@example.com"]);
     fs::write(repo.join("src/core.ts"), "export const core = 1;\n").unwrap();

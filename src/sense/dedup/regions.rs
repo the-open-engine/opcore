@@ -1,3 +1,5 @@
+use crate::policy::RulePolicies;
+
 use std::{
     cell::RefCell,
     collections::{BTreeMap, BTreeSet},
@@ -153,6 +155,7 @@ impl DecodedEvidence {
 }
 
 struct RegionViewInputs<'source, 'request> {
+    rules: &'request RulePolicies,
     view: SenseView,
     snapshot: &'source SourceSnapshot,
     file_facts: &'request facts::FactMap,
@@ -163,6 +166,7 @@ struct RegionViewInputs<'source, 'request> {
 
 #[derive(Clone, Copy)]
 pub(super) struct RegionInputs<'a> {
+    pub rules: &'a RulePolicies,
     pub suppressed_paths: &'a BTreeSet<RepoPath>,
     pub callable_findings: &'a [IntroducedDuplicate],
     pub finding_limit: usize,
@@ -215,6 +219,7 @@ fn region_findings_bounded(inputs: RegionInputs<'_>, anchor_limit: usize) -> Reg
     let decoded = Rc::new(RefCell::new(DecodedEvidence::default()));
     let mut state = EvaluationState::default();
     let before = RegionView::new(&RegionViewInputs {
+        rules: inputs.rules,
         view: SenseView::Before,
         snapshot: inputs.before,
         file_facts: inputs.file_facts,
@@ -223,6 +228,7 @@ fn region_findings_bounded(inputs: RegionInputs<'_>, anchor_limit: usize) -> Reg
         decoded_evidence: Rc::clone(&decoded),
     });
     let after = RegionView::new(&RegionViewInputs {
+        rules: inputs.rules,
         view: SenseView::After,
         snapshot: inputs.after,
         file_facts: inputs.file_facts,
@@ -254,12 +260,14 @@ fn region_findings_bounded(inputs: RegionInputs<'_>, anchor_limit: usize) -> Reg
 }
 
 pub(super) fn validate_identical_snapshot(
+    rules: &RulePolicies,
     snapshot: &SourceSnapshot,
     file_facts: &facts::FactMap,
     fact_keys: &FactKeyLookup,
 ) -> (RegionCoverage, Vec<SenseIssue>) {
     let decoded_evidence = Rc::new(RefCell::new(DecodedEvidence::default()));
     let view = RegionView::new(&RegionViewInputs {
+        rules,
         view: SenseView::Before,
         snapshot,
         file_facts,

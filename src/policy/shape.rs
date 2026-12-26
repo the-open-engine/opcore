@@ -10,6 +10,10 @@ pub(super) fn validate(value: &Value) -> Result<()> {
     defaults["$schema"] = json!("");
     defaults["targets"]["exclude"] = json!(["path"]);
     defaults["targets"]["overrides"] = json!([{"paths":["path"],"verify":defaults["verify"]}]);
+    for code in super::RULE_CODES {
+        defaults["rules"][code]["exclude"] = json!(["path"]);
+        defaults["rules"][code]["testPatterns"] = json!(["pattern"]);
+    }
     defaults["native"] = json!(["rust-native"]);
     defaults["documentation"]["bindings"] = json!([{"source":"path","document":"path"}]);
     let mut workflow = defaults.clone();

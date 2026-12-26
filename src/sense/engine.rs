@@ -45,6 +45,7 @@ const PARALLEL_FILE_THRESHOLD: usize = 8;
     reason = "SenseOptions exposes independent opt-in policy toggles"
 )]
 pub struct SenseOptions {
+    pub rules: crate::policy::RulePolicies,
     pub include_edges: bool,
     pub limits: RuleLimits,
     pub high_impact_threshold: usize,
@@ -68,6 +69,7 @@ pub struct SenseOptions {
 impl Default for SenseOptions {
     fn default() -> Self {
         Self {
+            rules: crate::policy::RulePolicies::default(),
             include_edges: false,
             limits: RuleLimits::default(),
             high_impact_threshold: 10,
@@ -209,6 +211,7 @@ fn build_report(
     context: &EvaluationContext,
     cache_after: CacheMetadata,
 ) -> SenseReport {
+    let timing = report_timing(&graph, context);
     let GraphEvaluation {
         before_projection,
         after_projection,
@@ -222,10 +225,7 @@ fn build_report(
         dedup_coverage,
         dedup_issues,
         observations,
-        resolution_us,
-        cycles_us,
-        observations_us,
-        dedup_us,
+        ..
     } = graph;
     let truncation = ReportTruncation {
         findings: findings_truncated,
@@ -264,7 +264,8 @@ fn build_report(
         after: &after,
     });
 
-    SenseReport {
+    let mut report = SenseReport {
+        warnings: Vec::new(),
         status: export_status(status, &after, &mut issues),
         issues,
         introduced_cycles,
@@ -287,18 +288,24 @@ fn build_report(
             .saturating_add(request.dependency_metadata_changed_files),
         valid_as_of: request.valid_as_of,
         provider: ProviderMetadata::default(),
-        timing: SenseTiming {
-            total_us: elapsed_us(context.started.elapsed()),
-            facts_us: context.facts_us,
-            resolution_us,
-            cycles_us,
-            observations_us,
-            dedup_us,
-            unique_files_analyzed: context.unique_files_analyzed,
-            unique_source_bytes: context.unique_source_bytes,
-            ..SenseTiming::default()
-        },
+        timing,
         cache: metadata_delta(&context.cache_before, cache_after),
+    };
+    super::rules::apply(&mut report);
+    report.timing.total_us = elapsed_us(context.started.elapsed());
+    report
+}
+
+fn report_timing(graph: &GraphEvaluation, context: &EvaluationContext) -> SenseTiming {
+    SenseTiming {
+        facts_us: context.facts_us,
+        resolution_us: graph.resolution_us,
+        cycles_us: graph.cycles_us,
+        observations_us: graph.observations_us,
+        dedup_us: graph.dedup_us,
+        unique_files_analyzed: context.unique_files_analyzed,
+        unique_source_bytes: context.unique_source_bytes,
+        ..SenseTiming::default()
     }
 }
 
@@ -391,6 +398,7 @@ fn evaluate_graph(
     let observations_us = elapsed_us(observations_started.elapsed());
     let dedup_started = Instant::now();
     let mut dedup = dedup::introduced_duplicates(DedupInputs {
+        rules: &request.options.rules,
         before: &request.before,
         after: &request.after,
         file_facts,
@@ -461,9 +469,23 @@ fn collect_cycles(
             request.options.block_structural_cycles,
         )
     };
+    cycles.retain(|cycle| {
+        let code = if cycle.trigger.kind == EdgeKind::Structural {
+            "sense.structural_cycle"
+        } else {
+            "sense.runtime_cycle"
+        };
+        request.options.rules.includes(code, &cycle.trigger.from)
+    });
     let cycle_count = cycles.len();
     cycles.truncate(MAX_SENSE_FINDINGS);
     let mut dir_cycles = collect_directory_cycles(views_match, request, before, after);
+    dir_cycles.retain(|cycle| {
+        request
+            .options
+            .rules
+            .includes("sense.directory_cycle", &cycle.trigger.from)
+    });
     let dir_cycle_count = dir_cycles.len();
     let dir_cycle_budget = MAX_SENSE_FINDINGS.saturating_sub(cycles.len());
     dir_cycles.truncate(dir_cycle_budget);
@@ -497,6 +519,12 @@ fn collect_introduced_gaps(
     let mut introduced = after
         .actionable_gaps
         .difference(&before.actionable_gaps)
+        .filter(|gap| {
+            request
+                .options
+                .rules
+                .includes("sense.coverage.introduced_gap", &gap.path)
+        })
         .cloned()
         .collect::<Vec<_>>();
     let total = introduced.len();
@@ -517,7 +545,6 @@ fn collect_metrics(
         changed_paths,
         continuity,
         high_impact_threshold: request.options.high_impact_threshold,
-        important_max_dependency_targets: request.options.important_max_dependency_targets,
         max_dependency_targets: request.options.max_dependency_targets,
         max_edge_selectors: request.options.max_edge_selectors,
         max_module_exports: request.options.max_module_exports,
@@ -544,6 +571,13 @@ fn collect_metrics(
         results.interface_findings.extend(drag.findings);
         results.interface_findings.sort();
     }
+    results
+        .interface_findings
+        .retain(|finding| request.options.rules.includes(&finding.code, &finding.path));
+    super::rules::suppress_redundant_interfaces(
+        &mut results.interface_findings,
+        &request.options.rules,
+    );
     results
 }
 
@@ -827,6 +861,7 @@ fn partial_interface_coverage(projection: &Projection) -> bool {
 
 pub(super) fn effective_policy(options: &SenseOptions) -> EffectiveSensePolicy {
     EffectiveSensePolicy {
+        rules: options.rules.clone(),
         minimum_identical_bytes: options.minimum_identical_bytes,
         minimum_callable_tokens: MIN_DEDUP_CALLABLE_TOKENS,
         minimum_region_tokens: MIN_DEDUP_REGION_TOKENS,

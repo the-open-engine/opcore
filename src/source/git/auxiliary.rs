@@ -440,14 +440,13 @@ mod tests {
     }
 
     fn initialize_repository(root: &Path) {
-        fs::create_dir_all(root.join("docs")).unwrap();
-        git_at(root, ["init", "-q"]).unwrap();
-        git_at(root, ["config", "user.name", "Test"]).unwrap();
-        git_at(root, ["config", "user.email", "test@example.com"]).unwrap();
-        fs::write(root.join(".opcore.json"), b"base registry\n").unwrap();
-        fs::write(root.join("docs/a.md"), b"base docs\n").unwrap();
-        git_at(root, ["add", "."]).unwrap();
-        git_at(root, ["commit", "-qm", "initial"]).unwrap();
+        crate::source::git::test_support::initialize(
+            root,
+            &[
+                (".opcore.json", "base registry\n"),
+                ("docs/a.md", "base docs\n"),
+            ],
+        );
     }
 
     fn bytes(blob: Option<&AuxiliaryBlob>) -> Option<&[u8]> {
@@ -618,7 +617,7 @@ mod tests {
 
         let tracked = tempfile::tempdir().unwrap();
         fs::create_dir_all(tracked.path().join("docs")).unwrap();
-        git_at(tracked.path(), ["init", "-q"]).unwrap();
+        git_at(tracked.path(), ["init", "-q", "--template="]).unwrap();
         git_at(tracked.path(), ["config", "user.name", "Test"]).unwrap();
         git_at(tracked.path(), ["config", "user.email", "test@example.com"]).unwrap();
         fs::write(tracked.path().join("target.md"), b"outside\n").unwrap();

@@ -1,23 +1,11 @@
 #![cfg(unix)]
 
-use std::{fmt::Write as _, fs, path::Path};
+use std::{fmt::Write as _, fs};
 
 mod support;
-use support::{RepositoryFixture, assert_region_duplicate, blocking_sense, git, json, sense};
-
-fn initialize(repo: &Path, files: &[(&str, &str)]) {
-    fs::create_dir_all(repo).unwrap();
-    git(repo, &["init", "-q"]);
-    git(repo, &["config", "user.name", "Test"]);
-    git(repo, &["config", "user.email", "test@example.com"]);
-    for (path, source) in files {
-        let absolute = repo.join(path);
-        fs::create_dir_all(absolute.parent().unwrap()).unwrap();
-        fs::write(absolute, source).unwrap();
-    }
-    git(repo, &["add", "."]);
-    git(repo, &["commit", "-qm", "initial"]);
-}
+use support::{
+    RepositoryFixture, assert_region_duplicate, blocking_sense, git, initialize, json, sense,
+};
 
 fn callable_body() -> String {
     let mut body = String::from("    accumulator = seed + 1\n");

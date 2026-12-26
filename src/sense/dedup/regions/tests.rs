@@ -11,6 +11,7 @@ fn evaluate_regions<'a>(
     changed_paths: &'a BTreeSet<RepoPath>,
 ) -> RegionResult {
     region_findings(RegionInputs {
+        rules: &RulePolicies::default(),
         before,
         after,
         file_facts,
@@ -71,6 +72,7 @@ fn exact_comparison_limit_reports_bounded_paths_and_recovery() {
     }
     let decoded_evidence = Rc::new(RefCell::new(DecodedEvidence::default()));
     let view = RegionView::new(&RegionViewInputs {
+        rules: &RulePolicies::default(),
         view: SenseView::After,
         snapshot: &snapshot,
         file_facts: &file_facts,
@@ -158,6 +160,7 @@ fn malformed_token_location_marks_only_the_failing_view() {
     let (after_snapshot, after_facts, after_keys) = single_file_region_state(&after_file);
     let decoded_evidence = Rc::new(RefCell::new(DecodedEvidence::default()));
     let before = RegionView::new(&RegionViewInputs {
+        rules: &RulePolicies::default(),
         view: SenseView::Before,
         snapshot: &before_snapshot,
         file_facts: &before_facts,
@@ -166,6 +169,7 @@ fn malformed_token_location_marks_only_the_failing_view() {
         decoded_evidence: Rc::clone(&decoded_evidence),
     });
     let after = RegionView::new(&RegionViewInputs {
+        rules: &RulePolicies::default(),
         view: SenseView::After,
         snapshot: &after_snapshot,
         file_facts: &after_facts,
@@ -352,6 +356,7 @@ fn batched_regions_preserve_findings_order_cardinality_and_rename_continuity() {
     let continuity = BTreeMap::from([(beta.path, moved.path.clone())]);
     let changed_paths = BTreeSet::from([alpha_copy.path, moved.path, beta_copy.path]);
     let inputs = RegionInputs {
+        rules: &RulePolicies::default(),
         before: &before,
         after: &after,
         file_facts: &file_facts,
@@ -364,6 +369,7 @@ fn batched_regions_preserve_findings_order_cardinality_and_rename_continuity() {
     };
     for finding_limit in [32, 1] {
         let inputs = RegionInputs {
+            rules: &RulePolicies::default(),
             finding_limit,
             ..inputs
         };
@@ -391,6 +397,7 @@ fn unsplittable_anchor_class_retains_complete_limit_evidence() {
     }
     let result = region_findings_bounded(
         RegionInputs {
+            rules: &RulePolicies::default(),
             before: &SourceSnapshot::new([]),
             after: &snapshot,
             file_facts: &file_facts,
@@ -433,6 +440,7 @@ fn comparison_views<'a>(
     let decoded = Rc::new(RefCell::new(DecodedEvidence::default()));
     [SenseView::Before, SenseView::After].map(|view| {
         RegionView::new(&RegionViewInputs {
+            rules: &RulePolicies::default(),
             view,
             snapshot: if view == SenseView::Before {
                 before
@@ -452,6 +460,7 @@ fn with_batch_inputs(files: &[SourceFile], evaluate: impl FnOnce(RegionInputs<'_
     let after = SourceSnapshot::new(files.to_vec());
     let (file_facts, fact_keys) = analyzed_views(files);
     evaluate(RegionInputs {
+        rules: &RulePolicies::default(),
         before: &before,
         after: &after,
         file_facts: &file_facts,

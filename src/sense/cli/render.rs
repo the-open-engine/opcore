@@ -34,6 +34,9 @@ pub(super) fn human_output(report: &SenseReport) -> String {
         milliseconds,
         fractional_ms,
     );
+    for warning in &report.warnings {
+        let _ = writeln!(output, "warning [{}]: {}", warning.code, warning.summary());
+    }
     append_cycles(&mut output, report);
     append_interfaces(&mut output, report);
     append_introduced_gaps(&mut output, report);

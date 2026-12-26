@@ -26,6 +26,14 @@ impl<'a> RegionView<'a> {
     }
 
     fn add_file(&mut self, source: &'a SourceFile, inputs: &RegionViewInputs<'a, '_>) {
+        if !crate::sense::rules::includes_duplicate(
+            inputs.rules,
+            crate::sense::model::DuplicateKind::TokenRegion,
+            &source.path,
+            inputs.continuity,
+        ) {
+            return;
+        }
         let Some((key, facts)) = lookup_file_fact(source, inputs.file_facts, inputs.fact_keys)
         else {
             return;
