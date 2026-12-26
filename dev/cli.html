@@ -29,6 +29,7 @@ Commands:
   check     Evaluate a local Git source view
   sense     Analyze exact local dependency changes and introduced runtime cycles
   status    Report effective configuration and workflow settings without evaluating source
+  headroom  Advise before editing a file near its line, dependency, or export cap
   doctor    Diagnose CLI setup, workflow prerequisites, and agent integrations
   rules     Render the exact built-in rule and policy manifest
   serve     Serve the ASP Core check provider over NDJSON stdio
@@ -276,6 +277,32 @@ Options:
           Inspect configuration from this immutable commit or tree
 
   -h, --help
+          Print help (see a summary with &#39;-h&#39;)</code></pre></div><h2 id="opcore-headroom"><a class="doc-anchor" href="#opcore-headroom">§</a><code>opcore headroom</code></h2><div class="example-wrap"><pre class="language-text"><code>Advise before editing a file near its line, dependency, or export cap
+
+Usage: opcore headroom [OPTIONS] [PATH]
+
+Arguments:
+  [PATH]
+          Literal repository-relative file path (absolute paths inside the worktree also work)
+
+Options:
+      --repo &lt;REPO&gt;
+          Repository directory; nested directories resolve to their worktree root
+          
+          [default: .]
+
+      --workflow &lt;WORKFLOW&gt;
+          Resolve the selected workflow&#39;s limits against the current worktree configuration
+
+          Possible values:
+          - post-edit:  Fast Verify and Sense against the current worktree
+          - pre-commit: Staged Verify and selected native checks, plus introduced Sense; defaults to all findings
+          - ci:         Immutable-commit Verify and native checks, plus Sense against a base; defaults to all findings
+
+      --hook
+          Read cwd and `tool_input.file_path` (or path) from hook JSON on stdin; always exit zero
+
+  -h, --help
           Print help (see a summary with &#39;-h&#39;)</code></pre></div><h2 id="opcore-doctor"><a class="doc-anchor" href="#opcore-doctor">§</a><code>opcore doctor</code></h2><div class="example-wrap"><pre class="language-text"><code>Diagnose CLI setup, workflow prerequisites, and agent integrations
 
 Usage: opcore doctor [OPTIONS]
@@ -362,6 +389,7 @@ Options:
 <li><a href="#opcore-check" title="`opcore check`"><code>opcore check</code></a><ul></ul></li>
 <li><a href="#opcore-sense" title="`opcore sense`"><code>opcore sense</code></a><ul></ul></li>
 <li><a href="#opcore-status" title="`opcore status`"><code>opcore status</code></a><ul></ul></li>
+<li><a href="#opcore-headroom" title="`opcore headroom`"><code>opcore headroom</code></a><ul></ul></li>
 <li><a href="#opcore-doctor" title="`opcore doctor`"><code>opcore doctor</code></a><ul></ul></li>
 <li><a href="#opcore-rules" title="`opcore rules`"><code>opcore rules</code></a><ul></ul></li>
 <li><a href="#opcore-serve" title="`opcore serve`"><code>opcore serve</code></a><ul></ul></li>
