@@ -42,7 +42,7 @@
 <p>Post-edit permits eight parameters and excludes legacy code. Pre-commit inherits the five-parameter limit and checks the selected TypeScript project too. CI also includes generated code.</p>
 <div><table><thead><tr><th>Section</th><th>Settings</th></tr></thead><tbody>
 <tr><td><code>verify</code></td><td><code>maxFileLines</code>, <code>maxLineBytes</code>, <code>maxFunctionLines</code>, <code>maxParameters</code>, <code>maxNesting</code>, <code>maxCyclomaticComplexity</code>.</td></tr>
-<tr><td><code>sense</code></td><td><code>importantFanIn</code>, <code>importantMaxFileLines</code>, <code>maxGrowingFileLines</code>, <code>maxDirectoryFiles</code>, <code>importantMaxDependencyTargets</code>, <code>maxReachableDependents</code>, <code>blockStructuralCycles</code>, <code>blockDirectoryCycles</code>, <code>minimumIdenticalBytes</code>, <code>maxDependencyTargets</code>, <code>maxEdgeSelectors</code>, <code>maxModuleExports</code>, <code>maxShapeMembers</code>.</td></tr>
+<tr><td><code>sense</code></td><td><code>importantFanIn</code>, <code>importantMaxFileLines</code>, <code>maxGrowingFileLines</code>, <code>maxDirectoryFiles</code>, <code>importantMaxDependencyTargets</code>, <code>maxReachableDependents</code>, <code>reachableDependentsOverrides</code>, <code>blockStructuralCycles</code>, <code>blockDirectoryCycles</code>, <code>minimumIdenticalBytes</code>, <code>maxDependencyTargets</code>, <code>maxEdgeSelectors</code>, <code>maxModuleExports</code>, <code>maxShapeMembers</code>.</td></tr>
 <tr><td><code>rules</code></td><td>Per-rule <code>severity</code> and literal <code>exclude</code> paths for Sense. Duplication rules also accept <code>excludeTests</code> and <code>testPatterns</code>.</td></tr>
 <tr><td><code>documentation</code></td><td>Exact source-to-document <code>bindings</code>, plus optional <code>maxDocumentLines</code> and <code>maxBindingsPerDocument</code> caps (both <code>0</code> / disabled by default), shared by every workflow.</td></tr>
 <tr><td><code>targets</code></td><td>Literal excluded file/subtree paths (<code>exclude</code>) and per-subtree Verify threshold <code>overrides</code> (<code>[{ "paths": [...], "verify": {...} }]</code>, longest matching prefix wins).</td></tr>
@@ -62,6 +62,48 @@ opcore status --workflow pre-commit --json
 opcore doctor --workflow pre-commit</code></pre></div>
 <p>Add <code>"$schema": "./.opcore.schema.json"</code> to the configuration for editor completion and validation. Regenerate the schema after upgrading Opcore. <code>rules</code> also contains <code>policy.defaults</code> in the configuration-file shape; the outer rule manifest is not a valid configuration file.</p>
 <p>Unknown or duplicate fields, explicit <code>null</code>, unsafe paths, unsupported schema versions, symlinks, files over 256 KiB, and settings outside hard bounds fail validation. Doctor identifies configuration errors without evaluating source. The entire file must be valid, including unselected workflows.</p>
+<h2 id="repository-scaled-blast-radius-budgets"><a class="doc-anchor" href="#repository-scaled-blast-radius-budgets">§</a>Repository-scaled blast-radius budgets</h2>
+<p><code>sense.maxReachableDependents</code> accepts an integer or a scaling object. The default
+remains <code>0</code>, which disables the cap. Existing integer configurations keep their
+exact limit regardless of repository size. An empty object opts into scaling with
+<code>percent</code> of 10, <code>minimum</code> of 15, and <code>maximum</code> of 10000.</p>
+<div class="example-wrap"><pre class="language-json"><code>{
+  &quot;schemaVersion&quot;: 1,
+  &quot;sense&quot;: {
+    &quot;maxReachableDependents&quot;: { &quot;percent&quot;: 10, &quot;minimum&quot;: 15, &quot;maximum&quot;: 100 },
+    &quot;reachableDependentsOverrides&quot;: [
+      { &quot;path&quot;: &quot;src/foundation&quot;, &quot;maxReachableDependents&quot;: { &quot;percent&quot;: 25, &quot;minimum&quot;: 30 } },
+      { &quot;path&quot;: &quot;src/foundation/contracts.ts&quot;, &quot;maxReachableDependents&quot;: 60 }
+    ]
+  }
+}</code></pre></div>
+<p>The scaled limit is <code>min(maximum, max(minimum, ceil(N * percent / 100)))</code>.
+<code>N</code> counts supported-language source files in the selected candidate view after
+<code>targets.exclude</code>, including test and declaration files. Documentation, unknown
+or unsupported-language files, and Sense-only metadata such as <code>go.mod</code> do not
+increase the budget. The count is taken before parsing, so syntax errors and
+unresolved dependencies do not shrink it. With the scaling defaults, 20 files
+resolve to 15 dependents and 250 files resolve to 25.</p>
+<p><code>percent</code> must be an integer from 1 through 100, and the bounds must satisfy
+<code>1 &lt;= minimum &lt;= maximum &lt;= 10000</code>. Each path override uses the same integer or
+scaling syntax. Paths are literal repository-relative files or subtrees, matched
+on component boundaries. The longest matching path wins, independently of array
+order. There may be at most 256 overrides, with no duplicate paths. A path budget
+of <code>0</code> exempts that path from this rule. An override can also enable the rule on a
+subtree when the repository cap is disabled. Other rules still apply.</p>
+<p>Workflow scaling objects merge individual fields. Switching between an integer
+and an object replaces the previous mode, with omitted object fields using scaling
+defaults. Override arrays replace as a whole, and <code>[]</code> clears them. The candidate
+view’s resolved budget applies to the comparison, and only increased transitive
+dependent counts above it produce findings. Unchanged or reduced baseline debt
+remains non-blocking even if a smaller repository lowers the scaled budget.</p>
+<p><code>opcore status</code> reports the resolved limit, source count, path budgets, and field
+origins in <code>policy.resolvedReachableDependents</code>. Fixed-only configurations need no
+source count and report <code>sourceFiles</code> as <code>null</code>. Scaling inspection lists bounded
+Git paths and file metadata in the selected worktree, index, or tree view without
+reading source contents, evaluating source, creating cache state, or building a
+graph. Sense JSON retains the numeric <code>effectivePolicy.maxReachableDependents</code>
+and adds resolved <code>reachableDependentsOverrides</code> only when configured.</p>
 <h2 id="rule-severity-and-duplication-scope"><a class="doc-anchor" href="#rule-severity-and-duplication-scope">§</a>Rule severity and duplication scope</h2>
 <p>Every Sense rule listed by <code>opcore rules</code> accepts <code>off</code>, <code>warn</code>, or <code>error</code> under
 <code>rules.&lt;rule-id&gt;.severity</code>. <code>error</code> retains blocking introduced-only enforcement.
@@ -168,6 +210,7 @@ parser facts or the public ASP assessment format.</p>
 <p>Use <code>--hypothetical -</code> to read stdin. Writes contain complete UTF-8 contents, including the final newline; deletes have no <code>content</code>. Each path must be unique and normalized. The request may change supported source, relevant <code>go.mod</code> files, documents, and <code>documentation.bindings</code> in the configuration. Other configuration settings must remain unchanged. This mode cannot combine with staged or committed selection; hypothetical Verify uses <a href="../asp/README.html">ASP</a>.</p>
 <p class="page-updated">Last updated <time datetime="2026-12-26">26 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="getting-started.html"><span>Previous</span>Installation and first check</a><a href="providers.html"><span>Next</span>Providers</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#one-repository-file" title="One repository file">One repository file</a><ul></ul></li>
+<li><a href="#repository-scaled-blast-radius-budgets" title="Repository-scaled blast-radius budgets">Repository-scaled blast-radius budgets</a><ul></ul></li>
 <li><a href="#rule-severity-and-duplication-scope" title="Rule severity and duplication scope">Rule severity and duplication scope</a><ul></ul></li>
 <li><a href="#workflow-overrides" title="Workflow overrides">Workflow overrides</a><ul></ul></li>
 <li><a href="#select-targets" title="Select targets">Select targets</a><ul></ul></li>
