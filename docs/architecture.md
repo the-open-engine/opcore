@@ -245,6 +245,16 @@ Sense is specified in [Dependency Sense](sense.md) and [Agent signals](agent-sig
 
 Default Sense compares selected HEAD dependencies with an exact worktree overlay. `sense --staged` instead compares HEAD with stage 0, including selected Go module metadata, configuration, and referenced documents; it ignores worktree and untracked bytes. `sense --tree <target> --base <base>` compares immutable trees. `sense --hypothetical` compares the exact current worktree with an in-memory source/Go-module/documentation overlay and binds the request digest to freshness. A proposed configuration write may change documentation bindings only; all other settings must remain semantically identical. Every mode uses read-only Git plumbing. Go graph views also bind the selected `go.mod` content identities.
 
+Blast-radius policy accepts fixed limits and bounded proportional scaling, with
+literal longest-prefix path budgets. Scaling uses the candidate `SourceSnapshot`
+file count after target exclusions, before graph resolution, and does not change
+fact-cache identity. The same resolved candidate budget governs growth against
+the baseline, so unchanged or reduced debt stays non-blocking. Status counts the
+same supported source envelope through bounded Git path and metadata inspection
+in `src/source/git/paths.rs`, revalidates the path set and configuration, and never
+reads source blobs or assembles topology. Its JSON includes resolved budgets and
+origins while Sense's existing effective limit remains numeric.
+
 Sense is not exposed by the ASP check provider. It never persists dirty snapshots, resolved edges, comparisons, or a mutable current graph, and it never uses SQLite, a daemon, watchers, FTS, timestamps, compiler configuration, or repository executables.
 
 ## Rule Contract

@@ -26,6 +26,8 @@ use crate::{
     source::git::{GitAuxiliaryCapture, GitRepository},
 };
 
+mod blast_radius;
+pub use blast_radius::{ReachableLimit, ReachableOverride, limit_for_path};
 mod rules;
 pub use rules::{RULE_CODES, RuleOverrides, RulePolicies, RuleSeverity, TOKEN_REGION};
 mod schema;
@@ -121,7 +123,9 @@ pub struct SensePolicy {
     pub max_growing_file_lines: usize,
     pub max_directory_files: usize,
     pub important_max_dependency_targets: usize,
-    pub max_reachable_dependents: usize,
+    pub max_reachable_dependents: ReachableLimit,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reachable_dependents_overrides: Vec<ReachableOverride>,
     pub max_dependency_targets: usize,
     pub max_edge_selectors: usize,
     pub max_module_exports: usize,
@@ -139,6 +143,7 @@ impl Default for SensePolicy {
             max_directory_files: defaults.max_directory_files,
             important_max_dependency_targets: defaults.important_max_dependency_targets,
             max_reachable_dependents: defaults.max_reachable_dependents,
+            reachable_dependents_overrides: Vec::new(),
             block_structural_cycles: defaults.block_structural_cycles,
             block_directory_cycles: defaults.block_directory_cycles,
             minimum_identical_bytes: defaults.minimum_identical_bytes,
@@ -163,6 +168,7 @@ impl Policy {
             max_directory_files: self.sense.max_directory_files,
             important_max_dependency_targets: self.sense.important_max_dependency_targets,
             max_reachable_dependents: self.sense.max_reachable_dependents,
+            reachable_dependents_overrides: self.sense.reachable_dependents_overrides.clone(),
             block_structural_cycles: self.sense.block_structural_cycles,
             block_directory_cycles: self.sense.block_directory_cycles,
             minimum_identical_bytes: self.sense.minimum_identical_bytes,
@@ -182,6 +188,10 @@ impl Policy {
             let settings = self.workflows.selected(workflow);
             settings.verify.apply(&mut resolved.verify);
             settings.sense.apply(&mut resolved.sense);
+            if let Some(limit) = settings.sense.max_reachable_dependents {
+                resolved.sense.max_reachable_dependents =
+                    self.sense.max_reachable_dependents.merge(limit);
+            }
             resolved.rules.apply(&settings.rules);
             settings.targets.apply(&mut resolved.targets);
             settings.providers.apply(&mut resolved.providers);
@@ -202,6 +212,11 @@ impl Policy {
                     workflow.as_str()
                 );
             }
+        }
+        resolved.sense.max_reachable_dependents =
+            resolved.sense.max_reachable_dependents.normalized();
+        for entry in &mut resolved.sense.reachable_dependents_overrides {
+            entry.max_reachable_dependents = entry.max_reachable_dependents.normalized();
         }
         resolved.workflows = Workflows::default();
         resolved.validate_effective()?;
@@ -248,10 +263,8 @@ impl Policy {
             self.sense.important_max_dependency_targets <= MAX_GRAPH_EDGES,
             "sense.importantMaxDependencyTargets exceeds the graph safety bound"
         );
-        ensure!(
-            self.sense.max_reachable_dependents <= MAX_FILES,
-            "sense.maxReachableDependents exceeds the file safety bound"
-        );
+        self.sense.max_reachable_dependents.validate()?;
+        blast_radius::validate_overrides(&self.sense.reachable_dependents_overrides)?;
         ensure!(
             self.sense.max_dependency_targets <= MAX_GRAPH_EDGES,
             "sense.maxDependencyTargets exceeds the graph safety bound"
@@ -533,8 +546,13 @@ fn configuration_origins(
             );
         }
     }
+    let effective = serde_json::to_value(policy)?;
     origins.retain(|path, _| {
-        !path.starts_with("/workflows") && path != "/$schema" && path != "/enabled"
+        !path.starts_with("/workflows")
+            && path != "/$schema"
+            && path != "/enabled"
+            && (!path.starts_with("/sense/maxReachableDependents/")
+                || effective.pointer(path).is_some())
     });
     Ok(origins)
 }
@@ -546,6 +564,9 @@ fn mark_origins(
     origins: &mut BTreeMap<String, String>,
 ) {
     if let Value::Object(fields) = value {
+        if pointer == "/sense/maxReachableDependents" {
+            origins.insert(pointer.to_owned(), origin.to_owned());
+        }
         for (key, value) in fields {
             mark_origins(value, &format!("{pointer}/{key}"), origin, origins);
         }

@@ -1038,9 +1038,37 @@
         },
         "maxReachableDependents": {
           "default": 0,
-          "maximum": 10000,
-          "minimum": 0,
-          "type": "integer"
+          "oneOf": [
+            {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "maximum": {
+                  "default": 10000,
+                  "maximum": 10000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "minimum": {
+                  "default": 15,
+                  "maximum": 10000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "percent": {
+                  "default": 10,
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            }
+          ]
         },
         "maxShapeMembers": {
           "default": 20,
@@ -1053,6 +1081,62 @@
           "maximum": 4194304,
           "minimum": 1,
           "type": "integer"
+        },
+        "reachableDependentsOverrides": {
+          "default": [],
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "maxReachableDependents": {
+                "default": 0,
+                "oneOf": [
+                  {
+                    "maximum": 10000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "maximum": {
+                        "default": 10000,
+                        "maximum": 10000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "minimum": {
+                        "default": 15,
+                        "maximum": 10000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "percent": {
+                        "default": 10,
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "type": "object"
+                  }
+                ]
+              },
+              "path": {
+                "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                "maxLength": 4096,
+                "minLength": 1,
+                "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "maxReachableDependents"
+            ],
+            "type": "object"
+          },
+          "maxItems": 256,
+          "type": "array"
         }
       },
       "type": "object"
@@ -2054,9 +2138,34 @@
                   "type": "integer"
                 },
                 "maxReachableDependents": {
-                  "maximum": 10000,
-                  "minimum": 0,
-                  "type": "integer"
+                  "oneOf": [
+                    {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "maximum": {
+                          "maximum": 10000,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "minimum": {
+                          "maximum": 10000,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "percent": {
+                          "maximum": 100,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
                 },
                 "maxShapeMembers": {
                   "maximum": 4096,
@@ -2067,6 +2176,57 @@
                   "maximum": 4194304,
                   "minimum": 1,
                   "type": "integer"
+                },
+                "reachableDependentsOverrides": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "maxReachableDependents": {
+                        "oneOf": [
+                          {
+                            "maximum": 10000,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "maximum": {
+                                "maximum": 10000,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "minimum": {
+                                "maximum": 10000,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "percent": {
+                                "maximum": 100,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "path": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "maxReachableDependents"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 256,
+                  "type": "array"
                 }
               },
               "type": "object"
@@ -3064,9 +3224,34 @@
                   "type": "integer"
                 },
                 "maxReachableDependents": {
-                  "maximum": 10000,
-                  "minimum": 0,
-                  "type": "integer"
+                  "oneOf": [
+                    {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "maximum": {
+                          "maximum": 10000,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "minimum": {
+                          "maximum": 10000,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "percent": {
+                          "maximum": 100,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
                 },
                 "maxShapeMembers": {
                   "maximum": 4096,
@@ -3077,6 +3262,57 @@
                   "maximum": 4194304,
                   "minimum": 1,
                   "type": "integer"
+                },
+                "reachableDependentsOverrides": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "maxReachableDependents": {
+                        "oneOf": [
+                          {
+                            "maximum": 10000,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "maximum": {
+                                "maximum": 10000,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "minimum": {
+                                "maximum": 10000,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "percent": {
+                                "maximum": 100,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "path": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "maxReachableDependents"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 256,
+                  "type": "array"
                 }
               },
               "type": "object"
@@ -4070,9 +4306,34 @@
                   "type": "integer"
                 },
                 "maxReachableDependents": {
-                  "maximum": 10000,
-                  "minimum": 0,
-                  "type": "integer"
+                  "oneOf": [
+                    {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "maximum": {
+                          "maximum": 10000,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "minimum": {
+                          "maximum": 10000,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "percent": {
+                          "maximum": 100,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
                 },
                 "maxShapeMembers": {
                   "maximum": 4096,
@@ -4083,6 +4344,57 @@
                   "maximum": 4194304,
                   "minimum": 1,
                   "type": "integer"
+                },
+                "reachableDependentsOverrides": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "maxReachableDependents": {
+                        "oneOf": [
+                          {
+                            "maximum": 10000,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "maximum": {
+                                "maximum": 10000,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "minimum": {
+                                "maximum": 10000,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "percent": {
+                                "maximum": 100,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "path": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "maxReachableDependents"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 256,
+                  "type": "array"
                 }
               },
               "type": "object"

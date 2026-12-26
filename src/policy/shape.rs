@@ -14,6 +14,8 @@ pub(super) fn validate(value: &Value) -> Result<()> {
         defaults["rules"][code]["exclude"] = json!(["path"]);
         defaults["rules"][code]["testPatterns"] = json!(["pattern"]);
     }
+    defaults["sense"]["reachableDependentsOverrides"] =
+        json!([{ "path":"path", "maxReachableDependents":0 }]);
     defaults["native"] = json!(["rust-native"]);
     defaults["documentation"]["bindings"] = json!([{"source":"path","document":"path"}]);
     let mut workflow = defaults.clone();
@@ -29,6 +31,17 @@ pub(super) fn validate(value: &Value) -> Result<()> {
 }
 
 fn validate_value(value: &Value, expected: &Value, pointer: &str) -> Result<()> {
+    if pointer.ends_with("/maxReachableDependents") && value.is_object() {
+        return validate_object(
+            value,
+            &serde_json::Map::from_iter([
+                ("percent".into(), json!(0)),
+                ("minimum".into(), json!(0)),
+                ("maximum".into(), json!(0)),
+            ]),
+            pointer,
+        );
+    }
     match expected {
         Value::Object(fields) => validate_object(value, fields, pointer),
         Value::Array(items) => validate_array(value, items.first(), pointer),
@@ -103,7 +116,8 @@ fn validate_string(value: &Value, pointer: &str) -> Result<()> {
 }
 
 fn is_literal_path(pointer: &str) -> bool {
-    pointer.contains("/targets/exclude/")
+    (pointer.contains("/reachableDependentsOverrides/") && pointer.ends_with("/path"))
+        || pointer.contains("/targets/exclude/")
         || (pointer.contains("/targets/overrides/") && pointer.contains("/paths/"))
         || (pointer.starts_with("/documentation/bindings/")
             && (pointer.ends_with("/source") || pointer.ends_with("/document")))

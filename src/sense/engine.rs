@@ -53,7 +53,8 @@ pub struct SenseOptions {
     pub max_growing_file_lines: usize,
     pub max_directory_files: usize,
     pub important_max_dependency_targets: usize,
-    pub max_reachable_dependents: usize,
+    pub max_reachable_dependents: crate::policy::ReachableLimit,
+    pub reachable_dependents_overrides: Vec<crate::policy::ReachableOverride>,
     pub block_structural_cycles: bool,
     pub block_directory_cycles: bool,
     pub minimum_identical_bytes: usize,
@@ -77,7 +78,8 @@ impl Default for SenseOptions {
             max_growing_file_lines: 0,
             max_directory_files: 0,
             important_max_dependency_targets: 0,
-            max_reachable_dependents: 0,
+            max_reachable_dependents: crate::policy::ReachableLimit::default(),
+            reachable_dependents_overrides: Vec::new(),
             block_structural_cycles: false,
             block_directory_cycles: false,
             minimum_identical_bytes: 256,
@@ -278,7 +280,7 @@ fn build_report(
         dedup_coverage,
         documentation_coverage: DocumentationCoverage::default(),
         observations,
-        effective_policy: effective_policy(&request.options),
+        effective_policy: effective_policy(&request.options, request.after.len()),
         before,
         after,
         changed_files: request
@@ -565,7 +567,11 @@ fn collect_metrics(
             max_growing_file_lines: request.options.max_growing_file_lines,
             max_directory_files: request.options.max_directory_files,
             important_max_dependency_targets: request.options.important_max_dependency_targets,
-            max_reachable_dependents: request.options.max_reachable_dependents,
+            max_reachable_dependents: request
+                .options
+                .max_reachable_dependents
+                .resolve(request.after.len()),
+            reachable_dependents_overrides: &request.options.reachable_dependents_overrides,
         });
         results.observations.impact_truncated |= drag.impact_truncated;
         results.interface_findings.extend(drag.findings);
@@ -859,7 +865,7 @@ fn partial_interface_coverage(projection: &Projection) -> bool {
         || projection.interface_coverage.unsupported_public_surfaces > 0
 }
 
-pub(super) fn effective_policy(options: &SenseOptions) -> EffectiveSensePolicy {
+pub(super) fn effective_policy(options: &SenseOptions, files: usize) -> EffectiveSensePolicy {
     EffectiveSensePolicy {
         rules: options.rules.clone(),
         minimum_identical_bytes: options.minimum_identical_bytes,
@@ -874,7 +880,17 @@ pub(super) fn effective_policy(options: &SenseOptions) -> EffectiveSensePolicy {
         max_growing_file_lines: options.max_growing_file_lines,
         max_directory_files: options.max_directory_files,
         important_max_dependency_targets: options.important_max_dependency_targets,
-        max_reachable_dependents: options.max_reachable_dependents,
+        max_reachable_dependents: options.max_reachable_dependents.resolve(files),
+        reachable_dependents_overrides: options
+            .reachable_dependents_overrides
+            .iter()
+            .map(|entry| crate::policy::ReachableOverride {
+                path: entry.path.clone(),
+                max_reachable_dependents: crate::policy::ReachableLimit::Fixed(
+                    entry.max_reachable_dependents.resolve(files),
+                ),
+            })
+            .collect(),
         block_structural_cycles: options.block_structural_cycles,
         block_directory_cycles: options.block_directory_cycles,
         max_document_lines: options.max_document_lines,

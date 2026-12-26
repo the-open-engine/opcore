@@ -1200,7 +1200,7 @@ fn incomplete_report(code: &str, message: String, started: Instant) -> SenseRepo
         dedup_coverage: DedupCoverage::default(),
         documentation_coverage: DocumentationCoverage::default(),
         observations: SenseObservations::default(),
-        effective_policy: effective_policy(&SenseOptions::default()),
+        effective_policy: effective_policy(&SenseOptions::default(), 0),
         before: empty_view(),
         after: empty_view(),
         changed_files: 0,

@@ -229,6 +229,8 @@ pub struct EffectiveSensePolicy {
     pub important_max_dependency_targets: usize,
     #[serde(default)]
     pub max_reachable_dependents: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reachable_dependents_overrides: Vec<crate::policy::ReachableOverride>,
     #[serde(default)]
     pub block_structural_cycles: bool,
     #[serde(default)]

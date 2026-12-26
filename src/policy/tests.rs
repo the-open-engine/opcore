@@ -388,3 +388,84 @@ fn rejects_unknown_duplicate_unsafe_and_oversized_policy() {
     .unwrap();
     assert!(PolicySnapshot::load(root.path()).is_err());
 }
+
+#[test]
+fn reachable_budgets_merge_fields_and_replace_override_lists() {
+    let policy = parse_policy(br#"{
+        "schemaVersion":1,
+        "sense":{"maxReachableDependents":{"percent":20,"minimum":8},
+            "reachableDependentsOverrides":[{"path":"core","maxReachableDependents":50}]},
+        "workflows":{
+            "ci":{"sense":{"maxReachableDependents":{"maximum":40},"reachableDependentsOverrides":[]}},
+            "pre-commit":{"sense":{"maxReachableDependents":12}}
+        }
+    }"#).unwrap();
+    let ci = policy.resolve(Some(Workflow::Ci)).unwrap();
+    assert_eq!(ci.sense.max_reachable_dependents.resolve(20), 8);
+    assert_eq!(ci.sense.max_reachable_dependents.resolve(250), 40);
+    assert!(ci.sense.reachable_dependents_overrides.is_empty());
+    let staged = policy.resolve(Some(Workflow::PreCommit)).unwrap();
+    assert_eq!(
+        staged.sense.max_reachable_dependents,
+        ReachableLimit::Fixed(12)
+    );
+    assert_eq!(staged.sense.reachable_dependents_overrides.len(), 1);
+    let schema = schema();
+    assert_eq!(
+        schema["properties"]["sense"]["properties"]["maxReachableDependents"]["oneOf"][1]["properties"]
+            ["percent"]["default"],
+        10
+    );
+}
+
+#[test]
+fn reachable_budgets_reject_invalid_scaling_and_path_overrides() {
+    for limit in [
+        r#"{"percent":0}"#,
+        r#"{"percent":101}"#,
+        r#"{"percent":1.5}"#,
+        r#"{"minimum":0}"#,
+        r#"{"minimum":30,"maximum":20}"#,
+        r#"{"maximum":10001}"#,
+        r#"{"percent":null}"#,
+        r#"{"sqrt":2}"#,
+        r#"{"percent":10,"percent":20}"#,
+        "null",
+        "-1",
+        "true",
+    ] {
+        let config =
+            format!(r#"{{"schemaVersion":1,"sense":{{"maxReachableDependents":{limit}}}}}"#);
+        assert!(
+            parse_policy(config.as_bytes()).is_err(),
+            "accepted {config}"
+        );
+    }
+    for overrides in [
+        r#"[{"path":"../core","maxReachableDependents":30}]"#,
+        r#"[{"path":"core"}]"#,
+        r#"[{"path":"core","maxReachableDependents":30,"extra":1}]"#,
+        r#"[{"path":"core","maxReachableDependents":30},{"path":"core","maxReachableDependents":40}]"#,
+        r#"[{"path":"core","maxReachableDependents":{"percent":101}}]"#,
+    ] {
+        let config = format!(
+            r#"{{"schemaVersion":1,"sense":{{"reachableDependentsOverrides":{overrides}}}}}"#
+        );
+        assert!(
+            parse_policy(config.as_bytes()).is_err(),
+            "accepted {config}"
+        );
+    }
+    let overrides = (0..257)
+        .map(|i| json!({"path":format!("p{i}"),"maxReachableDependents":10}))
+        .collect::<Vec<_>>();
+    assert!(
+        parse_policy(
+            &serde_json::to_vec(
+                &json!({"schemaVersion":1,"sense":{"reachableDependentsOverrides":overrides}})
+            )
+            .unwrap()
+        )
+        .is_err()
+    );
+}
