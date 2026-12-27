@@ -42,9 +42,9 @@ pub enum ProviderProfile {
     ///
     /// **Identity:** `opcore`; **CLI name:** `fast` (the default).
     ///
-    /// Covers syntax and source hygiene for JavaScript/TypeScript, Python, Rust, Go,
+    /// Covers syntax and source hygiene for JavaScript/TypeScript, Python, Rust, Go, C,
     /// HCL-based infrastructure code, Shell, and Protocol Buffers. Node, Python, Rust,
-    /// and Go also receive callable size, parameter, nesting, and complexity checks.
+    /// Go, and C also receive callable size, parameter, nesting, and complexity checks.
     /// No repository code, project configuration, compiler, or plugin is executed.
     /// Git is required for local CLI capture; direct ASP use obtains bytes from host callbacks.
     ///

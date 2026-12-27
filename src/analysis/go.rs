@@ -10,7 +10,7 @@ use crate::{
 mod input;
 mod interfaces;
 mod metrics;
-mod walk;
+use super::tree_walk as walk;
 
 use input::BuildStatus;
 

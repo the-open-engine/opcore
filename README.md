@@ -32,7 +32,7 @@ The installer hooks into every detected Claude Code and Codex setup automaticall
 
 Linters check one file in isolation. Opcore checks **per-file code health** and **repo-wide architecture** against your Git baseline, so existing debt never blocks you and only new regressions fail.
 
-- **Prevents god-files and bloat:** Enforces file size, function size, parameter count, nesting, and cyclomatic complexity across **TypeScript/JavaScript, Python, Rust, Go, HCL/Terraform, Shell, and Protocol Buffers**, with proactive **headroom warnings** (`opcore headroom`) before a file hits its cap.
+- **Prevents god-files and bloat:** Enforces file size, function size, parameter count, nesting, and cyclomatic complexity across **TypeScript/JavaScript, Python, Rust, Go, C, HCL/Terraform, Shell, and Protocol Buffers**, with proactive **headroom warnings** (`opcore headroom`) before a file hits its cap.
 - **Guards repo architecture:** Catches introduced runtime import cycles, cross-file duplication (with language-aware test exclusion on by default for token-region duplication), growing public interfaces, and repo-scaled dependency blast-radius (`maxReachableDependents`).
 - **Keeps docs in sync with code:** Bind exact files or whole directories (`sourcePrefix`) to Markdown docs in `.opcore.json`, and maintain bindings with `opcore docs bind` and `opcore docs sync`.
 - **Fits agent loops:** Two-tier hooks by default: a fast edit-only `PostToolUse` check while coding, and a full `Stop` pre-handoff gate before the agent finishes so findings get repaired in the same session.

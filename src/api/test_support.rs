@@ -1,5 +1,5 @@
 pub use crate::{
-    analysis::{AnalysisError, analyze_go_for_test, hcl, node, rust, shell},
+    analysis::{AnalysisError, analyze, analyze_go_for_test, hcl, node, rust, shell},
     cancel::CancelToken,
     engine::{Engine, EvaluationRequest},
     limits::{

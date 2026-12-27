@@ -2,6 +2,8 @@
 
 [Overview](../README.md) · [Configuration](configuration.md) · [Providers](providers.md) · [Examples](examples.md)
 
+Fast Verify supports JavaScript/TypeScript, Rust, Python, Go, C, HCL-based infrastructure code, Shell, and Protocol Buffers. C source (`.c`) and headers (`.h`) receive syntax, hygiene, and function-metric checks without a compiler. Existing `.opcore.json` Verify thresholds and target overrides apply. Sense detects identical C files and copied token regions, with configurable test exclusions, while include resolution and interface analysis remain partial coverage.
+
 ## Choose an installation
 
 Published binaries support Linux x86-64 with glibc 2.39 or newer and Apple silicon macOS. Linux binaries require glibc; Alpine Linux's musl environment is outside that release target. Windows, Linux ARM64, and Intel macOS have no published binaries or npm source-build fallback.

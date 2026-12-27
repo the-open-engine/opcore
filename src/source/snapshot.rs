@@ -25,12 +25,7 @@ impl SourceSnapshot {
             let language = match file.language {
                 crate::model::Language::JavaScript => b"javascript".as_slice(),
                 crate::model::Language::TypeScript => b"typescript".as_slice(),
-                crate::model::Language::Rust => b"rust".as_slice(),
-                crate::model::Language::Python => b"python".as_slice(),
-                crate::model::Language::Go => b"go".as_slice(),
-                crate::model::Language::Hcl => b"hcl".as_slice(),
-                crate::model::Language::Shell => b"shell".as_slice(),
-                crate::model::Language::Protobuf => b"protobuf".as_slice(),
+                language => language.family().as_bytes(),
             };
             manifest.extend_from_slice(&(language.len() as u64).to_be_bytes());
             manifest.extend_from_slice(language);

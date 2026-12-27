@@ -87,7 +87,7 @@ impl ResolutionIndex {
             Language::Rust => {
                 self.rust.add_file(file, path);
             }
-            Language::Go | Language::Hcl | Language::Shell | Language::Protobuf => {}
+            Language::C | Language::Go | Language::Hcl | Language::Shell | Language::Protobuf => {}
         }
     }
 }

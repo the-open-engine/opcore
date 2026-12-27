@@ -551,10 +551,12 @@ const SUPPORTED: &[&str] = &[
     "python",
     "rust",
     "go",
+    "c",
     "hcl",
     "shell",
     "protobuf",
 ];
+const METRICS: &[&str] = &["javascript", "typescript", "python", "rust", "go", "c"];
 const CALLABLE: &[&str] = &["javascript", "typescript", "python", "rust", "go"];
 const NODE: &[&str] = &["javascript", "typescript"];
 const RUNTIME: &[&str] = &["javascript", "typescript", "python", "go"];
@@ -566,6 +568,7 @@ const RUST: &[&str] = &["rust"];
 const HCL: &[&str] = &["hcl"];
 const SHELL: &[&str] = &["shell"];
 const GO: &[&str] = &["go"];
+const C: &[&str] = &["c"];
 const PROTOBUF: &[&str] = &["protobuf"];
 
 const VERIFY_RULES: &[RuleDescriptor] = &[
@@ -586,28 +589,28 @@ const VERIFY_RULES: &[RuleDescriptor] = &[
     rule(
         "complexity.max-function-lines",
         "verify",
-        CALLABLE,
+        METRICS,
         "finding",
         Some("verify.maxFunctionLines"),
     ),
     rule(
         "complexity.max-parameters",
         "verify",
-        CALLABLE,
+        METRICS,
         "finding",
         Some("verify.maxParameters"),
     ),
     rule(
         "complexity.max-nesting",
         "verify",
-        CALLABLE,
+        METRICS,
         "finding",
         Some("verify.maxNesting"),
     ),
     rule(
         "complexity.max-cyclomatic-complexity",
         "verify",
-        CALLABLE,
+        METRICS,
         "finding",
         Some("verify.maxCyclomaticComplexity"),
     ),
@@ -617,6 +620,7 @@ const VERIFY_RULES: &[RuleDescriptor] = &[
     rule("hcl.syntax", "verify", HCL, "finding", None),
     rule("shell.syntax", "verify", SHELL, "finding", None),
     rule("go.syntax", "verify", GO, "finding", None),
+    rule("c.syntax", "verify", C, "finding", None),
     rule("protobuf.syntax", "verify", PROTOBUF, "finding", None),
 ];
 

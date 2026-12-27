@@ -6,12 +6,12 @@ use crate::{
 };
 
 #[derive(Clone, Copy)]
-pub(super) enum WalkEvent<'tree> {
+pub(crate) enum WalkEvent<'tree> {
     Enter(Node<'tree>),
     Leave(Node<'tree>),
 }
 
-pub(super) fn walk<'tree>(
+pub(crate) fn walk<'tree>(
     root: Node<'tree>,
     cancel: &CancelToken,
     mut visitor: impl FnMut(WalkEvent<'tree>) -> Result<bool, AnalysisError>,
@@ -63,7 +63,7 @@ fn ascend<'tree>(
     }
 }
 
-pub(super) fn walk_without_cancel(root: Node<'_>, mut visitor: impl FnMut(Node<'_>) -> bool) {
+pub(crate) fn walk_without_cancel(root: Node<'_>, mut visitor: impl FnMut(Node<'_>) -> bool) {
     let mut cursor = root.walk();
     loop {
         let descend = visitor(cursor.node());
@@ -90,7 +90,7 @@ fn ascend_without_events(cursor: &mut TreeCursor<'_>) -> bool {
     }
 }
 
-pub(super) fn check_cancel(cancel: &CancelToken) -> Result<(), AnalysisError> {
+pub(crate) fn check_cancel(cancel: &CancelToken) -> Result<(), AnalysisError> {
     if cancel.is_cancelled() {
         Err(AnalysisError::Cancelled)
     } else {
