@@ -37,6 +37,8 @@ Linters check one file in isolation. Opcore checks **per-file code health** and 
 - **Keeps docs in sync with code:** Bind exact files or whole directories (`sourcePrefix`) to Markdown docs in `.opcore.json`, and maintain bindings with `opcore docs bind` and `opcore docs sync`.
 - **Fits agent loops:** Two-tier hooks by default: a fast edit-only `PostToolUse` check while coding, and a full `Stop` pre-handoff gate before the agent finishes so findings get repaired in the same session.
 
+<a id="examples"></a>
+
 ```text
 $ opcore run pre-commit
 opcore: Clean (0 diagnostics, 8/8 files covered, 3 ms)
