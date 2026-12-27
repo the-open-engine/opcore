@@ -9,7 +9,6 @@ const UNSUPPORTED_SOURCE_EXTENSIONS: &[&[u8]] = &[
     b".asm",
     b".bat",
     b".bzl",
-    b".c",
     b".cc",
     b".cbl",
     b".clj",
@@ -35,7 +34,6 @@ const UNSUPPORTED_SOURCE_EXTENSIONS: &[&[u8]] = &[
     b".gradle",
     b".graphql",
     b".groovy",
-    b".h",
     b".hpp",
     b".hrl",
     b".hs",
@@ -283,6 +281,8 @@ fn language_rules() -> &'static [(&'static str, Language, &'static str)] {
         (".cjs", Language::JavaScript, "javascript:commonjs"),
         (".js", Language::JavaScript, "javascript:unambiguous"),
         (".rs", Language::Rust, "rust:stable"),
+        (".c", Language::C, "c:source"),
+        (".h", Language::C, "c:header"),
         ("_test.go", Language::Go, "go:test"),
         (".go", Language::Go, "go:source"),
         (".pyi", Language::Python, "python:stub:bundled-grammar"),
@@ -338,6 +338,8 @@ mod tests {
             "a.d.cts",
             "a.rs",
             "a.go",
+            "a.c",
+            "a.h",
             "a_test.go",
             "a.py",
             "a.pyi",
@@ -479,8 +481,14 @@ pub(crate) fn is_test_like(path: &RepoPath) -> bool {
         Language::Python => is_python_test_name(name),
         Language::Rust => is_rust_test_name(name),
         Language::Go => name.ends_with("_test.go"),
+        Language::C => is_c_test_name(name),
         _ => false,
     }
+}
+
+fn is_c_test_name(name: &str) -> bool {
+    has_extension(name.as_bytes(), b".c")
+        && (name.starts_with("test_") || name.ends_with("_test.c") || name.ends_with("_tests.c"))
 }
 
 fn is_node_test_name(name: &str) -> bool {
@@ -528,6 +536,12 @@ mod test_classification {
             "pkg/widget_test.go",
             "test_widget.ts",
             "widget_test.js",
+            "src/test_widget.c",
+            "src/widget_test.c",
+            "src/widget_tests.c",
+            "test/widget.c",
+            "tests/widget.h",
+            "__tests__/widget.c",
         ] {
             assert!(
                 is_test_like(&RepoPath::from_protocol(path).unwrap()),
@@ -536,6 +550,10 @@ mod test_classification {
         }
         for path in [
             "latest.ts",
+            "contest.c",
+            "testimony.c",
+            "widget_tests.h",
+            "testing/widget.c",
             "contest.py",
             "testimony.rs",
             "src/lib.rs",

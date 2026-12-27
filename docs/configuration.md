@@ -46,6 +46,8 @@ For Python callables, cyclomatic complexity starts at 1 and adds one decision
 for each `assert`, `if`, and `elif`. An `else` adds no decision, and an `elif`
 does not add a nesting level.
 
+C `.c` and `.h` files use the same `verify` thresholds and literal `targets.overrides` as Node, Rust, Python, and Go. A sole `void` parameter counts as zero and a variadic `...` counts as one. Callback signatures count as one parameter. C complexity starts at one and adds one for each `if`, `else if`, `for`, `while`, `do`, non-default `case`, `&&`, `||`, and ternary expression. An `else if` does not add a nesting level. Preprocessor conditions are not runtime decisions and no branch is evaluated or expanded.
+
 Inspect settings and generate the editor schema from the installed definitions:
 
 ```sh
@@ -195,7 +197,7 @@ All three duplication rules accept `excludeTests` and `testPatterns`.
 `excludeTests` defaults to `true` only for `sense.duplication.token_region`.
 The shared source classifier recognizes Node `.test.*`, `.spec.*`, `test_*.*`, and
 `*_test.*` names, Python `test_*.py` and `*_test.py` names including `.pyi`, Rust
-`test.rs`, `tests.rs`, `test_*.rs`, `*_test.rs`, and `*_tests.rs`, and Go `*_test.go`.
+`test.rs`, `tests.rs`, `test_*.rs`, `*_test.rs`, and `*_tests.rs`, Go `*_test.go`, and C `test_*.c`, `*_test.c`, and `*_tests.c`.
 Recognized source under `test`, `tests`, or `__tests__` components is also classified
 as test code. Inline Rust test modules do not exclude their surrounding production
 file. Classification does not execute tests or read framework configuration.

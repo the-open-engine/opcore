@@ -797,6 +797,7 @@ mod tests {
                 Language::Rust => "rust",
                 Language::Python => "python",
                 Language::Go => "go",
+                Language::C => "c",
                 Language::Hcl => "hcl",
                 Language::Shell => "shell",
                 Language::Protobuf => "protobuf",

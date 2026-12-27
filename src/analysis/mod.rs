@@ -1,3 +1,4 @@
+mod c;
 pub(crate) mod dedup;
 pub mod go;
 pub mod hcl;
@@ -9,6 +10,7 @@ pub mod protobuf;
 pub mod python;
 pub mod rust;
 pub mod shell;
+mod tree_walk;
 
 use std::collections::BTreeMap;
 
@@ -21,7 +23,8 @@ use crate::{
     },
 };
 
-pub const FACT_ABI: &str = "opcore.file-facts.v20";
+pub const FACT_ABI: &str = "opcore.file-facts.v21";
+pub(crate) const C_GRAMMAR_VERSION: &str = "0.24.2";
 pub(crate) const GO_GRAMMAR_VERSION: &str = "0.25.0";
 pub(crate) const GO_RUNTIME_VERSION: &str = "0.26.12";
 pub(crate) const HCL_PARSER_VERSION: &str = "0.9.6";
@@ -173,6 +176,11 @@ pub enum AnalysisError {
     Parser(String),
 }
 
+/// Analyze syntax, hygiene, and supported file facts using the selected language.
+///
+/// # Errors
+///
+/// Returns an error on cancellation, unsupported input, or parser failure.
 pub fn analyze(
     file: &SourceFile,
     limits: &RuleLimits,
@@ -212,6 +220,7 @@ fn analyze_language(
         Language::Rust => rust::analyze(file, limits, cancel),
         Language::Python => python::analyze(file, limits, cancel),
         Language::Go => go::analyze(file, limits, cancel),
+        Language::C => c::analyze(file, limits, cancel),
         Language::Hcl | Language::Shell | Language::Protobuf => analyze_declarative(file, cancel),
     }
 }

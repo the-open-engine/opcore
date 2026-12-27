@@ -35,6 +35,9 @@ fn source(extension: &str, name: &str, seed: usize) -> String {
         "rs" => format!(
             "pub fn {name}(values: &[i32]) -> i32 {{\n    let mut shared = {seed};\n{block}    shared + {seed}\n}}\n"
         ),
+        "c" | "h" => format!(
+            "int {name}(int *values) {{\n    int shared = {seed};\n{block}    return shared + {seed};\n}}\n"
+        ),
         "go" => format!(
             "package sample\nfunc {name}(values []int) int {{\n    shared := {seed}\n{block}    return shared + {seed}\n}}\n"
         ),
@@ -55,6 +58,13 @@ fn token_regions_exclude_language_test_files_by_default_and_can_be_enabled() {
         ("rs", "src/widget_tests.rs"),
         ("rs", "tests/widget.rs"),
         ("go", "pkg/widget_test.go"),
+        ("c", "src/test_widget.c"),
+        ("c", "src/widget_test.c"),
+        ("c", "src/widget_tests.c"),
+        ("c", "test/widget.c"),
+        ("c", "tests/widget.c"),
+        ("c", "__tests__/widget.c"),
+        ("h", "tests/widget.h"),
     ] {
         let production = format!("src/original.{extension}");
         let fixture = RepositoryFixture::new(&[(&production, &source(extension, "original", 1))]);
