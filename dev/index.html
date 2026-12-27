@@ -187,7 +187,7 @@ export const b = a + 1;</code></pre></div>
 <p><picture class="diagram"><source media="(max-width: 760px)" srcset="docs/assets/opcore-hook-loop-mobile.svg"><img src="docs/assets/opcore-hook-loop.svg" alt="Opcore post-write loop: an agent edits code, an automatic check finds an issue, and findings return to the agent for repair" /></picture></p>
 <p><strong>Verify</strong>, available as <code>opcore check</code>, checks syntax and source hygiene for JavaScript and TypeScript, Python, Rust, Go, HCL-based infrastructure code, Shell, and Protocol Buffers. JavaScript, TypeScript, Python, Rust, and Go also receive callable size and complexity checks.</p>
 <p><strong>Project Sense</strong> compares repository relationships with the Git baseline. It reports introduced runtime cycles, exact duplication, growing interface violations, and documentation obligations. Unchanged or reduced baseline debt doesn’t block.</p>
-<p>The default checks read a snapshot of your Git changes. They don’t run repository code or change source or Git state. The installed post-edit hook sends Verify and Sense findings back to the agent for repair. Commit hooks and CI provide the final checks.</p>
+<p>The default checks read a snapshot of your Git changes. They don’t run repository code or change source or Git state. The installed post-edit hook checks edited files, and the Stop hook runs the full pre-handoff workflow for repair in the same session. Commit hooks and CI keep their independent checks.</p>
 <h2 id="get-started"><a class="doc-anchor" href="#get-started">§</a>Get started</h2>
 <p>Upgrading from <code>opcore</code> 0.2.x or an Opcore Zero development install? Follow the <a href="docs/getting-started.html#upgrade-from-an-earlier-installation">migration instructions</a> before installing.</p>
 <p>The npm release supports Linux x86-64 with glibc 2.39 or newer and Apple silicon macOS. You’ll need Node.js 18 or newer, npm, Bash, and Git. Agent integration requires Codex or Claude.</p>
@@ -240,7 +240,7 @@ opcore run pre-commit --comparison introduced # existing codebases: report only 
 <div class="example-wrap"><pre class="language-sh"><code>opcore uninstall
 npm uninstall -g @the-open-engine-company/opcore</code></pre></div>
 <p><a href="docs/getting-started.html#update-or-remove">Update and removal instructions</a> cover source installs and recovery after an interrupted setup.</p>
-<p class="page-updated">Last updated <time datetime="2026-11-10">10 November 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="docs/getting-started.html"><span>Next</span>Installation and first check</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+<p class="page-updated">Last updated <time datetime="2026-12-27">27 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="docs/getting-started.html"><span>Next</span>Installation and first check</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#when-to-use-it" title="When to use it">When to use it</a><ul></ul></li>
 <li><a href="#examples" title="Examples">Examples</a><ul>
 <li><a href="#fast-verify" title="Fast Verify">Fast Verify</a><ul></ul></li>

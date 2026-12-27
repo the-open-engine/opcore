@@ -25,7 +25,7 @@ Usage: opcore &lt;COMMAND&gt;
 
 Commands:
   docs      Maintain documentation bindings in the worktree .opcore.json
-  run       Run Verify, Sense, and configured native checks for post-edit, pre-commit, or CI
+  run       Run selected checks for post-edit, Stop, pre-commit, or CI
   check     Evaluate a local Git source view
   sense     Analyze exact local dependency changes and introduced runtime cycles
   status    Report effective configuration and workflow settings without evaluating source
@@ -90,16 +90,17 @@ Options:
           [default: .]
 
   -h, --help
-          Print help</code></pre></div><h2 id="opcore-run"><a class="doc-anchor" href="#opcore-run">§</a><code>opcore run</code></h2><div class="example-wrap"><pre class="language-text"><code>Run Verify, Sense, and configured native checks for post-edit, pre-commit, or CI
+          Print help</code></pre></div><h2 id="opcore-run"><a class="doc-anchor" href="#opcore-run">§</a><code>opcore run</code></h2><div class="example-wrap"><pre class="language-text"><code>Run selected checks for post-edit, Stop, pre-commit, or CI
 
 Usage: opcore run [OPTIONS] &lt;WORKFLOW&gt;
 
 Arguments:
   &lt;WORKFLOW&gt;
-          Post-edit checks worktree changes; pre-commit checks the full index; CI checks a commit
+          Post-edit checks changes; Stop checks the full worktree; pre-commit checks the index; CI checks a commit
 
           Possible values:
-          - post-edit:  Fast Verify and Sense against the current worktree
+          - post-edit:  Fast Verify against worktree changes, with optional Sense
+          - stop:       Full worktree pre-handoff checks using pre-commit settings plus stop overrides
           - pre-commit: Staged Verify and selected native checks, plus introduced Sense; defaults to all findings
           - ci:         Immutable-commit Verify and native checks, plus Sense against a base; defaults to all findings
 
@@ -196,7 +197,8 @@ Options:
           Apply this workflow&#39;s settings to the explicitly selected source view
 
           Possible values:
-          - post-edit:  Fast Verify and Sense against the current worktree
+          - post-edit:  Fast Verify against worktree changes, with optional Sense
+          - stop:       Full worktree pre-handoff checks using pre-commit settings plus stop overrides
           - pre-commit: Staged Verify and selected native checks, plus introduced Sense; defaults to all findings
           - ci:         Immutable-commit Verify and native checks, plus Sense against a base; defaults to all findings
 
@@ -238,7 +240,8 @@ Options:
           Apply this workflow&#39;s shared settings and exclusions
 
           Possible values:
-          - post-edit:  Fast Verify and Sense against the current worktree
+          - post-edit:  Fast Verify against worktree changes, with optional Sense
+          - stop:       Full worktree pre-handoff checks using pre-commit settings plus stop overrides
           - pre-commit: Staged Verify and selected native checks, plus introduced Sense; defaults to all findings
           - ci:         Immutable-commit Verify and native checks, plus Sense against a base; defaults to all findings
 
@@ -266,7 +269,8 @@ Options:
           Inspect effective settings for this workflow; defaults to its usual Git view
 
           Possible values:
-          - post-edit:  Fast Verify and Sense against the current worktree
+          - post-edit:  Fast Verify against worktree changes, with optional Sense
+          - stop:       Full worktree pre-handoff checks using pre-commit settings plus stop overrides
           - pre-commit: Staged Verify and selected native checks, plus introduced Sense; defaults to all findings
           - ci:         Immutable-commit Verify and native checks, plus Sense against a base; defaults to all findings
 
@@ -295,7 +299,8 @@ Options:
           Resolve the selected workflow&#39;s limits against the current worktree configuration
 
           Possible values:
-          - post-edit:  Fast Verify and Sense against the current worktree
+          - post-edit:  Fast Verify against worktree changes, with optional Sense
+          - stop:       Full worktree pre-handoff checks using pre-commit settings plus stop overrides
           - pre-commit: Staged Verify and selected native checks, plus introduced Sense; defaults to all findings
           - ci:         Immutable-commit Verify and native checks, plus Sense against a base; defaults to all findings
 
@@ -320,7 +325,8 @@ Options:
           Inspect effective settings for this workflow; defaults to its usual Git view
 
           Possible values:
-          - post-edit:  Fast Verify and Sense against the current worktree
+          - post-edit:  Fast Verify against worktree changes, with optional Sense
+          - stop:       Full worktree pre-handoff checks using pre-commit settings plus stop overrides
           - pre-commit: Staged Verify and selected native checks, plus introduced Sense; defaults to all findings
           - ci:         Immutable-commit Verify and native checks, plus Sense against a base; defaults to all findings
 
@@ -380,7 +386,7 @@ Options:
           [default: fast]
 
   -h, --help
-          Print help (see a summary with &#39;-h&#39;)</code></pre></div><p class="page-updated">Last updated <time datetime="2026-12-26">26 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="docs/agent-signals.html"><span>Previous</span>Agent feedback</a><a href="api/opcore/api/index.html"><span>Next</span>Rust API</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+          Print help (see a summary with &#39;-h&#39;)</code></pre></div><p class="page-updated">Last updated <time datetime="2026-12-27">27 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="docs/agent-signals.html"><span>Previous</span>Agent feedback</a><a href="api/opcore/api/index.html"><span>Next</span>Rust API</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#opcore" title="`opcore`"><code>opcore</code></a><ul></ul></li>
 <li><a href="#opcore-docs" title="`opcore docs`"><code>opcore docs</code></a><ul></ul></li>
 <li><a href="#opcore-docs-bind" title="`opcore docs bind`"><code>opcore docs bind</code></a><ul></ul></li>
