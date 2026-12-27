@@ -55,6 +55,7 @@
 <p>For Python callables, cyclomatic complexity starts at 1 and adds one decision
 for each <code>assert</code>, <code>if</code>, and <code>elif</code>. An <code>else</code> adds no decision, and an <code>elif</code>
 does not add a nesting level.</p>
+<p>C <code>.c</code> and <code>.h</code> files use the same <code>verify</code> thresholds and literal <code>targets.overrides</code> as Node, Rust, Python, and Go. A sole <code>void</code> parameter counts as zero and a variadic <code>...</code> counts as one. Callback signatures count as one parameter. C complexity starts at one and adds one for each <code>if</code>, <code>else if</code>, <code>for</code>, <code>while</code>, <code>do</code>, non-default <code>case</code>, <code>&amp;&amp;</code>, <code>||</code>, and ternary expression. An <code>else if</code> does not add a nesting level. Preprocessor conditions are not runtime decisions and no branch is evaluated or expanded.</p>
 <p>Inspect settings and generate the editor schema from the installed definitions:</p>
 <div class="example-wrap"><pre class="language-sh"><code>opcore rules
 opcore rules --schema &gt; .opcore.schema.json
@@ -170,7 +171,7 @@ rename continuity to avoid fabricated growth.</p>
 <code>excludeTests</code> defaults to <code>true</code> only for <code>sense.duplication.token_region</code>.
 The shared source classifier recognizes Node <code>.test.*</code>, <code>.spec.*</code>, <code>test_*.*</code>, and
 <code>*_test.*</code> names, Python <code>test_*.py</code> and <code>*_test.py</code> names including <code>.pyi</code>, Rust
-<code>test.rs</code>, <code>tests.rs</code>, <code>test_*.rs</code>, <code>*_test.rs</code>, and <code>*_tests.rs</code>, and Go <code>*_test.go</code>.
+<code>test.rs</code>, <code>tests.rs</code>, <code>test_*.rs</code>, <code>*_test.rs</code>, and <code>*_tests.rs</code>, Go <code>*_test.go</code>, and C <code>test_*.c</code>, <code>*_test.c</code>, and <code>*_tests.c</code>.
 Recognized source under <code>test</code>, <code>tests</code>, or <code>__tests__</code> components is also classified
 as test code. Inline Rust test modules do not exclude their surrounding production
 file. Classification does not execute tests or read framework configuration.</p>

@@ -28,9 +28,9 @@ Missing tools, refused callbacks, stale inputs, and truncated coverage never pro
 clean assessment. Native profiles accept workspace scope; Fast also accepts changesets.</p>
 </div></details><h2 id="variants" class="variants section-header">Variants<a href="#variants" class="anchor">§</a></h2><div class="variants"><section id="variant.Fast" class="variant"><a href="#variant.Fast" class="anchor">§</a><h3 class="code-header">Fast</h3></section><div class="docblock"><p>Fast Verify: built-in parsing and deterministic source checks.</p>
 <p><strong>Identity:</strong> <code>opcore</code>; <strong>CLI name:</strong> <code>fast</code> (the default).</p>
-<p>Covers syntax and source hygiene for JavaScript/TypeScript, Python, Rust, Go,
+<p>Covers syntax and source hygiene for JavaScript/TypeScript, Python, Rust, Go, C,
 HCL-based infrastructure code, Shell, and Protocol Buffers. Node, Python, Rust,
-and Go also receive callable size, parameter, nesting, and complexity checks.
+Go, and C also receive callable size, parameter, nesting, and complexity checks.
 No repository code, project configuration, compiler, or plugin is executed.
 Git is required for local CLI capture; direct ASP use obtains bytes from host callbacks.</p>
 <div class="example-wrap"><pre class="language-text"><code>opcore check --repo . --all

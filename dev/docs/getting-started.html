@@ -18,6 +18,7 @@
 <main id="main-content" class="guide-content" tabindex="-1">
 <p class="docs-kicker">Core documentation</p><h1 class="title">Getting started</h1>
     
+<p>Fast Verify supports JavaScript/TypeScript, Rust, Python, Go, C, HCL-based infrastructure code, Shell, and Protocol Buffers. C source (<code>.c</code>) and headers (<code>.h</code>) receive syntax, hygiene, and function-metric checks without a compiler. Existing <code>.opcore.json</code> Verify thresholds and target overrides apply. Sense detects identical C files and copied token regions, with configurable test exclusions, while include resolution and interface analysis remain partial coverage.</p>
 <h2 id="choose-an-installation"><a class="doc-anchor" href="#choose-an-installation">§</a>Choose an installation</h2>
 <p>Published binaries support Linux x86-64 with glibc 2.39 or newer and Apple silicon macOS. Linux binaries require glibc; Alpine Linux’s musl environment is outside that release target. Windows, Linux ARM64, and Intel macOS have no published binaries or npm source-build fallback.</p>
 <p>Every installation needs Bash and standard Unix command-line utilities. Git must be on <code>PATH</code> to check projects. The installer detects Codex through <code>CODEX_HOME</code> or <code>$HOME/.codex</code>, and Claude through <code>CLAUDE_CONFIG_DIR</code> or <code>$HOME/.claude</code>. If both exist, it installs both integrations. If neither exists, select an agent explicitly or use CLI-only npm installation.</p>
