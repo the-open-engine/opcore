@@ -93,7 +93,7 @@ Run `opcore check --repo . --all` or `opcore sense --repo .` directly for ad-hoc
 
 - [Getting started](docs/getting-started.md) — source/archive installs, pre-commit and CI recipes, exit statuses, and `0.2.x` migration
 - [Configuration](docs/configuration.md) — full `.opcore.json` reference, headroom advisories, and rule tuning
-- [Full documentation site](https://the-open-engine.github.io/opcore/dev/) — CLI reference, Sense reference, and public Rust API
+- [Full documentation site](https://the-open-engine.github.io/opcore/dev/) — CLI reference, [Sense dependency envelope](https://the-open-engine.github.io/opcore/dev/docs/sense.html#dependency-envelope), and public Rust API
 - [Contributing](CONTRIBUTING.md) · [Discord](https://theopenengine.com/discord) · [Issues](https://github.com/the-open-engine/opcore/issues)
 
 [The Open Engine](https://theopenengine.com/?utm_source=github&utm_medium=readme&utm_campaign=opcore) · [Zeroshot](https://zeroshot.sh/?utm_source=github&utm_medium=readme&utm_campaign=opcore) · [Research blog](https://zeroshot.sh/blog/?utm_source=github&utm_medium=readme&utm_campaign=opcore) · [X](https://x.com/OpenEngineHQ) · [LinkedIn](https://www.linkedin.com/company/the-open-engine-company/)
