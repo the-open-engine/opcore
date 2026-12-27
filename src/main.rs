@@ -28,12 +28,13 @@ async fn dispatch(command: Command) -> Result<()> {
         } => api::run_workflow(args).await,
         Command::Check(args) => api::check(args).await,
         Command::Sense(args) => api::run_sense(args).await,
-        Command::AgentGate => {
-            if api::agent_gate().await {
-                std::process::exit(2);
-            }
+        Command::AgentStop {
+            allow_unsandboxed_native,
+        } => {
+            api::agent_stop(allow_unsandboxed_native).await;
             Ok(())
         }
+        Command::AgentGate => dispatch_gate().await,
         Command::Serve {
             stdio: true,
             profile,
@@ -42,6 +43,13 @@ async fn dispatch(command: Command) -> Result<()> {
         Command::Serve { stdio: false, .. } => anyhow::bail!("serve currently requires --stdio"),
         command => dispatch_sync(command),
     }
+}
+
+async fn dispatch_gate() -> Result<()> {
+    if api::agent_gate().await {
+        std::process::exit(2);
+    }
+    Ok(())
 }
 
 fn dispatch_sync(command: Command) -> Result<()> {
@@ -70,6 +78,7 @@ fn dispatch_sync(command: Command) -> Result<()> {
         | Command::Check(_)
         | Command::Sense(_)
         | Command::AgentGate
+        | Command::AgentStop { .. }
         | Command::Serve { .. } => {
             anyhow::bail!("internal asynchronous command dispatch mismatch")
         }

@@ -469,3 +469,35 @@ fn reachable_budgets_reject_invalid_scaling_and_path_overrides() {
         .is_err()
     );
 }
+
+#[test]
+fn stop_settings_merge_precommit_then_stop_and_validate_hook_controls() {
+    let raw = br#"{"schemaVersion":1,"verify":{"maxParameters":8},"workflows":{
+        "pre-commit":{"verify":{"maxParameters":2,"maxNesting":3},"native":["rust-native"]},
+        "stop":{"verify":{"maxParameters":4},"native":[],"checks":["sense"]}}}"#;
+    let policy = parse_policy(raw).unwrap();
+    let resolved = policy.resolve(Some(Workflow::Stop)).unwrap();
+    assert_eq!(resolved.verify.max_parameters, 4);
+    assert_eq!(resolved.verify.max_nesting, 3);
+    assert!(resolved.native.is_empty());
+    for invalid in [
+        r#"{"schemaVersion":1,"workflows":{"stop":{"enabled":null}}}"#,
+        r#"{"schemaVersion":1,"workflows":{"stop":{"checks":["verify","verify"]}}}"#,
+        r#"{"schemaVersion":1,"workflows":{"stop":{"checks":["unknown"]}}}"#,
+        r#"{"schemaVersion":1,"workflows":{"stop":{"matchReadCalls":true}}}"#,
+        r#"{"schemaVersion":1,"workflows":{"pre-commit":{"checks":[]}}}"#,
+        r#"{"schemaVersion":1,"workflows":{"post-edit":{"matchReadCalls":null}}}"#,
+    ] {
+        assert!(parse_policy(invalid.as_bytes()).is_err(), "{invalid}");
+    }
+    let schema = schema();
+    let workflows = &schema["properties"]["workflows"]["properties"];
+    assert_eq!(
+        workflows["post-edit"]["properties"]["checks"]["default"],
+        json!(["verify"])
+    );
+    assert_eq!(
+        workflows["stop"]["properties"]["checks"]["default"],
+        json!(["verify", "sense"])
+    );
+}

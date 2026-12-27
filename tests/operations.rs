@@ -275,6 +275,20 @@ fn doctor_checks_owned_hook_configuration_without_claiming_host_activation() {
                 .unwrap()
                 .contains("duplicated")
         );
+        let mut missing_stop: Value = serde_json::from_slice(&original).unwrap();
+        missing_stop["hooks"]
+            .as_object_mut()
+            .unwrap()
+            .remove("Stop");
+        fs::write(&config, serde_json::to_vec(&missing_stop).unwrap()).unwrap();
+        let missing = run(fixture.repo(), fixture.cache(), &["doctor", "--json"]);
+        assert!(!missing.status.success());
+        assert!(
+            doctor_row(&json(&missing), &id)["detail"]
+                .as_str()
+                .unwrap()
+                .contains("Stop")
+        );
         fs::write(&config, original).unwrap();
     }
     assert!(!fixture.cache().exists());

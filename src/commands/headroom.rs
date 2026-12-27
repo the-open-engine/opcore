@@ -1,7 +1,6 @@
 //! Targeted, advisory-only worktree headroom queries.
 use std::{
     collections::BTreeSet,
-    io::Read,
     path::{Path, PathBuf},
 };
 
@@ -61,13 +60,7 @@ pub fn run(args: &HeadroomArgs) -> Result<()> {
 }
 
 fn hook_query(workflow: Option<Workflow>) -> Result<Option<(String, String)>> {
-    const MAX_INPUT: usize = 64 * 1024;
-    let mut bytes = Vec::new();
-    std::io::stdin()
-        .take((MAX_INPUT + 1) as u64)
-        .read_to_end(&mut bytes)?;
-    ensure!(bytes.len() <= MAX_INPUT, "hook input exceeds byte bound");
-    let payload = crate::json::parse_unique_json(&bytes)?;
+    let payload = crate::hooks::read_payload()?.context("hook input is absent")?;
     let event = payload
         .get("hook_event_name")
         .and_then(serde_json::Value::as_str)
@@ -112,7 +105,7 @@ fn query(repo: &Path, input: &Path, workflow: Option<Workflow>) -> Result<Option
 
 // Resolve only the outermost spelling of the repository root. Canonicalizing the
 // complete target would hide source symlinks from the no-follow capture reader.
-fn target_path(root: &Path, input: &Path) -> Result<RepoPath> {
+pub(crate) fn target_path(root: &Path, input: &Path) -> Result<RepoPath> {
     let relative = if input.is_absolute() {
         let parents = input
             .parent()

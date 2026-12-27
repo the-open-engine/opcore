@@ -269,6 +269,10 @@ impl ProvidersOverride {
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct WorkflowOverride {
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub checks: Option<Vec<WorkflowCheck>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub match_read_calls: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
     pub verify: VerifyOverride,
     pub headroom: HeadroomOverride,
@@ -281,11 +285,40 @@ pub struct WorkflowOverride {
     pub native: Option<Vec<NativeProvider>>,
 }
 
+impl WorkflowOverride {
+    pub(super) fn validate_hook_controls(&self, workflow: Workflow) -> Result<()> {
+        ensure!(
+            workflow == Workflow::PostEdit || self.match_read_calls.is_none(),
+            "matchReadCalls is supported only for post-edit"
+        );
+        if let Some(checks) = &self.checks {
+            ensure!(
+                checks.len() <= 2 && (checks.len() < 2 || checks[0] != checks[1]),
+                "workflow checks must be a unique list of verify and sense"
+            );
+        }
+        if workflow == Workflow::PostEdit {
+            ensure!(
+                self.native.as_ref().is_none_or(Vec::is_empty),
+                "workflows.post-edit.native must be empty: automatic edit hooks use Fast Verify and optional Sense"
+            );
+        } else if workflow != Workflow::Stop {
+            ensure!(
+                self.enabled.is_none() && self.checks.is_none() && self.match_read_calls.is_none(),
+                "workflows.{}.enabled and hook check selection are supported only for post-edit and stop",
+                workflow.as_str()
+            );
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
 pub struct Workflows {
     pub post_edit: WorkflowOverride,
     pub pre_commit: WorkflowOverride,
+    pub stop: WorkflowOverride,
     pub ci: WorkflowOverride,
 }
 
@@ -294,15 +327,19 @@ impl Workflows {
         self == &Self::default()
     }
 
-    pub(super) fn post_edit_enabled(&self) -> bool {
-        self.post_edit.enabled.unwrap_or(true)
-    }
-
     pub(super) const fn selected(&self, workflow: Workflow) -> &WorkflowOverride {
         match workflow {
             Workflow::PostEdit => &self.post_edit,
             Workflow::PreCommit => &self.pre_commit,
+            Workflow::Stop => &self.stop,
             Workflow::Ci => &self.ci,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WorkflowCheck {
+    Verify,
+    Sense,
 }

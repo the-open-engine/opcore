@@ -344,7 +344,7 @@ Run `opcore rules` to see every built-in rule and its default policy field.
 
 **Project Sense** compares repository relationships with the Git baseline. It reports introduced runtime cycles, exact duplication, growing interface violations, and documentation obligations. Unchanged or reduced baseline debt doesn't block.
 
-The default checks read a snapshot of your Git changes. They don't run repository code or change source or Git state. The installed post-edit hook sends Verify and Sense findings back to the agent for repair. Commit hooks and CI provide the final checks.
+The default checks read a snapshot of your Git changes. They don't run repository code or change source or Git state. The installed post-edit hook checks edited files, and the Stop hook runs the full pre-handoff workflow for repair in the same session. Commit hooks and CI keep their independent checks.
 
 ## Get started
 

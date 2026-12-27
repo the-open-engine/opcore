@@ -30,7 +30,7 @@ pub(crate) enum Command {
         #[command(subcommand)]
         command: DocsCommand,
     },
-    /// Run Verify, Sense, and configured native checks for post-edit, pre-commit, or CI.
+    /// Run selected checks for post-edit, Stop, pre-commit, or CI.
     Run {
         #[command(flatten)]
         args: api::RunArgs,
@@ -57,6 +57,13 @@ pub(crate) enum Command {
     /// Internal post-write adapter used by installed agent hooks.
     #[command(hide = true)]
     AgentGate,
+    /// Pre-handoff adapter used by installed Stop hooks.
+    #[command(hide = true)]
+    AgentStop {
+        /// Authorize configured native tools in a trusted or externally isolated host.
+        #[arg(long)]
+        allow_unsandboxed_native: bool,
+    },
     /// Internal owned hook configuration used by the installer.
     #[command(hide = true)]
     ConfigureHook(api::ConfigureHookArgs),

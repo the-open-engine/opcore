@@ -38,9 +38,9 @@ Post-edit permits eight parameters and excludes legacy code. Pre-commit inherits
 | `documentation` | Exact-file and directory-prefix source-to-document `bindings`, plus optional `maxDocumentLines` and `maxBindingsPerDocument` caps (both `0` / disabled by default), shared by every workflow. |
 | `targets` | Literal excluded file/subtree paths (`exclude`) and per-subtree Verify threshold `overrides` (`[{ "paths": [...], "verify": {...} }]`, longest matching prefix wins). |
 | `providers` | Project `roots` for `rust-native`, `node-native`, and `python-native`; each defaults to `["."]`. |
-| `native` | Required native providers for pre-commit and CI; defaults to `[]`. |
+| `native` | Required native providers for Stop, pre-commit, and CI; defaults to `[]`. Stop inherits pre-commit selection unless overridden. |
 | `coverage` | `allowPartial`, `allowNodeBuiltins`, and opt-in `blockIntroducedGaps` (blocks newly introduced ambiguous, unresolved, or unsupported dynamic Sense references even when `allowPartial` is enabled). |
-| `workflows` | Overrides for `post-edit`, `pre-commit`, and `ci`; `post-edit` also accepts `enabled` (`true` by default). |
+| `workflows` | Overrides for `post-edit`, `stop`, `pre-commit`, and `ci`. Both hook tiers accept `enabled` (default `true`) and `checks` (post-edit defaults to `["verify"]`, Stop to `["verify", "sense"]`). Post-edit also accepts `matchReadCalls` (default `false`). |
 
 For Python callables, cyclomatic complexity starts at 1 and adds one decision
 for each `assert`, `if`, and `elif`. An `else` adds no decision, and an `elif`
@@ -217,9 +217,9 @@ parser facts or the public ASP assessment format.
 
 ## Workflow overrides
 
-Resolution is built-in defaults, then repository settings, then the selected workflow, then explicitly supplied CLI options. Objects merge by their defined fields; scalar values and arrays replace inherited values. Omission inherits, and `[]` clears a list. Workflows inherit directly from repository settings and cannot inherit another workflow.
+Resolution is built-in defaults, then repository settings, then the selected workflow, then explicitly supplied CLI options. Objects merge by their defined fields; scalar values and arrays replace inherited values. Omission inherits, and `[]` clears a list. Post-edit, pre-commit, and CI inherit repository settings directly. Stop has one fixed fallback to pre-commit settings, then applies its own overrides. Arbitrary workflow inheritance is not supported.
 
-Workflows may override `verify`, `sense`, `rules`, `targets`, `providers`, `native`, and `coverage`. Documentation ownership remains repository-wide. Configuration cannot select executable commands, grant native execution permission, or change hard resource limits. Post-edit always uses Fast Verify and Sense; selecting native providers inside `workflows.post-edit` is invalid.
+Workflows may override `verify`, `sense`, `rules`, `targets`, `providers`, `native`, and `coverage`. Documentation ownership remains repository-wide. Configuration cannot select executable commands, grant native execution permission, or change hard resource limits. Post-edit defaults to Fast Verify only, and selecting native providers inside `workflows.post-edit` is invalid. Stop defaults to Verify, Sense including documentation rules, and the native providers configured for pre-commit.
 
 Set `workflows.post-edit.enabled` to `false` to opt a repository out of automatic post-edit hooks and `opcore run post-edit` while keeping `pre-commit` and `ci` active:
 
@@ -232,11 +232,39 @@ Set `workflows.post-edit.enabled` to `false` to opt a repository out of automati
 }
 ```
 
-When `workflows.post-edit.enabled` is `false`, `opcore agent-gate` exits `0` with no output and `opcore run post-edit` reports `disabled` without reading source or creating cache state. `enabled` applies only to `workflows.post-edit`; `pre-commit`, `ci`, and explicit `check` or `sense` commands still run normally.
+When `workflows.post-edit.enabled` is `false`, `opcore agent-gate` exits `0` with no output and `opcore run post-edit` reports `disabled` without reading source or creating cache state. `enabled` is supported independently for `workflows.post-edit` and `workflows.stop`. Pre-commit, CI, and explicit `check` or `sense` commands still run normally.
+
+Both hook tiers accept `checks`, a unique list of `"verify"` and `"sense"`. Post-edit defaults to `["verify"]` and Stop to `["verify", "sense"]`. An empty list disables those two evaluators, while Stop's configured `native` list remains required independently. Thresholds, exclusions, rule severities, and coverage settings use the existing workflow fields. Disabled evaluator reports are `null` in workflow JSON.
+
+```json
+{
+  "schemaVersion": 1,
+  "workflows": {
+    "post-edit": {
+      "enabled": true,
+      "checks": ["verify"],
+      "matchReadCalls": false,
+      "verify": { "maxFunctionLines": 60 }
+    },
+    "stop": {
+      "enabled": true,
+      "checks": ["verify", "sense"]
+    }
+  }
+}
+```
+
+The installer enrolls both `PostToolUse` (`opcore agent-gate`) and `Stop` (`opcore agent-stop`). The global PostToolUse matcher allows repository settings to take effect without reinstalling, but the adapter skips read-only and unclassified tools by default. It admits `Edit`, `MultiEdit`, `Write`, and `apply_patch`. Direct paths come from `tool_input.file_path` or `tool_input.path`, or a `tool_response.files` array. For `apply_patch`, the standard successful response's `A`, `M`, and `D` file list is also accepted. It never parses patch input or shell commands. Tools without exact target metadata are deferred to Stop. `matchReadCalls: true` also admits other tools with exact target metadata, including reads. Relative paths resolve from the payload's `cwd`, and source symlinks and traversal remain rejected.
+
+PostToolUse filters edited paths through the shared source classifier before capture and runs Fast only on selected source files against HEAD. Unrelated data and documentation edits are skipped without reading their contents, while recognized unsupported source retains its coverage warning. Configuration and documents required by selected checks remain separate bounded inputs. Opting into Sense runs its whole-worktree comparison. `run post-edit` remains available for all worktree changes when no hook event supplies paths. Existing `workflows.post-edit.enabled: false` settings continue to skip the edit tier without disabling Stop.
+
+`opcore run stop --json` runs the pre-commit sequence against the full current worktree, including unstaged and non-ignored untracked source. It reads worktree configuration and leaves the index unchanged. Verify and native checks default to `all`, while Sense remains introduced-only against HEAD. `agent-stop` emits a bounded `{"decision":"block","reason":"..."}` response with exit zero when handoff requires repair, including infrastructure failures. A passing or disabled Stop is silent. Each Stop attempt evaluates once with the existing single freshness retry, including attempts marked `stop_hook_active`, so that flag cannot bypass unresolved findings. No session state or last-verdict cache is stored.
+
+Installed hooks never authorize native execution. If Stop selects native providers, it blocks with an authorization explanation until the host explicitly invokes `agent-stop --allow-unsandboxed-native` in a trusted or externally isolated environment. The manual equivalent is `run stop --allow-unsandboxed-native --json`. Repository configuration cannot grant that permission. Doctor checks both receipt-owned events without claiming live activation. Generate the editor schema with `opcore rules --schema > .opcore.schema.json` to validate these settings.
 
 `status --workflow <name>` reports the effective settings and their origins. Use `check --workflow <name>` or `sense --workflow <name>` to run one evaluator with those settings; their source-selection flags retain their normal meaning. `run <name>` selects the workflow's complete sequence and Git view.
 
-Pre-commit and CI require complete Sense coverage by default. Post-edit allows partial Sense coverage by default; explicit repository or workflow coverage settings override that default. Set `coverage.allowPartial` only after reviewing the reported gaps. `coverage.allowNodeBuiltins` accepts only known explicit `node:` built-ins; unknown names and unresolved packages still require attention. Neither setting accepts incomplete evaluation.
+Pre-commit, Stop, and CI require complete Sense coverage by default. Post-edit allows partial coverage when Sense is selected; explicit repository or workflow coverage settings override that default. Set `coverage.allowPartial` only after reviewing the reported gaps. `coverage.allowNodeBuiltins` accepts only known explicit `node:` built-ins; unknown names and unresolved packages still require attention. Neither setting accepts incomplete evaluation.
 
 ## Select targets
 

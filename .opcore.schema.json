@@ -2414,6 +2414,20 @@
         "post-edit": {
           "additionalProperties": false,
           "properties": {
+            "checks": {
+              "default": [
+                "verify"
+              ],
+              "items": {
+                "enum": [
+                  "verify",
+                  "sense"
+                ]
+              },
+              "maxItems": 2,
+              "type": "array",
+              "uniqueItems": true
+            },
             "coverage": {
               "additionalProperties": false,
               "properties": {
@@ -2458,6 +2472,10 @@
                 }
               },
               "type": "object"
+            },
+            "matchReadCalls": {
+              "default": false,
+              "type": "boolean"
             },
             "native": {
               "items": {
@@ -3540,6 +3558,1133 @@
                 }
               },
               "type": "object"
+            },
+            "headroom": {
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "metrics": {
+                  "items": {
+                    "enum": [
+                      "fileLines",
+                      "dependencyTargets",
+                      "moduleExports"
+                    ]
+                  },
+                  "maxItems": 3,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "thresholdPercent": {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "native": {
+              "items": {
+                "enum": [
+                  "rust-native",
+                  "node-native",
+                  "python-native"
+                ]
+              },
+              "maxItems": 3,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "providers": {
+              "additionalProperties": false,
+              "properties": {
+                "node-native": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "roots": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "const": "."
+                          },
+                          {
+                            "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                            "maxLength": 4096,
+                            "minLength": 1,
+                            "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    }
+                  },
+                  "type": "object"
+                },
+                "python-native": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "roots": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "const": "."
+                          },
+                          {
+                            "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                            "maxLength": 4096,
+                            "minLength": 1,
+                            "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    }
+                  },
+                  "type": "object"
+                },
+                "rust-native": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "roots": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "const": "."
+                          },
+                          {
+                            "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                            "maxLength": 4096,
+                            "minLength": 1,
+                            "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            "rules": {
+              "additionalProperties": false,
+              "properties": {
+                "sense.coverage.introduced_gap": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.directory_cycle": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.documentation.document_not_updated": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.documentation.max_bindings_per_document": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.documentation.max_document_lines": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.documentation.missing_binding": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.documentation.missing_document": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.documentation.stale_binding": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.duplication.callable_body": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "type": "boolean"
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "items": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "pattern": "^(?!.*[\\\\\\[\\]{}:\\u0000])(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!/)(?!.*(?:^|/)(?!\\*\\*(?:/|$))[^/]*\\*\\*)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.duplication.identical_file": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "type": "boolean"
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "items": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "pattern": "^(?!.*[\\\\\\[\\]{}:\\u0000])(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!/)(?!.*(?:^|/)(?!\\*\\*(?:/|$))[^/]*\\*\\*)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.duplication.token_region": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "type": "boolean"
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "items": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "pattern": "^(?!.*[\\\\\\[\\]{}:\\u0000])(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!/)(?!.*(?:^|/)(?!\\*\\*(?:/|$))[^/]*\\*\\*)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.interface.dependency_targets": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.interface.directory_files": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.interface.edge_selectors": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.interface.growing_file_lines": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.interface.important_dependency_targets": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.interface.important_file_lines": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.interface.module_exports": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.interface.reachable_dependents": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.interface.shape_members": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.runtime_cycle": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                },
+                "sense.structural_cycle": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "items": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      },
+                      "maxItems": 256,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "excludeTests": {
+                      "const": false
+                    },
+                    "severity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error"
+                      ]
+                    },
+                    "testPatterns": {
+                      "const": []
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            "sense": {
+              "additionalProperties": false,
+              "properties": {
+                "blockDirectoryCycles": {
+                  "type": "boolean"
+                },
+                "blockStructuralCycles": {
+                  "type": "boolean"
+                },
+                "importantFanIn": {
+                  "maximum": 10000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "importantMaxDependencyTargets": {
+                  "maximum": 200000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "importantMaxFileLines": {
+                  "maximum": 4194304,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxDependencyTargets": {
+                  "maximum": 200000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxDirectoryFiles": {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxEdgeSelectors": {
+                  "maximum": 4096,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxGrowingFileLines": {
+                  "maximum": 4194304,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxModuleExports": {
+                  "maximum": 4096,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxReachableDependents": {
+                  "oneOf": [
+                    {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "maximum": {
+                          "maximum": 10000,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "minimum": {
+                          "maximum": 10000,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "percent": {
+                          "maximum": 100,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                },
+                "maxShapeMembers": {
+                  "maximum": 4096,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "minimumIdenticalBytes": {
+                  "maximum": 4194304,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "reachableDependentsOverrides": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "maxReachableDependents": {
+                        "oneOf": [
+                          {
+                            "maximum": 10000,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "maximum": {
+                                "maximum": 10000,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "minimum": {
+                                "maximum": 10000,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "percent": {
+                                "maximum": 100,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "path": {
+                        "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "maxReachableDependents"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 256,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "targets": {
+              "additionalProperties": false,
+              "properties": {
+                "exclude": {
+                  "items": {
+                    "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                    "maxLength": 4096,
+                    "minLength": 1,
+                    "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                    "type": "string"
+                  },
+                  "maxItems": 256,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "overrides": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "paths": {
+                        "items": {
+                          "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                          "maxLength": 4096,
+                          "minLength": 1,
+                          "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                          "type": "string"
+                        },
+                        "maxItems": 256,
+                        "minItems": 1,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "verify": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "maxCyclomaticComplexity": {
+                            "maximum": 4194304,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "maxFileLines": {
+                            "maximum": 4194304,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "maxFunctionLines": {
+                            "maximum": 4194304,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "maxLineBytes": {
+                            "maximum": 1048576,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "maxNesting": {
+                            "maximum": 256,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "maxParameters": {
+                            "maximum": 4096,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 256,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "verify": {
+              "additionalProperties": false,
+              "properties": {
+                "maxCyclomaticComplexity": {
+                  "maximum": 4194304,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxFileLines": {
+                  "maximum": 4194304,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxFunctionLines": {
+                  "maximum": 4194304,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxLineBytes": {
+                  "maximum": 1048576,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxNesting": {
+                  "maximum": 256,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxParameters": {
+                  "maximum": 4096,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "stop": {
+          "additionalProperties": false,
+          "properties": {
+            "checks": {
+              "default": [
+                "verify",
+                "sense"
+              ],
+              "items": {
+                "enum": [
+                  "verify",
+                  "sense"
+                ]
+              },
+              "maxItems": 2,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "coverage": {
+              "additionalProperties": false,
+              "properties": {
+                "allowNodeBuiltins": {
+                  "type": "boolean"
+                },
+                "allowPartial": {
+                  "type": "boolean"
+                },
+                "blockIntroducedGaps": {
+                  "type": "boolean"
+                }
+              },
+              "type": "object"
+            },
+            "enabled": {
+              "default": true,
+              "type": "boolean"
             },
             "headroom": {
               "additionalProperties": false,

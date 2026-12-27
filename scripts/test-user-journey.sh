@@ -247,7 +247,7 @@ grep -F 'opcore agent-gate' "$codex_root/hooks.json" >/dev/null
 grep -F 'hooks yes' "$codex_root/opcore/install.receipt" >/dev/null
 
 mkdir -p "$project/src"
-git -C "$project" init -q
+git -C "$project" init -q --template=
 git -C "$project" config user.name Test
 git -C "$project" config user.email test@example.com
 printf '%s\n' \
@@ -292,11 +292,12 @@ fi
 grep -F 'baseline coverage remains partial' "$fixture/partial-output" >/dev/null
 "$installed" sense --repo "$project" --allow-partial >/dev/null
 
+printf '%s\n' '{"schemaVersion":1,"workflows":{"post-edit":{"checks":["verify","sense"]}}}' > "$project/.opcore.json"
 printf '%s\n' \
   'syntax = "proto3";' \
   'message Greeting { string text = 1; string language = 2; }' \
   > "$project/src/greeting.proto"
-if ! printf '{"hook_event_name":"PostToolUse","cwd":"%s"}\n' "$project" | \
+if ! printf '{"hook_event_name":"PostToolUse","cwd":"%s","tool_name":"Edit","tool_input":{"path":"src/greeting.proto"}}\n' "$project" | \
   "$installed" agent-gate >"$fixture/hook-partial-stdout" \
     2>"$fixture/hook-partial-stderr"; then
   printf 'user journey: partial Sense hook result unexpectedly blocked\n' >&2
@@ -323,7 +324,7 @@ git -C "$project" commit -qm graph-baseline
 printf '%s\n' \
   "import { a } from './a';" \
   'export const b = a + 1;' > "$project/src/b.ts"
-if printf '{"hook_event_name":"PostToolUse","cwd":"%s"}\n' "$project" | \
+if printf '{"hook_event_name":"PostToolUse","cwd":"%s","tool_name":"Edit","tool_input":{"path":"src/b.ts"}}\n' "$project" | \
   "$installed" agent-gate >"$fixture/hook-sense-stdout" \
     2>"$fixture/hook-sense-stderr"; then
   printf 'user journey: confirmed Sense finding unexpectedly passed the hook\n' >&2
@@ -332,10 +333,21 @@ fi
 test ! -s "$fixture/hook-sense-stdout"
 grep -F 'sense.runtime_cycle' "$fixture/hook-sense-stderr" >/dev/null
 grep -F 'Project Sense coverage is partial' "$fixture/hook-sense-stderr" >/dev/null
+printf '{"hook_event_name":"Stop","cwd":"%s"}\n' "$project" | \
+  "$installed" agent-stop > "$fixture/stop.json"
+python3 - "$fixture/stop.json" <<'PY_STOP'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as source:
+    result = json.load(source)
+assert result["decision"] == "block"
+assert "sense.runtime_cycle" in result["reason"]
+assert "opcore run stop" in result["reason"]
+PY_STOP
+
 git -C "$project" reset --hard -q HEAD
 
 mkdir -p "$rust_project/src"
-git -C "$rust_project" init -q
+git -C "$rust_project" init -q --template=
 git -C "$rust_project" config user.name Test
 git -C "$rust_project" config user.email test@example.com
 printf '%s\n' \
