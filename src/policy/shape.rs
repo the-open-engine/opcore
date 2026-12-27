@@ -27,7 +27,11 @@ pub(super) fn validate(value: &Value) -> Result<()> {
     }
     let mut post_edit = workflow.clone();
     post_edit["enabled"] = json!(true);
-    defaults["workflows"] = json!({"post-edit":post_edit,"pre-commit":workflow,"ci":workflow});
+    post_edit["checks"] = json!(["verify"]);
+    let stop = post_edit.clone();
+    post_edit["matchReadCalls"] = json!(false);
+    defaults["workflows"] =
+        json!({"post-edit":post_edit,"stop":stop,"pre-commit":workflow,"ci":workflow});
     validate_value(value, &defaults, "")
 }
 

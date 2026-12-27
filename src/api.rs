@@ -66,7 +66,7 @@ pub use crate::{
             RunArgs, run as run_workflow, run_with_comparison as run_workflow_with_comparison,
         },
     },
-    hooks::{Agent, ConfigureHookArgs, agent_gate, configure},
+    hooks::{Agent, ConfigureHookArgs, agent_gate, agent_stop, configure},
     policy::Workflow,
     protocol::{
         asp::ProviderProfile,

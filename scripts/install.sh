@@ -24,7 +24,7 @@ usage() {
     "Usage: install.sh [--agent codex|claude] [--bin-dir DIR] [--binary FILE] [--hooks|--no-hooks] [--force]" \
     "       install.sh --uninstall [--agent codex|claude] [--bin-dir DIR] [--binary FILE]" \
     "Uses a verified bundled binary when present, otherwise builds this checkout." \
-    "The Verify and Project Sense post-write hook is installed by default."
+    "The edit-only Verify and pre-handoff Stop hooks are installed by default."
 }
 
 require_value() {
@@ -1153,11 +1153,11 @@ enroll_agent() (
   mv -f -- "$temporary_path" "$install_receipt_path"
   temporary_path=
   if [[ "$agent" == codex ]]; then
-    printf 'configured the Codex PostToolUse hook in %s\n' "$hook_config_path"
-    printf 'restart Codex, open /hooks, review this command, and trust it before expecting it to run\n'
+    printf 'configured the Codex PostToolUse and Stop hooks in %s\n' "$hook_config_path"
+    printf 'restart Codex, open /hooks, review these commands, and trust them before expecting it to run\n'
   else
-    printf 'configured the Claude PostToolUse Verify and Project Sense hook in %s\n' "$hook_config_path"
-    printf 'open /hooks to inspect this user-settings hook; it is already active in trusted workspaces\n'
+    printf 'configured the Claude PostToolUse and Stop hooks in %s\n' "$hook_config_path"
+    printf 'open /hooks to inspect these user-settings hooks; they are already active in trusted workspaces\n'
   fi
 )
 

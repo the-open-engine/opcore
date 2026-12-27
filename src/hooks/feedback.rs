@@ -14,30 +14,102 @@ const MAX_HOOK_FEEDBACK_ITEMS: usize = 8;
 const MAX_DUPLICATE_OCCURRENCES: usize = 4;
 
 const WORKTREE_VERDICT_FEEDBACK: &str = concat!(
-    "Opcore checks all selected uncommitted worktree changes against HEAD, not only the call ",
-    "that triggered this hook. The triggering PostToolUse call already executed; Codex may ",
-    "replace its result with this feedback. Matched calls will keep receiving the same feedback ",
-    "while this intervention remains unresolved. Committing changes only changes the comparison ",
-    "baseline; it does not resolve the reported issues."
+    "Opcore checks the selected files against HEAD; opt-in Sense checks the worktree. ",
+    "The triggering PostToolUse call already executed; Codex may replace its result with this feedback. ",
+    "Committing changes only changes the comparison baseline; it does not resolve the reported issues."
 );
-const SENSE_PARTIAL_HINT: &str =
-    "Project Sense coverage is partial. Run `opcore run post-edit --repo . --json` for details.";
-const SENSE_COMPLETE_COVERAGE_REQUIRED: &str = "Post-edit requires complete Project Sense coverage. Run `opcore run post-edit --repo . --json` to review the gaps and coverage settings.";
-const SENSE_INCOMPLETE_FEEDBACK: &str = "Opcore Project Sense could not complete. Run `opcore run post-edit --repo . --json` for full evidence.";
-const FULL_EVIDENCE_FOOTER: &str = "Run `opcore run post-edit --repo . --json` for full evidence.";
+#[derive(Clone, Copy)]
+pub(crate) struct FeedbackContext {
+    verdict: &'static str,
+    partial: &'static str,
+    complete_required: &'static str,
+    incomplete: &'static str,
+    evidence: &'static str,
+    details: &'static str,
+}
+
+pub(crate) const POST_EDIT: FeedbackContext = FeedbackContext {
+    verdict: WORKTREE_VERDICT_FEEDBACK,
+    partial: "Project Sense coverage is partial. Run `opcore run post-edit --repo . --json` for details.",
+    complete_required: "Post-edit requires complete Project Sense coverage. Run `opcore run post-edit --repo . --json` to review the gaps and coverage settings.",
+    incomplete: "Opcore Project Sense could not complete. Run `opcore run post-edit --repo . --json` for full evidence.",
+    evidence: "Run `opcore run post-edit --repo . --json` for full evidence.",
+    details: "Run `opcore run post-edit --repo . --json` for details.",
+};
+
+pub(crate) const STOP: FeedbackContext = FeedbackContext {
+    verdict: "Stop checks the full worktree before handoff.",
+    partial: "Project Sense coverage is partial. Run `opcore run stop --repo . --json` for details.",
+    complete_required: "Stop requires complete Project Sense coverage. Run `opcore run stop --repo . --json` to review the gaps and coverage settings.",
+    incomplete: "Opcore Project Sense could not complete. Run `opcore run stop --repo . --json` for full evidence.",
+    evidence: "Run `opcore run stop --repo . --json` for full evidence.",
+    details: "Run `opcore run stop --repo . --json` for details.",
+};
 
 pub(crate) struct GateOutcome {
     pub(crate) blocking: bool,
     pub(crate) messages: Vec<String>,
 }
 
+pub(crate) fn build_selected_outcome(
+    verify: Option<&Assessment>,
+    sense: Option<&SenseReport>,
+    sense_requires_intervention: bool,
+    context: FeedbackContext,
+) -> GateOutcome {
+    match (verify, sense) {
+        (Some(verify), Some(sense)) => {
+            build_gate_outcome(verify, sense, sense_requires_intervention, context)
+        }
+        (Some(verify), None) => {
+            let blocking = !matches!(
+                verify.status,
+                AssessmentStatus::Clean
+                    | AssessmentStatus::NotChecked
+                    | AssessmentStatus::Unsupported
+            );
+            let mut messages = verify_coverage_warning(verify, context)
+                .into_iter()
+                .collect::<Vec<_>>();
+            if blocking {
+                messages.push(verify_only_feedback(verify, context));
+            }
+            GateOutcome { blocking, messages }
+        }
+        (None, Some(sense)) => {
+            let findings = sense_finding_count(sense);
+            let blocking = findings > 0
+                || sense.status == SenseStatus::Incomplete
+                || sense_requires_intervention;
+            let mut messages = Vec::new();
+            if blocking {
+                append_sense_only_messages(
+                    &mut messages,
+                    sense,
+                    findings,
+                    sense_requires_intervention,
+                    context,
+                );
+            } else if sense.status == SenseStatus::Partial {
+                messages.push(context.partial.into());
+            }
+            GateOutcome { blocking, messages }
+        }
+        (None, None) => GateOutcome {
+            blocking: false,
+            messages: Vec::new(),
+        },
+    }
+}
+
 pub(crate) fn build_gate_outcome(
     verify: &Assessment,
     sense: &SenseReport,
     sense_requires_intervention: bool,
+    context: FeedbackContext,
 ) -> GateOutcome {
     let mut messages = Vec::new();
-    if let Some(warning) = verify_coverage_warning(verify) {
+    if let Some(warning) = verify_coverage_warning(verify, context) {
         messages.push(warning);
     }
     let verify_blocks = !matches!(
@@ -50,7 +122,7 @@ pub(crate) fn build_gate_outcome(
 
     if !verify_blocks && !sense_blocks {
         if sense.status == SenseStatus::Partial {
-            messages.push(SENSE_PARTIAL_HINT.into());
+            messages.push(context.partial.into());
         }
         return GateOutcome {
             blocking: false,
@@ -58,13 +130,14 @@ pub(crate) fn build_gate_outcome(
         };
     }
     if verify_blocks && !sense_blocks {
-        messages.push(verify_only_feedback(verify));
+        messages.push(verify_only_feedback(verify, context));
     } else if !verify_blocks {
         append_sense_only_messages(
             &mut messages,
             sense,
             sense_findings,
             sense_requires_intervention,
+            context,
         );
     } else {
         messages.push(combined_feedback(
@@ -72,6 +145,7 @@ pub(crate) fn build_gate_outcome(
             sense,
             sense_findings,
             sense_requires_intervention,
+            context,
         ));
     }
     GateOutcome {
@@ -93,7 +167,7 @@ pub(crate) fn truncate_feedback(mut feedback: String) -> String {
     feedback
 }
 
-fn verify_coverage_warning(assessment: &Assessment) -> Option<String> {
+fn verify_coverage_warning(assessment: &Assessment, context: FeedbackContext) -> Option<String> {
     let unsupported = assessment
         .coverage
         .gaps
@@ -105,12 +179,13 @@ fn verify_coverage_warning(assessment: &Assessment) -> Option<String> {
         format!(
             concat!(
                 "Opcore Verify coverage warning: {}/{} files covered; {} unsupported source {}. ",
-                "Run `opcore run post-edit --repo . --json` for details."
+                "{}"
             ),
             assessment.coverage.files_covered,
             assessment.coverage.files_considered,
             unsupported,
             noun,
+            context.details,
         )
     })
 }
@@ -131,31 +206,36 @@ fn append_sense_only_messages(
     sense: &SenseReport,
     sense_findings: usize,
     sense_requires_intervention: bool,
+    context: FeedbackContext,
 ) {
     if sense_findings > 0 {
-        messages.push(sense_findings_feedback(sense, sense_findings));
+        messages.push(sense_findings_feedback(sense, sense_findings, context));
     } else if sense.status == SenseStatus::Partial && sense_requires_intervention {
-        messages.push(SENSE_COMPLETE_COVERAGE_REQUIRED.into());
+        messages.push(context.complete_required.into());
     }
     if sense.status == SenseStatus::Incomplete {
-        messages.push(SENSE_INCOMPLETE_FEEDBACK.into());
+        messages.push(context.incomplete.into());
     }
 }
 
-fn verify_only_feedback(assessment: &Assessment) -> String {
+fn verify_only_feedback(assessment: &Assessment, context: FeedbackContext) -> String {
     let mut feedback = verify_header(assessment);
-    append_worktree_verdict_feedback(&mut feedback);
+    append_worktree_verdict_feedback(&mut feedback, context);
     append_verify_body(&mut feedback, assessment);
-    let _ = write!(feedback, "\n{FULL_EVIDENCE_FOOTER}");
+    let _ = write!(feedback, "\n{}", context.evidence);
     truncate_feedback(feedback)
 }
 
-fn sense_findings_feedback(report: &SenseReport, findings: usize) -> String {
+fn sense_findings_feedback(
+    report: &SenseReport,
+    findings: usize,
+    context: FeedbackContext,
+) -> String {
     let mut feedback =
         format!("Opcore Project Sense requires intervention: {findings} finding(s).");
-    append_worktree_verdict_feedback(&mut feedback);
+    append_worktree_verdict_feedback(&mut feedback, context);
     append_sense_body(&mut feedback, report, findings);
-    append_sense_footer(&mut feedback, report);
+    append_sense_footer(&mut feedback, report, context);
     truncate_feedback(feedback)
 }
 
@@ -164,9 +244,10 @@ fn combined_feedback(
     sense: &SenseReport,
     sense_findings: usize,
     sense_requires_intervention: bool,
+    context: FeedbackContext,
 ) -> String {
     let mut feedback = verify_header(verify);
-    append_worktree_verdict_feedback(&mut feedback);
+    append_worktree_verdict_feedback(&mut feedback, context);
     append_verify_body(&mut feedback, verify);
 
     let mut printed_coverage_command = false;
@@ -177,14 +258,14 @@ fn combined_feedback(
         );
         append_sense_body(&mut feedback, sense, sense_findings);
     } else if sense.status == SenseStatus::Partial && sense_requires_intervention {
-        let _ = write!(feedback, "\n{SENSE_COMPLETE_COVERAGE_REQUIRED}");
+        let _ = write!(feedback, "\n{}", context.complete_required);
         printed_coverage_command = true;
     }
     if sense.status == SenseStatus::Incomplete {
         feedback.push_str("\nOpcore Project Sense could not complete.");
     }
     if !printed_coverage_command {
-        append_sense_footer(&mut feedback, sense);
+        append_sense_footer(&mut feedback, sense, context);
     }
     truncate_feedback(feedback)
 }
@@ -269,11 +350,11 @@ fn append_sense_body(feedback: &mut String, report: &SenseReport, findings: usiz
     }
 }
 
-fn append_sense_footer(feedback: &mut String, report: &SenseReport) {
+fn append_sense_footer(feedback: &mut String, report: &SenseReport, context: FeedbackContext) {
     if report.status == SenseStatus::Partial {
-        let _ = write!(feedback, "\n{SENSE_PARTIAL_HINT}");
+        let _ = write!(feedback, "\n{}", context.partial);
     } else {
-        let _ = write!(feedback, "\n{FULL_EVIDENCE_FOOTER}");
+        let _ = write!(feedback, "\n{}", context.evidence);
     }
 }
 
@@ -397,6 +478,6 @@ fn append_documentation_feedback(
     report.documentation_requirements.len().min(limit)
 }
 
-fn append_worktree_verdict_feedback(feedback: &mut String) {
-    let _ = write!(feedback, "\n{WORKTREE_VERDICT_FEEDBACK}");
+fn append_worktree_verdict_feedback(feedback: &mut String, context: FeedbackContext) {
+    let _ = write!(feedback, "\n{}", context.verdict);
 }

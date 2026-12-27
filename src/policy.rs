@@ -46,8 +46,10 @@ pub const MAX_POLICY_BYTES: usize = 256 * 1024;
 #[serde(rename_all = "kebab-case")]
 /// A built-in check workflow with repository-defined settings.
 pub enum Workflow {
-    /// Fast Verify and Sense against the current worktree.
+    /// Fast Verify against worktree changes, with optional Sense.
     PostEdit,
+    /// Full worktree pre-handoff checks using pre-commit settings plus stop overrides.
+    Stop,
     /// Staged Verify and selected native checks, plus introduced Sense; defaults to all findings.
     PreCommit,
     /// Immutable-commit Verify and native checks, plus Sense against a base; defaults to all findings.
@@ -60,6 +62,7 @@ impl Workflow {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::PostEdit => "post-edit",
+            Self::Stop => "stop",
             Self::PreCommit => "pre-commit",
             Self::Ci => "ci",
         }
@@ -188,15 +191,19 @@ impl Policy {
     }
 
     pub fn resolve(&self, workflow: Option<Workflow>) -> Result<Self> {
-        let mut resolved = self.clone();
+        let mut resolved = if workflow == Some(Workflow::Stop) {
+            self.resolve(Some(Workflow::PreCommit))?
+        } else {
+            self.clone()
+        };
         if let Some(workflow) = workflow {
             let settings = self.workflows.selected(workflow);
             settings.verify.apply(&mut resolved.verify);
             settings.headroom.apply(&mut resolved.headroom);
+            let inherited_reachable_limit = resolved.sense.max_reachable_dependents;
             settings.sense.apply(&mut resolved.sense);
             if let Some(limit) = settings.sense.max_reachable_dependents {
-                resolved.sense.max_reachable_dependents =
-                    self.sense.max_reachable_dependents.merge(limit);
+                resolved.sense.max_reachable_dependents = inherited_reachable_limit.merge(limit);
             }
             resolved.rules.apply(&settings.rules);
             settings.targets.apply(&mut resolved.targets);
@@ -205,18 +212,9 @@ impl Policy {
             if let Some(native) = &settings.native {
                 resolved.native.clone_from(native);
             }
+            settings.validate_hook_controls(workflow)?;
             if workflow == Workflow::PostEdit {
-                ensure!(
-                    settings.native.as_ref().is_none_or(Vec::is_empty),
-                    "workflows.post-edit.native must be empty: automatic hooks use Fast Verify and Sense"
-                );
                 resolved.native.clear();
-            } else {
-                ensure!(
-                    settings.enabled.is_none(),
-                    "workflows.{}.enabled is supported only for post-edit",
-                    workflow.as_str()
-                );
             }
         }
         resolved.sense.max_reachable_dependents =
@@ -231,7 +229,12 @@ impl Policy {
 
     fn validate(&self) -> Result<()> {
         self.validate_effective()?;
-        for workflow in [Workflow::PostEdit, Workflow::PreCommit, Workflow::Ci] {
+        for workflow in [
+            Workflow::PostEdit,
+            Workflow::Stop,
+            Workflow::PreCommit,
+            Workflow::Ci,
+        ] {
             self.resolve(Some(workflow))
                 .with_context(|| format!("workflows.{}", workflow.as_str()))?;
         }
@@ -381,6 +384,8 @@ pub struct PolicySnapshot {
     pub digest: String,
     pub workflow: Option<Workflow>,
     pub workflow_enabled: bool,
+    pub workflow_checks: Vec<WorkflowCheck>,
+    pub match_read_calls: bool,
     pub view: ConfigView,
     pub origins: BTreeMap<String, String>,
     root: PathBuf,
@@ -397,8 +402,12 @@ impl PolicySnapshot {
             "effective": self.policy,
             "origins": self.origins,
         });
-        if self.workflow == Some(Workflow::PostEdit) {
+        if matches!(self.workflow, Some(Workflow::PostEdit | Workflow::Stop)) {
             report["enabled"] = json!(self.workflow_enabled);
+            report["checks"] = json!(self.workflow_checks);
+            if self.workflow == Some(Workflow::PostEdit) {
+                report["matchReadCalls"] = json!(self.match_read_calls);
+            }
         }
         report
     }
@@ -451,10 +460,34 @@ impl PolicySnapshot {
         if workflow == Some(Workflow::PostEdit) {
             apply_post_edit_coverage_default(&mut configuration, bytes.as_deref())?;
         }
-        let workflow_enabled =
-            workflow != Some(Workflow::PostEdit) || configuration.workflows.post_edit_enabled();
+        let settings = workflow.map(|workflow| configuration.workflows.selected(workflow));
+        let workflow_enabled = settings
+            .and_then(|settings| settings.enabled)
+            .unwrap_or(true);
+        let workflow_checks = settings
+            .and_then(|settings| settings.checks.clone())
+            .unwrap_or_else(|| {
+                if workflow == Some(Workflow::PostEdit) {
+                    vec![WorkflowCheck::Verify]
+                } else {
+                    vec![WorkflowCheck::Verify, WorkflowCheck::Sense]
+                }
+            });
+        let match_read_calls = settings
+            .and_then(|settings| settings.match_read_calls)
+            .unwrap_or(false);
         let policy = configuration.resolve(workflow)?;
-        let digest = configuration_digest(&policy, workflow_enabled)?;
+        let mut digest = configuration_digest(&policy, workflow_enabled)?;
+        if matches!(workflow, Some(Workflow::PostEdit | Workflow::Stop)) {
+            digest = format!(
+                "sha256:{}",
+                hex::encode(Sha256::digest(serde_json::to_vec(&(
+                    digest,
+                    &workflow_checks,
+                    match_read_calls
+                ))?))
+            );
+        }
         let origins = configuration_origins(&policy, bytes.as_deref(), workflow)?;
         Ok(Self {
             policy,
@@ -462,6 +495,8 @@ impl PolicySnapshot {
             digest,
             workflow,
             workflow_enabled,
+            workflow_checks,
+            match_read_calls,
             view,
             origins,
             root: root.to_path_buf(),
@@ -544,6 +579,11 @@ fn configuration_origins(
     if let Some(bytes) = bytes {
         let raw = parse_unique_json(bytes)?;
         mark_origins(&raw, "", "repository", &mut origins);
+        if workflow == Some(Workflow::Stop)
+            && let Some(settings) = raw.pointer("/workflows/pre-commit")
+        {
+            mark_origins(settings, "", "workflow:pre-commit", &mut origins);
+        }
         if let Some(workflow) = workflow
             && let Some(settings) = raw
                 .get("workflows")

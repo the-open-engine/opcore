@@ -1,4 +1,4 @@
-//! Opt-in, owned agent-hook wiring and the post-write gate adapter.
+//! Opt-in, owned agent-hook wiring and the edit and pre-handoff adapters.
 
 use std::{
     fs::{self, File, OpenOptions},
@@ -12,12 +12,7 @@ use clap::{Args, ValueEnum};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::{
-    commands::workflows::{self, RunArgs, WorkflowOutcome},
-    json::parse_unique_json,
-    policy::Workflow,
-    source::{SourceError, git::GitRepository},
-};
+use crate::json::parse_unique_json;
 
 mod diagnostics;
 mod feedback;
@@ -27,7 +22,7 @@ pub(crate) use diagnostics::diagnose;
 
 const MAX_HOOK_INPUT_BYTES: usize = 64 * 1024;
 const MAX_AGENT_CONFIG_BYTES: usize = 1024 * 1024;
-const RECEIPT_SCHEMA: &str = "opcore.hook-install.v1";
+const RECEIPT_SCHEMA: &str = "opcore.hook-install.v2";
 const COMMAND_MARKER: &str = "opcore agent-gate";
 
 /// Agent whose global hook configuration is managed by the installer.
@@ -40,16 +35,7 @@ pub enum Agent {
     Claude,
 }
 
-impl Agent {
-    const fn matcher(self) -> &'static str {
-        match self {
-            Self::Codex => "apply_patch|Edit|Write|Bash|mcp__.*",
-            Self::Claude => "Edit|MultiEdit|Write|Bash|mcp__.*",
-        }
-    }
-}
-
-/// Installer arguments for one receipt-owned global post-tool hook.
+/// Installer arguments for receipt-owned global edit and Stop hooks.
 #[derive(Clone, Debug, Args)]
 pub struct ConfigureHookArgs {
     /// Agent whose configuration receives the hook.
@@ -72,76 +58,27 @@ pub struct ConfigureHookArgs {
     pub check: bool,
 }
 
-/// Returns true when the hook process must exit with the conventional blocking code 2.
-pub async fn agent_gate() -> bool {
-    let repo = hook_repository();
-    let repository = match GitRepository::discover(&repo) {
-        Ok(repository) => repository,
-        Err(SourceError::NotRepository) => return false,
-        Err(error) => {
-            eprintln!(
-                "{}",
-                feedback::truncate_feedback(format!(
-                    "Opcore could not discover the Git worktree: {error}. {}",
-                    "Run `opcore doctor --repo .` to diagnose setup."
-                ))
-            );
-            return true;
-        }
-    };
-    let args = RunArgs {
-        workflow: Workflow::PostEdit,
-        repo,
-        base: None,
-        tree: None,
-        json: false,
-        allow_unsandboxed_native: false,
-    };
-    let result = match workflows::evaluate(&args, &repository).await {
-        Ok(result) => result,
-        Err(error) => {
-            let message = format!(
-                concat!(
-                    "Opcore post-edit checks could not complete: {:#}. ",
-                    "Run `opcore run post-edit --repo . --json` for full evidence."
-                ),
-                error,
-            );
-            eprintln!("{}", feedback::truncate_feedback(message));
-            return true;
-        }
-    };
-    let WorkflowOutcome::Evaluated(evaluated) = &result.outcome else {
-        return false;
-    };
-    let outcome = feedback::build_gate_outcome(
-        &evaluated.verify,
-        &evaluated.sense,
-        result.sense_requires_intervention(),
-    );
-    for message in outcome.messages {
-        eprintln!("{message}");
-    }
-    outcome.blocking
-}
+mod gate;
+pub use gate::{agent_gate, agent_stop};
 
-fn hook_repository() -> PathBuf {
+pub(crate) fn read_payload() -> Result<Option<Value>> {
     let mut bytes = Vec::new();
-    if std::io::stdin()
+    std::io::stdin()
         .take((MAX_HOOK_INPUT_BYTES + 1) as u64)
-        .read_to_end(&mut bytes)
-        .is_err()
-        || bytes.len() > MAX_HOOK_INPUT_BYTES
-    {
-        return PathBuf::from(".");
+        .read_to_end(&mut bytes)?;
+    ensure!(
+        bytes.len() <= MAX_HOOK_INPUT_BYTES,
+        "hook input exceeds byte bound"
+    );
+    if bytes.is_empty() {
+        return Ok(None);
     }
-    parse_unique_json(&bytes)
-        .ok()
-        .and_then(|value| value.get("cwd")?.as_str().map(PathBuf::from))
-        .unwrap_or_else(|| PathBuf::from("."))
+    let payload = parse_unique_json(&bytes)?;
+    ensure!(payload.is_object(), "hook payload must be an object");
+    Ok(Some(payload))
 }
 
-/// Adds or removes the single installer-owned hook entry.
+/// Adds or removes the installer-owned `PostToolUse` and Stop entries.
 ///
 /// # Errors
 ///
@@ -167,8 +104,7 @@ fn preflight(args: &ConfigureHookArgs) -> Result<()> {
     let (mut config, exists) = read_config(&args.config)?;
     let receipt = read_receipt(&args.receipt)?;
     let (_, owned) = prior_install_state(receipt.as_ref(), args, exists)?;
-    remove_owned_hooks(&mut config, &owned);
-    add_hook(&mut config, &installed_hook(args)?)
+    replace_hooks(&mut config, &owned, &installed_hooks(args)?)
 }
 
 fn install(args: &ConfigureHookArgs) -> Result<()> {
@@ -182,13 +118,12 @@ fn install(args: &ConfigureHookArgs) -> Result<()> {
     let prior = read_receipt(&args.receipt)?;
     let (config_existed, prior_entries) =
         prior_install_state(prior.as_ref(), args, currently_exists)?;
-    let installed_entry = installed_hook(args)?;
-    let journal_entries = journal_entries(&prior_entries, &installed_entry);
+    let installed_entries = installed_hooks(args)?;
+    let journal_entries = journal_entries(&prior_entries, &installed_entries)?;
     write_receipt(&args.receipt, args, config_existed, journal_entries)?;
-    remove_owned_hooks(&mut config, &prior_entries);
-    add_hook(&mut config, &installed_entry)?;
+    replace_hooks(&mut config, &prior_entries, &installed_entries)?;
     publish_config_if_current(args, &original, &config, "installation")?;
-    write_receipt(&args.receipt, args, config_existed, vec![installed_entry])
+    write_receipt(&args.receipt, args, config_existed, installed_entries)
 }
 
 fn uninstall(args: &ConfigureHookArgs) -> Result<()> {
@@ -216,12 +151,18 @@ fn prior_install_state(
     Ok((receipt.config_existed, receipt_entries(receipt, args)?))
 }
 
-fn journal_entries(prior: &[OwnedHook], installed: &OwnedHook) -> Vec<OwnedHook> {
+fn journal_entries(prior: &[OwnedHook], installed: &[OwnedHook]) -> Result<Vec<OwnedHook>> {
     let mut entries = prior.to_vec();
-    if !entries.contains(installed) {
-        entries.push(installed.clone());
+    for entry in installed {
+        if !entries.contains(entry) {
+            entries.push(entry.clone());
+        }
     }
-    entries
+    ensure!(
+        entries.len() <= 4,
+        "finish the pending hook installation before changing its binary or entries"
+    );
+    Ok(entries)
 }
 
 fn publish_config_if_current(
@@ -267,7 +208,10 @@ fn read_receipt(path: &Path) -> Result<Option<HookReceipt>> {
 
 fn validate_receipt(receipt: &HookReceipt, args: &ConfigureHookArgs) -> Result<()> {
     ensure!(
-        receipt.schema == RECEIPT_SCHEMA,
+        matches!(
+            receipt.schema.as_str(),
+            RECEIPT_SCHEMA | "opcore.hook-install.v1"
+        ),
         "unsupported hook receipt schema"
     );
     ensure!(
@@ -295,12 +239,28 @@ struct HookReceipt {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct OwnedHook {
+    #[serde(default = "post_tool_event")]
+    event: String,
     matcher: String,
     entry: Value,
 }
 
-fn installed_hook(args: &ConfigureHookArgs) -> Result<OwnedHook> {
-    hook_with_status(args, "Running Opcore Verify and Project Sense")
+fn post_tool_event() -> String {
+    "PostToolUse".into()
+}
+
+fn installed_hooks(args: &ConfigureHookArgs) -> Result<Vec<OwnedHook>> {
+    let mut edit = hook_with_status(args, "Running Opcore edit checks")?;
+    // Match all host tools so repository matchReadCalls changes need no global reinstall.
+    // The event adapter admits only known edits with exact paths by default.
+    edit.matcher = ".*".into();
+    let stop = OwnedHook {
+        event: "Stop".into(),
+        matcher: String::new(),
+        entry: json!({"type":"command", "command":format!("{} agent-stop # opcore agent-stop", shell_quote(args.binary.to_str().context("binary path is not valid UTF-8")?)),
+            "timeout":120, "statusMessage":"Running Opcore pre-handoff checks"}),
+    };
+    Ok(vec![edit, stop])
 }
 
 fn legacy_installed_hook(args: &ConfigureHookArgs) -> Result<OwnedHook> {
@@ -315,7 +275,12 @@ fn legacy_installed_hook(args: &ConfigureHookArgs) -> Result<OwnedHook> {
 
 fn hook_with_status(args: &ConfigureHookArgs, status_message: &str) -> Result<OwnedHook> {
     Ok(OwnedHook {
-        matcher: args.agent.matcher().into(),
+        event: post_tool_event(),
+        matcher: match args.agent {
+            Agent::Codex => "apply_patch|Edit|Write|Bash|mcp__.*",
+            Agent::Claude => "Edit|MultiEdit|Write|Bash|mcp__.*",
+        }
+        .into(),
         entry: json!({
             "type": "command",
             "command": hook_command(&args.binary)?,
@@ -326,14 +291,19 @@ fn hook_with_status(args: &ConfigureHookArgs, status_message: &str) -> Result<Ow
 }
 
 fn receipt_entries(receipt: &HookReceipt, args: &ConfigureHookArgs) -> Result<Vec<OwnedHook>> {
+    ensure!(
+        receipt.schema == "opcore.hook-install.v1" || !receipt.owned_entries.is_empty(),
+        "hook receipt is missing its owned entries"
+    );
     let entries = if receipt.owned_entries.is_empty() {
         vec![legacy_installed_hook(args)?]
     } else {
         receipt.owned_entries.clone()
     };
-    ensure!(entries.len() <= 2, "hook receipt owns too many entries");
+    ensure!(entries.len() <= 4, "hook receipt owns too many entries");
     ensure!(
-        entries.iter().all(|owned| owned.entry.is_object()),
+        entries.iter().all(|owned| owned.entry.is_object()
+            && matches!(owned.event.as_str(), "PostToolUse" | "Stop")),
         "hook receipt entry must be an object"
     );
     Ok(entries)
@@ -437,12 +407,20 @@ fn read_optional_bytes(path: &Path) -> Result<Option<Vec<u8>>> {
     Ok(Some(bytes))
 }
 
+fn replace_hooks(config: &mut Value, prior: &[OwnedHook], installed: &[OwnedHook]) -> Result<()> {
+    remove_owned_hooks(config, prior);
+    for entry in installed {
+        add_hook(config, entry)?;
+    }
+    Ok(())
+}
+
 fn add_hook(config: &mut Value, owned: &OwnedHook) -> Result<()> {
     let root = config
         .as_object_mut()
         .context("agent config is not an object")?;
     let hooks = object_entry(root, "hooks")?;
-    let groups = array_entry(hooks, "PostToolUse")?;
+    let groups = array_entry(hooks, &owned.event)?;
     let group_index = groups
         .iter()
         .position(|group| group.get("matcher").and_then(Value::as_str) == Some(&owned.matcher));
@@ -464,32 +442,36 @@ fn remove_owned_hooks(config: &mut Value, owned: &[OwnedHook]) {
     let Some(hooks) = root.get_mut("hooks").and_then(Value::as_object_mut) else {
         return;
     };
-    let Some(groups) = hooks.get_mut("PostToolUse").and_then(Value::as_array_mut) else {
-        return;
-    };
-    for group in groups.iter_mut() {
-        let matcher = group
-            .get("matcher")
-            .and_then(Value::as_str)
-            .map(str::to_owned);
-        if let Some(entries) = group.get_mut("hooks").and_then(Value::as_array_mut) {
-            entries.retain(|entry| {
-                !owned.iter().any(|owned| {
-                    matcher.as_deref() == Some(owned.matcher.as_str()) && entry == &owned.entry
-                })
-            });
+    for event in ["PostToolUse", "Stop"] {
+        let Some(groups) = hooks.get_mut(event).and_then(Value::as_array_mut) else {
+            continue;
+        };
+        for group in groups.iter_mut() {
+            let matcher = group
+                .get("matcher")
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            if let Some(entries) = group.get_mut("hooks").and_then(Value::as_array_mut) {
+                entries.retain(|entry| {
+                    !owned.iter().any(|owned| {
+                        owned.event == event
+                            && matcher.as_deref() == Some(owned.matcher.as_str())
+                            && entry == &owned.entry
+                    })
+                });
+            }
         }
-    }
-    groups.retain(|group| {
-        group
-            .get("hooks")
-            .and_then(Value::as_array)
-            .is_none_or(|entries| {
-                !entries.is_empty() || group.as_object().is_some_and(|v| v.len() > 2)
-            })
-    });
-    if groups.is_empty() {
-        hooks.remove("PostToolUse");
+        groups.retain(|group| {
+            group
+                .get("hooks")
+                .and_then(Value::as_array)
+                .is_none_or(|entries| {
+                    !entries.is_empty() || group.as_object().is_some_and(|v| v.len() > 2)
+                })
+        });
+        if groups.is_empty() {
+            hooks.remove(event);
+        }
     }
     if hooks.is_empty() {
         root.remove("hooks");

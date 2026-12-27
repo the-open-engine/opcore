@@ -50,7 +50,7 @@ opcore sense --repo .
 
 Restart the agent after setup. In Codex, open `/hooks`, review the command, and trust it. In Claude, open `/hooks` to inspect the user-settings hook, which is already active in trusted workspaces. Doctor inspects configuration but can't establish host trust or execution; follow the [activation smoke test](https://the-open-engine.github.io/opcore/dev/docs/getting-started.html#confirm-hook-activation) before relying on automatic feedback.
 
-The post-edit hook sends Verify and Sense feedback after supported file edits, Bash, and MCP tool calls, including reads. It checks the written state and does not enforce a final handoff. Default partial Sense coverage produces one hint and continues. Configure full `run pre-commit` and `run ci --base <base-commit>` checks, ideally with the applicable native providers, alongside your existing tests and linters. Native execution requires explicit host authorization.
+The post-edit hook checks edited files and skips reads by default. Stop runs the full worktree pre-handoff workflow, including Sense and documentation checks, with pre-commit settings followed by stop overrides. Both tiers are independently configurable in `.opcore.json`. Retain `run pre-commit` and `run ci --base <base-commit>` alongside existing tests and linters. Native execution requires explicit host authorization, which installed hooks never grant.
 
 ### Troubleshoot Sense coverage
 

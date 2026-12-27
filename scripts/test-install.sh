@@ -167,9 +167,9 @@ test -x "$codex_bin/opcore"
 printf -v codex_command '%q' "$codex_bin/opcore"
 grep -F "$codex_command run post-edit --repo . --json" \
   "$codex_home/.agents/skills/opcore/SKILL.md" >/dev/null
-grep -F 'all selected uncommitted worktree changes against HEAD' \
+grep -F 'Stop checks the full worktree before handoff' \
   "$codex_home/.agents/skills/opcore/SKILL.md" >/dev/null
-grep -F 'While an intervention remains unresolved' \
+grep -F 'Both tiers are independently configurable' \
   "$codex_home/.agents/skills/opcore/SKILL.md" >/dev/null
 for guidance in \
   targets.exclude \
@@ -202,7 +202,9 @@ grep -F 'skill_path ' "$codex_root/opcore/install.receipt" >/dev/null
 grep -F 'hooks yes' "$codex_root/opcore/install.receipt" >/dev/null
 grep -F '"PostToolUse"' "$codex_root/hooks.json" >/dev/null
 grep -F 'opcore agent-gate' "$codex_root/hooks.json" >/dev/null
-grep -F 'Running Opcore Verify and Project Sense' \
+grep -F 'opcore agent-stop' "$codex_root/hooks.json" >/dev/null
+grep -F '"Stop"' "$codex_root/hooks.json" >/dev/null
+grep -F 'Running Opcore edit checks' \
   "$codex_root/hooks.json" >/dev/null
 test -f "$codex_root/opcore/hook-install.json"
 grep -F "\"bin\": \"$codex_bin/opcore\"" \
@@ -341,9 +343,9 @@ test -x "$claude_bin/opcore"
 printf -v claude_command '%q' "$claude_bin/opcore"
 grep -F "$claude_command run post-edit --repo . --json" \
   "$claude_root/skills/opcore/SKILL.md" >/dev/null
-grep -F 'all selected uncommitted worktree changes against HEAD' \
+grep -F 'Stop checks the full worktree before handoff' \
   "$claude_root/skills/opcore/SKILL.md" >/dev/null
-grep -F 'While an intervention remains unresolved' \
+grep -F 'Both tiers are independently configurable' \
   "$claude_root/skills/opcore/SKILL.md" >/dev/null
 grep -F '"PostToolUse"' "$claude_root/settings.json" >/dev/null
 grep -F 'opcore agent-gate' "$claude_root/settings.json" >/dev/null

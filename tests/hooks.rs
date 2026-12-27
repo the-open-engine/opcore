@@ -9,6 +9,8 @@ use std::{
 
 use serde_json::{Value, json};
 
+mod support;
+
 fn binary() -> &'static Path {
     Path::new(assert_cmd::cargo::cargo_bin!("opcore"))
 }
@@ -24,13 +26,7 @@ fn git(repo: &Path, args: &[&str]) {
 }
 
 fn initialize(repo: &Path) {
-    fs::create_dir_all(repo.join("src")).unwrap();
-    git(repo, &["init", "-q", "--template="]);
-    git(repo, &["config", "user.name", "Test"]);
-    git(repo, &["config", "user.email", "test@example.com"]);
-    fs::write(repo.join("src/a.ts"), "export const clean = true;\n").unwrap();
-    git(repo, &["add", "."]);
-    git(repo, &["commit", "-qm", "initial"]);
+    support::initialize(repo, &[("src/a.ts", "export const clean = true;\n")]);
 }
 
 fn configure(config: &Path, receipt: &Path, remove: bool) -> Output {
@@ -55,18 +51,56 @@ fn hook_count(config: &Value) -> usize {
         .unwrap()
         .iter()
         .flat_map(|group| group["hooks"].as_array().unwrap())
-        .filter(|hook| hook["statusMessage"] == "Running Opcore Verify and Project Sense")
+        .filter(|hook| hook["statusMessage"] == "Running Opcore edit checks")
         .count()
 }
 
 fn gate(repo: &Path, cache: &Path) -> Output {
+    let root = Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["rev-parse", "--show-toplevel"])
+        .output()
+        .unwrap();
+    let root = if root.status.success() {
+        std::path::PathBuf::from(String::from_utf8(root.stdout).unwrap().trim())
+    } else {
+        repo.to_owned()
+    };
+    let paths = Command::new("git")
+        .arg("-C")
+        .arg(&root)
+        .args(["diff", "--name-only", "-z", "HEAD"])
+        .output()
+        .unwrap();
+    let untracked = Command::new("git")
+        .arg("-C")
+        .arg(&root)
+        .args(["ls-files", "-z", "--others", "--exclude-standard"])
+        .output()
+        .unwrap();
+    let mut bytes = paths.stdout;
+    bytes.extend(untracked.stdout);
+    let paths = bytes
+        .split(|byte| *byte == 0)
+        .filter(|path| path.ends_with(b".ts") || path.ends_with(b".rs") || path.ends_with(b".sh"))
+        .map(|path| root.join(String::from_utf8_lossy(path).as_ref()))
+        .collect::<Vec<_>>();
     gate_with_payload(
         cache,
-        &json!({
-            "hook_event_name": "PostToolUse",
-            "cwd": repo,
-        }),
+        &json!({"hook_event_name":"PostToolUse", "cwd":repo,
+        "tool_name":"Write", "tool_response":{"files":paths}}),
     )
+}
+
+fn enable_sense(repo: &Path) {
+    let path = repo.join(".opcore.json");
+    let mut config: Value = fs::read(&path).map_or_else(
+        |_| json!({"schemaVersion":1}),
+        |bytes| serde_json::from_slice(&bytes).unwrap(),
+    );
+    config["workflows"]["post-edit"]["checks"] = json!(["verify", "sense"]);
+    fs::write(path, serde_json::to_vec(&config).unwrap()).unwrap();
 }
 
 fn gate_with_payload(cache: &Path, payload: &Value) -> Output {
@@ -143,15 +177,20 @@ fn hook_install_is_additive_idempotent_and_surgically_reversible() {
     assert!(configure(&config, &receipt, false).status.success());
     let mut legacy: Value = serde_json::from_slice(&fs::read(&receipt).unwrap()).unwrap();
     legacy.as_object_mut().unwrap().remove("ownedEntries");
+    legacy["schema"] = json!("opcore.hook-install.v1");
     fs::write(&receipt, serde_json::to_vec_pretty(&legacy).unwrap()).unwrap();
     let mut legacy_config: Value = serde_json::from_slice(&fs::read(&config).unwrap()).unwrap();
+    legacy_config["hooks"]
+        .as_object_mut()
+        .unwrap()
+        .remove("Stop");
     for group in legacy_config["hooks"]["PostToolUse"]
         .as_array_mut()
         .unwrap()
     {
         let mut legacy_group = false;
         for hook in group["hooks"].as_array_mut().unwrap() {
-            if hook["statusMessage"] == "Running Opcore Verify and Project Sense" {
+            if hook["statusMessage"] == "Running Opcore edit checks" {
                 hook["statusMessage"] = Value::from("Running Opcore Verify");
                 legacy_group = true;
             }
@@ -206,12 +245,9 @@ fn post_write_gate_intervenes_on_disk_findings_and_skips_non_repositories() {
     assert!(feedback.contains("requires intervention"));
     assert!(feedback.contains("complexity.max-parameters"));
     assert!(feedback.contains("src/a.ts:1"));
-    assert!(feedback.contains("all selected uncommitted worktree changes against HEAD"));
-    assert!(feedback.contains("not only the call that triggered this hook"));
+    assert!(feedback.contains("selected files against HEAD"));
     assert!(feedback.contains("The triggering PostToolUse call already executed"));
     assert!(feedback.contains("Codex may replace its result with this feedback"));
-    assert!(feedback.contains("Matched calls will keep receiving the same feedback"));
-    assert!(feedback.contains("while this intervention remains unresolved"));
     assert!(feedback.contains("does not resolve the reported issues"));
     assert!(blocking_feedback(&repo.join("src"), &cache).contains("complexity.max-parameters"));
 
@@ -265,49 +301,35 @@ fn findings_keep_unsupported_coverage_path_free() {
 }
 
 #[test]
-fn post_tool_payload_shapes_intentionally_share_the_worktree_verdict() {
+fn post_tool_reads_skip_and_edits_check_only_the_named_files() {
     let temp = tempfile::tempdir().unwrap();
     let (repo, cache) = initialized_repository(temp.path());
-    fs::create_dir(repo.join("apps")).unwrap();
     fs::write(
-        repo.join("apps/report.ts"),
+        repo.join("src/b.ts"),
         "export function report(a,b,c,d,e,f) { return a; }\n",
     )
     .unwrap();
-
-    let payloads = [
-        json!({
-            "cwd": repo,
-            "tool_name": "Bash",
-            "tool_input": { "command": "pwd" },
-        }),
-        json!({
-            "cwd": repo,
-            "tool_name": "Edit",
-            "tool_input": { "file_path": "src/a.ts" },
-        }),
-        json!({
-            "cwd": repo,
-            "tool_name": "Bash",
-            "tool_input": { "command": "rm -rf /" },
-        }),
-        json!({ "cwd": repo }),
-    ];
-    let outputs = payloads
-        .into_iter()
-        .map(|payload| gate_with_payload(&cache, &payload))
-        .collect::<Vec<_>>();
-
-    for output in &outputs {
-        assert_eq!(output.status.code(), Some(2));
-        assert!(output.stdout.is_empty());
+    for tool in ["Read", "Bash", "mcp__fs__read_file", "unknown"] {
+        let output = gate_with_payload(
+            &cache,
+            &json!({"cwd":repo, "tool_name":tool,
+            "tool_input":{"file_path":"src/b.ts", "command":"pwd"}}),
+        );
+        assert!(output.status.success());
+        assert!(output.stderr.is_empty());
     }
-    for output in outputs.iter().skip(1) {
-        assert_eq!(output.stderr, outputs[0].stderr);
-    }
-    let feedback = String::from_utf8(outputs[0].stderr.clone()).unwrap();
-    assert!(feedback.contains("apps/report.ts:1"));
-    assert!(feedback.contains("not only the call that triggered this hook"));
+    assert!(!cache.exists());
+    let clean = gate_with_payload(
+        &cache,
+        &json!({"cwd":repo, "tool_name":"Edit", "tool_input":{"file_path":"src/a.ts"}}),
+    );
+    assert!(clean.status.success());
+    let bad = gate_with_payload(
+        &cache,
+        &json!({"cwd":repo, "tool_name":"Edit", "tool_input":{"file_path":"src/b.ts"}}),
+    );
+    assert_eq!(bad.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("src/b.ts"));
 }
 
 #[test]
@@ -431,6 +453,7 @@ fn post_write_gate_blocks_on_confirmed_sense_findings_without_coverage_noise() {
     )
     .unwrap();
     fs::write(repo.join("src/task.sh"), "printf '%s\\n' changed\n").unwrap();
+    enable_sense(&repo);
     let feedback = blocking_feedback(&repo, &cache);
     assert!(feedback.contains("Project Sense requires intervention"));
     assert!(feedback.contains("sense.runtime_cycle"));
@@ -450,6 +473,7 @@ fn post_write_gate_does_not_block_or_expand_partial_sense_coverage() {
     commit_shell_baseline(&repo);
 
     fs::write(repo.join("src/task.sh"), "printf '%s\\n' changed\n").unwrap();
+    enable_sense(&repo);
     let partial = gate(&repo, &cache);
     assert!(partial.status.success());
     assert!(partial.stdout.is_empty());
@@ -542,6 +566,7 @@ fn post_write_gate_blocks_on_introduced_directory_cycle_when_enabled() {
         "import { store } from '../hud/store';\nexport const layer = store;\n",
     )
     .unwrap();
+    enable_sense(&repo);
     let feedback = blocking_feedback(&repo, &cache);
     assert!(feedback.contains("sense.directory_cycle"));
     assert!(feedback.contains("src/layers -> src/hud"));
@@ -565,6 +590,7 @@ fn post_write_gate_includes_headroom_remediation_hints_on_blocks() {
 
     // Exceeding Verify maxFileLines emits explicit headroom cut guidance alongside Sense growth cap.
     fs::write(repo.join("src/a.ts"), numbered_exports(12)).unwrap();
+    enable_sense(&repo);
     let verify_feedback = blocking_feedback(&repo, &cache);
     assert!(verify_feedback.contains("hygiene.max-file-lines"));
     assert!(verify_feedback.contains("aim for <= 8"));
@@ -574,7 +600,7 @@ fn post_write_gate_includes_headroom_remediation_hints_on_blocks() {
     assert!(verify_feedback.contains("aim for <= 4"));
     assert_eq!(
         verify_feedback
-            .matches("all selected uncommitted worktree changes against HEAD")
+            .matches("selected files against HEAD")
             .count(),
         1
     );
@@ -582,6 +608,7 @@ fn post_write_gate_includes_headroom_remediation_hints_on_blocks() {
     // Staying under Verify maxFileLines (10) while growing past Sense no-growth cap (5) + directory cap (2).
     fs::write(repo.join("src/a.ts"), numbered_exports(7)).unwrap();
     fs::write(repo.join("src/c.ts"), "export const third = 3;\n").unwrap();
+    enable_sense(&repo);
     let sense_feedback = blocking_feedback(&repo, &cache);
     assert!(sense_feedback.contains("sense.interface.growing_file_lines"));
     assert!(sense_feedback.contains("sense.interface.directory_files"));
@@ -635,6 +662,7 @@ fn post_write_gate_surfaces_duplicate_locations_and_interface_targets() {
     )
     .unwrap();
 
+    enable_sense(&repo);
     let feedback = blocking_feedback(&repo, &cache);
     assert!(
         feedback.contains("src/copy.ts: sense.duplication.identical_file"),
@@ -693,6 +721,7 @@ fn post_write_gate_surfaces_documentation_details_and_hints() {
         "export const one = 1;\nexport const two = 2;\n",
     )
     .unwrap();
+    enable_sense(&repo);
     let feedback = blocking_feedback(&repo, &cache);
     assert!(
         feedback.contains(
@@ -705,7 +734,18 @@ fn post_write_gate_surfaces_documentation_details_and_hints() {
         "{feedback}"
     );
 
+    let stop = stop_gate(&repo, &cache, &json!({}));
+    let stop: Value = serde_json::from_slice(&stop.stdout).unwrap();
+    assert_eq!(stop["decision"], "block");
+    assert!(
+        stop["reason"]
+            .as_str()
+            .unwrap()
+            .contains("sense.documentation.document_not_updated")
+    );
+
     fs::write(repo.join("docs/api.md"), "# API\n1\n2\n3\n4\n").unwrap();
+    enable_sense(&repo);
     let doc_cap_feedback = blocking_feedback(&repo, &cache);
     assert!(
         doc_cap_feedback.contains(
@@ -737,6 +777,7 @@ fn post_write_gate_reports_verify_and_sense_together_including_introduced_gap_la
     )
     .unwrap();
 
+    enable_sense(&repo);
     let feedback = blocking_feedback(&repo, &cache);
     assert!(
         feedback.contains("Opcore Verify requires intervention"),
@@ -754,9 +795,7 @@ fn post_write_gate_reports_verify_and_sense_together_including_introduced_gap_la
         "{feedback}"
     );
     assert_eq!(
-        feedback
-            .matches("all selected uncommitted worktree changes against HEAD")
-            .count(),
+        feedback.matches("selected files against HEAD").count(),
         1,
         "{feedback}"
     );
@@ -770,4 +809,394 @@ fn numbered_exports(count: usize) -> String {
         let _ = writeln!(source, "export const l{n} = {n};");
     }
     source
+}
+
+fn stop_gate(repo: &Path, cache: &Path, extra: &Value) -> Output {
+    let mut command = Command::new(binary());
+    command.arg("agent-stop").env("XDG_CACHE_HOME", cache);
+    let mut payload = json!({"cwd":repo,"hook_event_name":"Stop"});
+    payload
+        .as_object_mut()
+        .unwrap()
+        .extend(extra.as_object().unwrap().clone());
+    run_gate_with_payload(command, &payload)
+}
+
+#[test]
+fn stop_checks_unstaged_work_inherits_precommit_and_rechecks_after_repairs() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    fs::write(repo.join(".opcore.json"), r#"{"schemaVersion":1,"workflows":{"post-edit":{"enabled":false},"pre-commit":{"verify":{"maxParameters":1}}}}"#).unwrap();
+    fs::write(
+        repo.join("src/a.ts"),
+        "export function f(a,b) { return a + b; }\n",
+    )
+    .unwrap();
+    let blocked = stop_gate(&repo, &cache, &json!({}));
+    assert!(
+        blocked.status.success(),
+        "Stop decisions use JSON and exit zero"
+    );
+    let decision: Value = serde_json::from_slice(&blocked.stdout).unwrap();
+    assert_eq!(decision["decision"], "block");
+    let reason = decision["reason"].as_str().unwrap();
+    assert!(reason.contains("complexity.max-parameters"));
+    assert!(reason.contains("opcore run stop --repo . --json"));
+    assert!(!reason.contains("PostToolUse"));
+    let repeated = stop_gate(&repo, &cache, &json!({"stop_hook_active":true}));
+    assert_eq!(
+        serde_json::from_slice::<Value>(&repeated.stdout).unwrap()["decision"],
+        "block"
+    );
+    fs::write(repo.join("src/a.ts"), "export const repaired = true;\n").unwrap();
+    assert!(
+        stop_gate(&repo, &cache, &json!({"stop_hook_active":true}))
+            .stdout
+            .is_empty()
+    );
+}
+
+#[test]
+fn stop_blocks_on_sense_and_explicitly_refuses_unauthorized_native_execution() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    fs::write(
+        repo.join("src/a.ts"),
+        "import { b } from './b';\nexport const a = b;\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.join("src/b.ts"),
+        "import { a } from './a';\nexport const b = a;\n",
+    )
+    .unwrap();
+    let blocked = stop_gate(&repo, &cache, &json!({}));
+    assert!(String::from_utf8_lossy(&blocked.stdout).contains("sense.runtime_cycle"));
+    fs::write(
+        repo.join(".opcore.json"),
+        r#"{"schemaVersion":1,"workflows":{"pre-commit":{"native":["rust-native"]}}}"#,
+    )
+    .unwrap();
+    let native = stop_gate(&repo, &cache, &json!({}));
+    let native: Value = serde_json::from_slice(&native.stdout).unwrap();
+    assert_eq!(native["decision"], "block");
+    assert!(
+        native["reason"]
+            .as_str()
+            .unwrap()
+            .contains("--allow-unsandboxed-native")
+    );
+}
+
+#[test]
+fn stop_disable_and_check_selection_are_independent_of_post_edit() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    fs::write(
+        repo.join("src/a.ts"),
+        "export function f(a,b,c,d,e,f) { return a; }\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.join(".opcore.json"),
+        r#"{"schemaVersion":1,"workflows":{"stop":{"enabled":false}}}"#,
+    )
+    .unwrap();
+    assert!(stop_gate(&repo, &cache, &json!({})).stdout.is_empty());
+    assert!(!cache.exists());
+    assert_eq!(gate(&repo, &cache).status.code(), Some(2));
+    fs::write(repo.join(".opcore.json"), r#"{"schemaVersion":1,"workflows":{"post-edit":{"checks":[]},"stop":{"checks":["sense"]}}}"#).unwrap();
+    assert!(gate(&repo, &cache).status.success());
+    assert!(stop_gate(&repo, &cache, &json!({})).stdout.is_empty());
+}
+
+#[test]
+fn opt_in_read_checks_and_completed_patch_results_use_exact_paths() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    fs::write(
+        repo.join("src/b.ts"),
+        "export function f(a,b,c,d,e,f) { return a; }\n",
+    )
+    .unwrap();
+    for response in [
+        json!("Success. Updated the following files:\nM src/b.ts\n"),
+        json!({"files":["src/b.ts"]}),
+    ] {
+        let output = gate_with_payload(
+            &cache,
+            &json!({"cwd":repo,"tool_name":"apply_patch","tool_response":response}),
+        );
+        assert_eq!(output.status.code(), Some(2));
+    }
+    fs::write(
+        repo.join(".opcore.json"),
+        r#"{"schemaVersion":1,"workflows":{"post-edit":{"matchReadCalls":true}}}"#,
+    )
+    .unwrap();
+    for tool in ["Read", "mcp__fs__read_file"] {
+        let output = gate_with_payload(
+            &cache,
+            &json!({"cwd":repo,"tool_name":tool,"tool_input":{"file_path":"src/b.ts"}}),
+        );
+        assert_eq!(output.status.code(), Some(2));
+    }
+}
+
+#[test]
+fn hook_paths_resolve_payload_cwd_and_root_alias_but_reject_source_symlinks() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    fs::write(
+        repo.join("src/a.ts"),
+        "export function f(a,b,c,d,e,f) { return a; }\n",
+    )
+    .unwrap();
+    let alias = temp.path().join("alias");
+    symlink(&repo, &alias).unwrap();
+    for (cwd, path) in [
+        (alias.join("src"), "a.ts".to_owned()),
+        (
+            alias.clone(),
+            alias.join("src/a.ts").to_string_lossy().into_owned(),
+        ),
+    ] {
+        let output = gate_with_payload(
+            &cache,
+            &json!({"cwd":cwd,"tool_name":"Edit","tool_input":{"path":path}}),
+        );
+        assert_eq!(output.status.code(), Some(2));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("complexity.max-parameters"));
+    }
+    symlink(repo.join("src/a.ts"), repo.join("linked.ts")).unwrap();
+    symlink(repo.join("src"), repo.join("linked-dir")).unwrap();
+    for path in [
+        "linked.ts",
+        "linked-dir/a.ts",
+        "src/../src/a.ts",
+        "../outside.ts",
+    ] {
+        let output = gate_with_payload(
+            &cache,
+            &json!({"cwd":repo,"tool_name":"Edit","tool_input":{"path":path}}),
+        );
+        assert_eq!(output.status.code(), Some(2), "{path}");
+        assert!(
+            !String::from_utf8_lossy(&output.stderr).contains("complexity.max-parameters"),
+            "{path}"
+        );
+    }
+}
+
+#[test]
+fn malformed_stop_payload_blocks_instead_of_claiming_a_clean_handoff() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    let output = stop_gate(&repo, &cache, &json!({"padding":"x".repeat(70_000)}));
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["decision"], "block");
+    assert!(report["reason"].as_str().unwrap().contains("byte bound"));
+    assert!(!cache.exists());
+}
+
+#[test]
+fn v1_owned_entries_upgrade_to_both_events_and_preserve_modified_stop_commands() {
+    let temp = tempfile::tempdir().unwrap();
+    let config = temp.path().join("agent/hooks.json");
+    let receipt = temp.path().join("agent/receipt.json");
+    assert!(configure(&config, &receipt, false).status.success());
+    let mut legacy: Value = serde_json::from_slice(&fs::read(&receipt).unwrap()).unwrap();
+    legacy["schema"] = json!("opcore.hook-install.v1");
+    legacy["ownedEntries"].as_array_mut().unwrap().truncate(1);
+    let owned = &mut legacy["ownedEntries"][0];
+    owned.as_object_mut().unwrap().remove("event");
+    owned["matcher"] = json!("apply_patch|Edit|Write|Bash|mcp__.*");
+    owned["entry"]["statusMessage"] = json!("Running Opcore Verify and Project Sense");
+    let original = json!({"hooks":{"PostToolUse":[{"matcher":owned["matcher"],"hooks":[owned["entry"]]}],
+        "Stop":[{"matcher":"", "hooks":[{"type":"command","command":"user-stop"}]}]}});
+    fs::write(&config, serde_json::to_vec(&original).unwrap()).unwrap();
+    fs::write(&receipt, serde_json::to_vec(&legacy).unwrap()).unwrap();
+    assert!(configure(&config, &receipt, false).status.success());
+    assert!(configure(&config, &receipt, false).status.success());
+    let mut installed: Value = serde_json::from_slice(&fs::read(&config).unwrap()).unwrap();
+    assert_eq!(hook_count(&installed), 1);
+    assert_eq!(
+        installed["hooks"]["Stop"][0]["hooks"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    installed["hooks"]["Stop"][0]["hooks"][1]["command"] = json!("user-modified-stop");
+    fs::write(&config, serde_json::to_vec(&installed).unwrap()).unwrap();
+    assert!(configure(&config, &receipt, true).status.success());
+    let remaining: Value = serde_json::from_slice(&fs::read(&config).unwrap()).unwrap();
+    assert!(remaining["hooks"].get("PostToolUse").is_none());
+    assert_eq!(remaining["hooks"]["Stop"], installed["hooks"]["Stop"]);
+}
+
+#[test]
+fn edit_exclusions_precede_source_reads_and_deleted_files_do_not_widen_scope() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    symlink(repo.join("src/a.ts"), repo.join("ignored.ts")).unwrap();
+    fs::write(
+        repo.join(".opcore.json"),
+        r#"{"schemaVersion":1,"targets":{"exclude":["ignored.ts"]}}"#,
+    )
+    .unwrap();
+    let ignored = gate_with_payload(
+        &cache,
+        &json!({"cwd":repo,"tool_name":"Edit","tool_input":{"path":"ignored.ts"}}),
+    );
+    assert!(
+        ignored.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ignored.stderr)
+    );
+    fs::remove_file(repo.join("src/a.ts")).unwrap();
+    fs::write(
+        repo.join("src/b.ts"),
+        "export function f(a,b,c,d,e,f) { return a; }\n",
+    )
+    .unwrap();
+    let deleted = gate_with_payload(
+        &cache,
+        &json!({"cwd":repo,"tool_name":"apply_patch","tool_response":"Success. Updated the following files:\nD src/a.ts\n"}),
+    );
+    assert!(
+        deleted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&deleted.stderr)
+    );
+}
+
+#[test]
+fn stop_preserves_workflow_words_in_diagnostic_evidence() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    fs::create_dir(repo.join("docs")).unwrap();
+    fs::write(repo.join("docs/Post-edit.md"), "Public exports.\n").unwrap();
+    fs::write(repo.join("src/post-edit.ts"), "export const initial = 1;\n").unwrap();
+    fs::write(
+        repo.join("src/a.ts"),
+        "export { initial } from './post-edit';\n",
+    )
+    .unwrap();
+    let mut policy = json!({"schemaVersion":1,
+        "sense":{"importantFanIn":1},
+        "documentation":{"bindings":[{"source":"src/post-edit.ts","document":"docs/Post-edit.md"}]},
+        "coverage":{"allowPartial":true,"blockIntroducedGaps":true}});
+    fs::write(
+        repo.join(".opcore.json"),
+        serde_json::to_vec(&policy).unwrap(),
+    )
+    .unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-qm", "documented exports"]);
+    fs::write(repo.join("src/post-edit.ts"), format!(
+        "{}export function added(a,b,c,d,e,f) {{ return a; }}\nexport {{ missing }} from './post-edit-missing';\n",
+        "\n".repeat(11))).unwrap();
+    for checks in [
+        json!(["verify"]),
+        json!(["sense"]),
+        json!(["verify", "sense"]),
+    ] {
+        policy["workflows"]["stop"]["checks"] = checks.clone();
+        fs::write(
+            repo.join(".opcore.json"),
+            serde_json::to_vec(&policy).unwrap(),
+        )
+        .unwrap();
+        let output = stop_gate(&repo, &cache, &json!({}));
+        let decision: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(decision["decision"], "block");
+        let reason = decision["reason"].as_str().unwrap();
+        assert!(reason.contains("Stop checks the full worktree before handoff."));
+        assert!(reason.contains("opcore run stop --repo . --json"));
+        assert!(!reason.contains("PostToolUse"));
+        if checks.as_array().unwrap().contains(&json!("verify")) {
+            assert!(reason.contains("src/post-edit.ts:12:"), "{reason}");
+        }
+        if checks.as_array().unwrap().contains(&json!("sense")) {
+            assert!(reason.contains("./post-edit-missing"), "{reason}");
+            assert!(reason.contains("docs/Post-edit.md"), "{reason}");
+        }
+        for corrupted in ["src/stop.ts", "./stop-missing", "docs/Stop.md"] {
+            assert!(!reason.contains(corrupted), "{reason}");
+        }
+    }
+}
+
+#[test]
+fn edit_hook_filters_oversized_data_before_capture_and_preserves_source_checks() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    fs::create_dir(repo.join("data")).unwrap();
+    fs::File::create(repo.join("data/export.csv"))
+        .unwrap()
+        .set_len(5 * 1024 * 1024)
+        .unwrap();
+    let data = gate_with_payload(
+        &cache,
+        &json!({"cwd":repo,"tool_name":"Write",
+        "tool_input":{"file_path":"data/export.csv"}}),
+    );
+    assert!(
+        data.status.success(),
+        "{}",
+        String::from_utf8_lossy(&data.stderr)
+    );
+    assert!(data.stdout.is_empty() && data.stderr.is_empty());
+    assert!(
+        !cache.exists(),
+        "non-source edits must not start evaluation"
+    );
+    let mixed = json!({"cwd":repo,"tool_name":"apply_patch",
+        "tool_response":{"files":["data/export.csv","src/a.ts"]}});
+    assert!(gate_with_payload(&cache, &mixed).status.success());
+    fs::write(
+        repo.join("src/a.ts"),
+        "export function f(a,b,c,d,e,f) { return a; }\n",
+    )
+    .unwrap();
+    let finding = gate_with_payload(&cache, &mixed);
+    assert_eq!(finding.status.code(), Some(2));
+    let feedback = String::from_utf8_lossy(&finding.stderr);
+    assert!(feedback.contains("complexity.max-parameters"), "{feedback}");
+    assert!(!feedback.contains("export.csv"), "{feedback}");
+    fs::File::create(repo.join("src/a.ts"))
+        .unwrap()
+        .set_len(5 * 1024 * 1024)
+        .unwrap();
+    assert_eq!(gate_with_payload(&cache, &mixed).status.code(), Some(2));
+}
+
+#[test]
+fn filtering_data_does_not_skip_required_configuration_or_documentation() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    let payload = json!({"cwd":repo,"tool_name":"Write","tool_input":{"path":"data.csv"}});
+    fs::write(repo.join(".opcore.json"), "invalid configuration").unwrap();
+    assert_eq!(gate_with_payload(&cache, &payload).status.code(), Some(2));
+    fs::write(
+        repo.join(".opcore.json"),
+        serde_json::to_vec(&json!({"schemaVersion":1,
+        "workflows":{"post-edit":{"checks":["verify","sense"]}},
+        "documentation":{"bindings":[{"source":"src/a.ts","document":"guide.md"}]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::File::create(repo.join("guide.md"))
+        .unwrap()
+        .set_len(5 * 1024 * 1024)
+        .unwrap();
+    let mixed =
+        json!({"cwd":repo,"tool_name":"Write","tool_response":{"files":["guide.md","src/a.ts"]}});
+    let output = gate_with_payload(&cache, &mixed);
+    assert_eq!(
+        output.status.code(),
+        Some(2),
+        "required documents must retain bounded capture"
+    );
 }

@@ -1,6 +1,6 @@
 //! Local composition of the built-in checks over one selected Git view.
 
-use std::{collections::BTreeSet, ops::Deref, path::PathBuf};
+use std::{ops::Deref, path::PathBuf};
 
 use anyhow::{Context, Result, ensure};
 use clap::Args;
@@ -9,8 +9,7 @@ use serde_json::{Value, json};
 use crate::{
     limits::MAX_ASSESSMENT_BYTES,
     model::Assessment,
-    path::RepoPath,
-    policy::{ConfigView, NativeProvider, POLICY_PATH, PolicySnapshot, Workflow},
+    policy::{ConfigView, NativeProvider, POLICY_PATH, PolicySnapshot, Workflow, WorkflowCheck},
     protocol::{
         cli::{self, CheckArgs, CheckComparison, CheckProvider},
         host_cli::{self, HostEvaluation},
@@ -22,10 +21,12 @@ use crate::{
     source::git::GitRepository,
 };
 
+mod freshness;
+
 /// Run the built-in checks with repository and workflow settings.
 #[derive(Clone, Debug, Args)]
 pub struct RunArgs {
-    /// Post-edit checks worktree changes; pre-commit checks the full index; CI checks a commit.
+    /// Post-edit checks changes; Stop checks the full worktree; pre-commit checks the index; CI checks a commit.
     #[arg(value_enum)]
     pub workflow: Workflow,
     /// Repository directory; nested paths resolve to the Git worktree root.
@@ -48,7 +49,7 @@ pub struct RunArgs {
 impl RunArgs {
     pub(crate) fn view(&self) -> ConfigView {
         match self.workflow {
-            Workflow::PostEdit => ConfigView::Worktree,
+            Workflow::PostEdit | Workflow::Stop => ConfigView::Worktree,
             Workflow::PreCommit => ConfigView::Index,
             Workflow::Ci => ConfigView::Tree(self.tree.clone().unwrap_or_else(|| "HEAD".into())),
         }
@@ -58,6 +59,7 @@ impl RunArgs {
 struct RunRequest<'a> {
     args: &'a RunArgs,
     comparison: Option<CheckComparison>,
+    files: Option<&'a [String]>,
 }
 
 impl Deref for RunRequest<'_> {
@@ -72,7 +74,7 @@ impl RunRequest<'_> {
     fn validate(&self) -> Result<()> {
         ensure!(
             self.workflow != Workflow::PostEdit || self.comparison.is_none(),
-            "--comparison applies only to the pre-commit and ci workflows"
+            "--comparison applies only to the stop, pre-commit and ci workflows"
         );
         if self.workflow == Workflow::Ci {
             ensure!(
@@ -91,7 +93,7 @@ impl RunRequest<'_> {
     const fn comparison(&self) -> CheckComparison {
         match self.args.workflow {
             Workflow::PostEdit => CheckComparison::Introduced,
-            Workflow::PreCommit | Workflow::Ci => match self.comparison {
+            Workflow::PreCommit | Workflow::Ci | Workflow::Stop => match self.comparison {
                 Some(comparison) => comparison,
                 None => CheckComparison::All,
             },
@@ -100,8 +102,8 @@ impl RunRequest<'_> {
 }
 
 pub(crate) struct EvaluatedWorkflow {
-    pub(crate) verify: Assessment,
-    pub(crate) sense: SenseReport,
+    pub(crate) verify: Option<Assessment>,
+    pub(crate) sense: Option<SenseReport>,
     pub(crate) native: Option<HostEvaluation>,
 }
 
@@ -121,25 +123,29 @@ impl WorkflowEvaluation {
         let WorkflowOutcome::Evaluated(evaluated) = &self.outcome else {
             return Ok(());
         };
-        cli::enforce_status(evaluated.verify.status, false)?;
-        let coverage = &self.configuration.policy.coverage;
-        let sense_result = sense_cli::enforce_report(
-            &evaluated.sense,
-            false,
-            coverage.allow_partial,
-            coverage.allow_node_builtins,
-        );
-        if evaluated.sense.status == SenseStatus::Partial && sense_result.is_err() {
-            let workflow = self
-                .configuration
-                .workflow
-                .context("workflow settings are unavailable")?;
-            anyhow::bail!(
-                "Sense requirements were not satisfied; rerun the same command with --json and inspect .opcore.json workflows.{}.coverage. Findings still require repair",
-                workflow.as_str()
-            );
+        if let Some(verify) = &evaluated.verify {
+            cli::enforce_status(verify.status, false)?;
         }
-        sense_result?;
+        if let Some(sense) = &evaluated.sense {
+            let coverage = &self.configuration.policy.coverage;
+            let sense_result = sense_cli::enforce_report(
+                sense,
+                false,
+                coverage.allow_partial,
+                coverage.allow_node_builtins,
+            );
+            if sense.status == SenseStatus::Partial && sense_result.is_err() {
+                let workflow = self
+                    .configuration
+                    .workflow
+                    .context("workflow settings are unavailable")?;
+                anyhow::bail!(
+                    "Sense requirements were not satisfied; rerun the same command with --json and inspect .opcore.json workflows.{}.coverage. Findings still require repair",
+                    workflow.as_str()
+                );
+            }
+            sense_result?;
+        }
         ensure!(
             evaluated.native.as_ref().is_none_or(|result| result.passed),
             "required native checks did not pass; inspect the provider diagnostics and coverage"
@@ -151,9 +157,12 @@ impl WorkflowEvaluation {
         let WorkflowOutcome::Evaluated(evaluated) = &self.outcome else {
             return false;
         };
+        let Some(sense) = &evaluated.sense else {
+            return false;
+        };
         let coverage = &self.configuration.policy.coverage;
         sense_cli::enforce_report(
-            &evaluated.sense,
+            sense,
             false,
             coverage.allow_partial,
             coverage.allow_node_builtins,
@@ -198,8 +207,12 @@ impl WorkflowEvaluation {
             ));
         };
         let mut output = format!("opcore workflow: {}\n", args.workflow.as_str());
-        output.push_str(&cli::render_human(&evaluated.verify));
-        output.push_str(&sense_cli::render_output(&evaluated.sense, false)?);
+        if let Some(verify) = &evaluated.verify {
+            output.push_str(&cli::render_human(verify));
+        }
+        if let Some(sense) = &evaluated.sense {
+            output.push_str(&sense_cli::render_output(sense, false)?);
+        }
         if let Some(native) = &evaluated.native {
             output.push_str(&native.human);
         }
@@ -220,6 +233,7 @@ pub async fn run(args: RunArgs) -> Result<()> {
     run_request(&RunRequest {
         args: &args,
         comparison: None,
+        files: None,
     })
     .await
 }
@@ -233,6 +247,7 @@ pub async fn run_with_comparison(args: RunArgs, comparison: CheckComparison) -> 
     run_request(&RunRequest {
         args: &args,
         comparison: Some(comparison),
+        files: None,
     })
     .await
 }
@@ -273,8 +288,26 @@ pub(crate) async fn evaluate(
     let request = RunRequest {
         args,
         comparison: None,
+        files: None,
     };
     evaluate_request(&request, repository).await
+}
+
+pub(crate) async fn evaluate_hook(
+    args: &RunArgs,
+    repository: &GitRepository,
+    files: &[String],
+) -> Result<WorkflowEvaluation> {
+    ensure!(!files.is_empty(), "hook selection must not be empty");
+    evaluate_request(
+        &RunRequest {
+            args,
+            comparison: None,
+            files: Some(files),
+        },
+        repository,
+    )
+    .await
 }
 
 async fn evaluate_request(
@@ -305,14 +338,13 @@ async fn try_evaluate_attempt(
         configuration.policy.native.is_empty() || args.allow_unsandboxed_native,
         "this workflow requires native checks; run in a trusted environment and pass --allow-unsandboxed-native"
     );
-    let selected = repository.with_targets(&configuration.policy.targets);
-    let auxiliary = auxiliary_paths(&configuration)?;
-    let before =
-        selected.observation_with_auxiliary(&args.view(), args.base.as_deref(), &auxiliary)?;
+    let observation = freshness::Observation::capture(args, repository, &configuration)?;
     let mut result = evaluate_once(args, repository, configuration).await?;
-    // Render before freshness validation so expensive serialization cannot hide a stale view.
+    // Render before freshness validation so serialization cannot hide a stale view.
     result.rendered = result.render(args)?;
-    Ok(is_current(args, repository, &before, &result)?.then_some(result))
+    Ok(observation
+        .is_current(args, repository, &result)?
+        .then_some(result))
 }
 
 fn evaluate_disabled(
@@ -328,53 +360,40 @@ fn evaluate_disabled(
     Ok(result.configuration.is_current()?.then_some(result))
 }
 
-fn is_current(
-    args: &RunRequest<'_>,
-    repository: &GitRepository,
-    before: &str,
-    result: &WorkflowEvaluation,
-) -> Result<bool> {
-    let selected = repository.with_targets(&result.configuration.policy.targets);
-    let auxiliary = auxiliary_paths(&result.configuration)?;
-    let native_current = match &result.outcome {
-        WorkflowOutcome::Evaluated(evaluated) => evaluated
-            .native
-            .as_ref()
-            .map(|native| native.is_current(repository))
-            .transpose()?
-            .unwrap_or(true),
-        WorkflowOutcome::Disabled => true,
-    };
-    Ok(before
-        == selected.observation_with_auxiliary(&args.view(), args.base.as_deref(), &auxiliary)?
-        && result.configuration.is_current()?
-        && native_current)
-}
-
-fn auxiliary_paths(configuration: &PolicySnapshot) -> Result<BTreeSet<RepoPath>> {
-    let mut paths = configuration
-        .policy
-        .documentation
-        .bindings
-        .iter()
-        .map(|binding| binding.document.clone())
-        .collect::<BTreeSet<_>>();
-    paths.insert(RepoPath::from_protocol(POLICY_PATH)?);
-    Ok(paths)
-}
-
 async fn evaluate_once(
     args: &RunRequest<'_>,
     repository: &GitRepository,
     configuration: PolicySnapshot,
 ) -> Result<WorkflowEvaluation> {
     let mut check = check_args(args);
-    let verify = cli::assess_with_policy(&check, repository, &configuration)
-        .await
-        .context("Verify could not complete")?;
-    let sense = sense_cli::assess(&sense_args(args), repository, &configuration)
-        .await
-        .context("Sense could not complete")?;
+    if let Some(files) = args.files {
+        check.files = files.to_vec();
+        check.changed = false;
+    }
+    let verify = if configuration
+        .workflow_checks
+        .contains(&WorkflowCheck::Verify)
+    {
+        Some(
+            cli::assess_with_policy(&check, repository, &configuration)
+                .await
+                .context("Verify could not complete")?,
+        )
+    } else {
+        None
+    };
+    let sense = if configuration
+        .workflow_checks
+        .contains(&WorkflowCheck::Sense)
+    {
+        Some(
+            sense_cli::assess(&sense_args(args), repository, &configuration)
+                .await
+                .context("Sense could not complete")?,
+        )
+    } else {
+        None
+    };
     let native = if configuration.policy.native.is_empty() {
         None
     } else {

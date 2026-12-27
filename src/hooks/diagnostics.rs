@@ -30,7 +30,7 @@ pub(crate) fn diagnose(agent: Agent) -> Result<Option<String>> {
         Agent::Claude => "restart Claude, inspect /hooks, then perform a smoke edit",
     };
     Ok(Some(format!(
-        "owned PostToolUse configuration matches {}; host trust and live execution are unverified: {next}",
+        "owned agent hook configuration matches {}; host trust and live execution are unverified: {next}",
         args.config.display()
     )))
 }
@@ -130,14 +130,17 @@ fn legacy_install_receipt(bytes: &[u8]) -> bool {
 }
 
 fn verify_owned_entries(config: &Value, owned: &[OwnedHook]) -> Result<()> {
-    let groups = config
-        .get("hooks")
-        .and_then(|hooks| hooks.get("PostToolUse"))
-        .and_then(Value::as_array)
-        .context(
-            "installed PostToolUse hook configuration is missing or malformed; rerun installation",
-        )?;
     for entry in owned {
+        let groups = config
+            .get("hooks")
+            .and_then(|hooks| hooks.get(&entry.event))
+            .and_then(Value::as_array)
+            .with_context(|| {
+                format!(
+                    "installed {} hook configuration is missing or malformed; rerun installation",
+                    entry.event
+                )
+            })?;
         let count = groups
             .iter()
             .filter(|group| group.get("matcher").and_then(Value::as_str) == Some(&entry.matcher))
@@ -147,7 +150,8 @@ fn verify_owned_entries(config: &Value, owned: &[OwnedHook]) -> Result<()> {
             .count();
         ensure!(
             count == 1,
-            "owned PostToolUse hook is missing, modified, or duplicated; inspect agent /hooks and rerun installation"
+            "owned {} hook is missing, modified, or duplicated; inspect agent /hooks and rerun installation",
+            entry.event
         );
     }
     Ok(())

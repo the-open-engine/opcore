@@ -71,6 +71,13 @@ pub fn schema() -> Value {
             "maximum":crate::documentation::MAX_DOCUMENTATION_BINDINGS,"default":0
         }
     })));
+    properties.insert("workflows".into(), workflows_schema(&properties));
+    json!({"$schema":"https://json-schema.org/draft/2020-12/schema",
+        "title":"Opcore repository configuration", "type":"object",
+        "additionalProperties":false,"required":["schemaVersion"],"properties":properties})
+}
+
+fn workflows_schema(properties: &serde_json::Map<String, Value>) -> Value {
     let mut workflow = object(
         properties
             .iter()
@@ -94,14 +101,13 @@ pub fn schema() -> Value {
     remove_override_defaults(&mut workflow);
     let mut post_edit = workflow.clone();
     post_edit["properties"]["enabled"] = json!({"type":"boolean","default":true});
+    post_edit["properties"]["checks"] = json!({"type":"array", "uniqueItems":true,
+        "maxItems":2, "items":{"enum":["verify","sense"]}, "default":["verify"]});
+    let mut stop = post_edit.clone();
+    stop["properties"]["checks"]["default"] = json!(["verify", "sense"]);
+    post_edit["properties"]["matchReadCalls"] = json!({"type":"boolean","default":false});
     post_edit["properties"]["native"]["maxItems"] = json!(0);
-    properties.insert(
-        "workflows".into(),
-        object(json!({"post-edit":post_edit,"pre-commit":workflow,"ci":workflow})),
-    );
-    json!({"$schema":"https://json-schema.org/draft/2020-12/schema",
-        "title":"Opcore repository configuration", "type":"object",
-        "additionalProperties":false,"required":["schemaVersion"],"properties":properties})
+    object(json!({"post-edit":post_edit,"stop":stop,"pre-commit":workflow,"ci":workflow}))
 }
 
 fn remove_override_defaults(value: &mut Value) {

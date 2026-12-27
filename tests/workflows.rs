@@ -58,13 +58,29 @@ fn public_run_args_remain_constructible_without_comparison() {
     };
 }
 
-fn hook(fixture: &RepositoryFixture) -> std::process::Output {
-    Command::new(assert_cmd::cargo::cargo_bin!("opcore"))
+fn hook(fixture: &RepositoryFixture, path: &str) -> std::process::Output {
+    use std::{io::Write as _, process::Stdio};
+    let mut child = Command::new(assert_cmd::cargo::cargo_bin!("opcore"))
         .arg("agent-gate")
         .current_dir(fixture.repo())
         .env("XDG_CACHE_HOME", fixture.cache())
-        .output()
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
         .unwrap()
+        .write_all(
+            serde_json::to_string(&json!({"cwd":fixture.repo(),
+        "tool_name":"Edit", "tool_input":{"path":path}}))
+            .unwrap()
+            .as_bytes(),
+        )
+        .unwrap();
+    child.wait_with_output().unwrap()
 }
 
 #[test]
@@ -100,7 +116,7 @@ fn workflow_overrides_are_shared_by_hook_manual_check_and_full_staged_gate() {
         &["--all", "--json"],
     );
     assert!(!manual.status.success());
-    let hook = hook(&fixture);
+    let hook = hook(&fixture, "src/a.ts");
     assert!(
         hook.status.success(),
         "{}",
@@ -367,21 +383,32 @@ fn native_selection_requires_explicit_host_execution_authorization() {
     );
     assert_eq!(introduced["comparison"], "introduced");
     assert_eq!(introduced["native"]["comparison"], "introduced");
+    let stop = run(&fixture, "stop", &["--allow-unsandboxed-native"], false);
+    assert_eq!(stop["native"]["comparison"], "all");
+    assert_eq!(stop["configuration"]["view"]["kind"], "worktree");
+    assert_eq!(
+        stop["configuration"]["origins"]["/native"],
+        "workflow:pre-commit"
+    );
 }
 
 #[test]
 fn explicit_coverage_settings_apply_to_hooks_and_only_acknowledge_known_builtins() {
     let fixture = RepositoryFixture::new(&[("src/read.ts", "export const ready = true;\n")]);
     fixture.write("src/read.ts", "export { readFile } from 'node:fs';\n");
+    configure(
+        &fixture,
+        &json!({"schemaVersion":1,"workflows":{"post-edit":{"checks":["verify","sense"]}}}),
+    );
     let default = run(&fixture, "post-edit", &[], true);
     assert_eq!(default["sense"]["status"], "partial");
 
     configure(
         &fixture,
-        &json!({"schemaVersion":1,"coverage":{"allowPartial":false}}),
+        &json!({"schemaVersion":1,"coverage":{"allowPartial":false},"workflows":{"post-edit":{"checks":["verify","sense"]}}}),
     );
     run(&fixture, "post-edit", &[], false);
-    let blocked = hook(&fixture);
+    let blocked = hook(&fixture, "src/read.ts");
     assert_eq!(blocked.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&blocked.stderr).contains("run post-edit --repo . --json"));
     assert!(
@@ -394,18 +421,18 @@ fn explicit_coverage_settings_apply_to_hooks_and_only_acknowledge_known_builtins
         &json!({
             "schemaVersion":1,
             "coverage":{"allowPartial":false},
-            "workflows":{"post-edit":{"coverage":{"allowNodeBuiltins":true}}}
+            "workflows":{"post-edit":{"checks":["verify","sense"],"coverage":{"allowNodeBuiltins":true}}}
         }),
     );
     run(&fixture, "post-edit", &[], true);
-    assert!(hook(&fixture).status.success());
+    assert!(hook(&fixture, "src/read.ts").status.success());
 
     fixture.write(
         "src/read.ts",
         "export { readFile } from 'node:unknown-builtin';\n",
     );
     run(&fixture, "post-edit", &[], false);
-    assert_eq!(hook(&fixture).status.code(), Some(2));
+    assert_eq!(hook(&fixture, "src/read.ts").status.code(), Some(2));
 }
 
 #[test]
