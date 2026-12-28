@@ -127,6 +127,54 @@ fn dependency(kind: DependencyReferenceKind, specifier: &str) -> DependencyRefer
 }
 
 #[test]
+fn conditional_dependencies_stay_within_their_enclosing_scope() {
+    let input = r#"
+mod outer {
+    #![cfg_attr(test, allow(dead_code))]
+    #[cfg(unix)]
+    mod inner { use crate::hidden; }
+    mod still_hidden;
+    #[path = "other.rs"]
+    mod redirected;
+}
+#[cfg(test)]
+use crate::test_only;
+use crate::visible;
+mod sibling;
+"#;
+    let analyze = |text| {
+        rust::analyze(
+            &source(text, "2021"),
+            &RuleLimits::default(),
+            &CancelToken::new(),
+        )
+        .unwrap()
+        .dependencies
+        .references
+    };
+    let conditional = dependency(
+        DependencyReferenceKind::RustUnsupported,
+        "conditional_attribute",
+    );
+    let references = analyze(input);
+    assert_eq!(references.len(), 4);
+    assert!(references.contains(&conditional));
+    assert!(references.contains(&dependency(
+        DependencyReferenceKind::RustUnsupported,
+        "path_attribute"
+    )));
+    assert!(references.contains(&dependency(
+        DependencyReferenceKind::RustUse,
+        "crate::visible"
+    )));
+    assert!(references.contains(&dependency(DependencyReferenceKind::RustModule, "sibling")));
+    assert_eq!(
+        analyze("#![cfg(unix)]\nmod child; use crate::other;"),
+        [conditional]
+    );
+}
+
+#[test]
 fn rust_dependency_fact_overflow_is_explicit_and_bounded() {
     use std::fmt::Write as _;
 

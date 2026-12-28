@@ -65,6 +65,16 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      # Keep release semantics but spend less time optimizing binaries we discard.
+      # Tags, scheduled builds and manual checks use the shipping profile unchanged.
+      - name: Configure disposable builds
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        run: |
+          {
+            echo 'CARGO_PROFILE_RELEASE_OPT_LEVEL=1'
+            echo 'CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16'
+            echo 'CARGO_PROFILE_RELEASE_LTO=off'
+          } >> "$GITHUB_ENV"
       - *rust-cache
       # Cargo builds the release binary for these tests. Package that same build.
       - name: Stress, scale and concurrent worktrees
@@ -203,6 +213,11 @@ jobs:
   coverage:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      # This job has its own dependency cache. llvm-cov still cleans the workspace
+      # crate and counters before measuring every run.
+      CARGO_LLVM_COV_TARGET_DIR: ${{ github.workspace }}/target
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Install coverage tool
@@ -211,6 +226,7 @@ jobs:
           tool: cargo-llvm-cov@0.8.7
       - name: Install LLVM tools
         run: rustup component add llvm-tools-preview
+      - *rust-cache
       - name: Coverage floor
         run: >-
           cargo llvm-cov --workspace --all-features --locked --summary-only
@@ -236,6 +252,8 @@ jobs:
       - name: Build and check documentation
         env:
           CARGO_PROFILE_DEV_DEBUG: "0"
+          # The dependency cache can restore empty directories without the site ownership marker.
+          OPCORE_DOCS_DIR: ${{ runner.temp }}/opcore-site
         run: scripts/build-docs.sh
 
   # Keep the protected check name. A failed or skipped dependency must fail this gate.
