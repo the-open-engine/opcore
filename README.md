@@ -35,24 +35,7 @@ Built by [The Open Engine](https://theopenengine.com/?utm_source=github&utm_medi
 
 ## How it works
 
-Two-tier enforcement from one root `.opcore.json`: a ~3 ms single-file check on every edit, and a ~80 ms whole-repo check before handoff, commit, or merge.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/opcore-loop-dark.png" />
-    <img src="docs/brand/opcore-loop-light.png" alt="Two-tier deterministic feedback loop: an agent or developer edits code, Fast Verify checks the edited file in ~3 ms on post-edit, Project Sense checks the whole repo in ~80 ms on stop, pre-commit, or CI, and any finding returns exact file, line, and rule for immediate in-session repair." width="840" />
-  </picture>
-</p>
-
-<details>
-<summary>Read the loop as text</summary>
-
-1. Any coding agent or developer writes or edits code.
-2. **Fast Verify (`post-edit`, ~3 ms)** checks the edited file for file length, function length, parameter count, nesting depth, cyclomatic complexity, and proactive headroom warnings.
-3. **Project Sense (`stop`, `pre-commit`, `ci`, ~80 ms)** diffs the whole repo against your Git baseline for runtime import cycles, cross-file duplication, growing public interfaces, dependency blast-radius caps, and stale bound docs.
-4. Any finding returns the exact file, line, and rule so it gets repaired in the same session before handoff.
-
-</details>
+One root `.opcore.json` drives two tiers: **Fast Verify** (~3 ms single-file AST check on every edit) and **Project Sense** (~80 ms whole-repo graph diff on `stop`, `pre-commit`, or `ci`). Findings return the exact file, line, and rule so they get repaired in the same session.
 
 <a id="examples"></a>
 
@@ -66,22 +49,13 @@ opcore sense: Findings (1 cycle, 0 duplicates, 1 doc requirement, 84 ms)
 
 ## What it prevents
 
-Over 100 consecutive feature changes on the same codebase, an unguarded coding agent passes every test while collapsing 39% of the repo into a single 20,161-line file. With Opcore enabled, every file stays bounded with zero introduced cycles and docs in sync.
+Measured across 100 consecutive feature changes on the same repository (same spec, same model; all runs passed 100/100 changes and full test suites):
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/opcore-before-after-dark.png" />
-    <img src="docs/brand/opcore-before-after-light.png" alt="Relay 100 longitudinal benchmark comparison: without Opcore, 35 files total 52,229 lines with src/store.ts reaching 20,161 lines (39% of the repo); with Opcore, 326 modular files stay at or below 1,500 lines (average 184 lines), with 0 import cycles and bound docs in sync." width="840" />
-  </picture>
-</p>
-
-<details>
-<summary>Read the benchmark summary as text</summary>
-
-- **Without Opcore:** 35 files, 52,229 `src` LOC. `src/store.ts` grew to 20,161 lines (39% of the repository); average file size reached 1,492 lines.
-- **With Opcore (≤1,500-line cap):** 326 modular files, largest file 1,500 lines, average file 184 lines, 0 import cycles, bound docs in sync. Both runs passed 100/100 feature changes and full test suites.
-
-</details>
+| Run | Source files | Largest file | Average file | Introduced cycles |
+|---|---:|---:|---:|---:|
+| **Without Opcore** | 35 | **20,161 lines** (`src/store.ts`, 39% of repo) | 1,492 lines | Unchecked |
+| **Opcore (`maxFileLines: 1500`)** | 326 | **1,500 lines** | 184 lines | 0 |
+| **Opcore (`maxFileLines: 200`)** | 334 | **200 lines** | 104 lines | 0 |
 
 ## What Opcore enforces
 
