@@ -23,7 +23,7 @@
   <img src="docs/brand/opcore-lockup-light.png" alt="Opcore" width="840" />
 </picture>
 <p><strong>Tests check behavior. Opcore enforces architecture.</strong></p>
-<p>Keep agent-built codebases clean at scale. Opcore runs deterministic code-health and architecture checks across coding agents, <code>pre-commit</code>, and CI — in milliseconds, with zero tokens, no account, and no telemetry.</p>
+<p>Deterministic code-health and architecture checks for coding agents, <code>pre-commit</code>, and CI. Local Rust binary — milliseconds, zero tokens, no account, no telemetry.</p>
 <p>
   <a href="https://github.com/the-open-engine/opcore/actions/workflows/opcore.yml?query=branch%3Amain+event%3Apush"><img alt="Opcore full repository verification" src="https://raw.githubusercontent.com/the-open-engine/opcore/opcore-badge/opcore.svg" height="34" /></a>
   &nbsp;
@@ -36,57 +36,31 @@
 </p>
 </div>
 <div class="example-wrap"><pre class="language-sh"><code>npm install -g --foreground-scripts @the-open-engine-company/opcore</code></pre></div>
-<p>Coding agents pass your tests while quietly rotting your architecture: 20,000-line god-files, circular imports, copy-paste drift, and docs that go stale after the first refactor.</p>
-<p><strong>Opcore</strong> is a local Rust binary that enforces per-file code health and repo-wide architecture against your Git baseline — so existing debt never blocks you and only new regressions fail. It never executes your project’s code. Works with any coding agent, Git <code>pre-commit</code>, or CI pipeline, with automatic hook setup for Claude Code and Codex.</p>
+<p>Coding agents pass your tests while quietly rotting your architecture: 20,000-line god-files, circular imports, copy-paste drift, and stale docs. <strong>Opcore</strong> checks per-file code health and repo-wide architecture against your Git baseline — existing debt never blocks you, only new regressions fail, and your project’s code is never executed. Automatic hook setup is included for Claude Code and Codex; use the same CLI and <code>.opcore.json</code> with any other agent, <code>pre-commit</code>, or CI.</p>
 <p>Built by <a href="https://theopenengine.com/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=opcore">The Open Engine</a>. Pairs with <a href="https://zeroshot.sh/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=opcore">Zeroshot</a>: Opcore checks each change as code is written, and Zeroshot runs independent agent reviewers before it lands.</p>
 <h2 id="how-it-works"><a class="doc-anchor" href="#how-it-works">§</a>How it works</h2>
-<p>Two-tier enforcement from one root <code>.opcore.json</code>: a ~3 ms single-file check on every edit, and a ~80 ms whole-repo check before handoff, commit, or merge.</p>
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/opcore-loop-dark.png" />
-    <img src="docs/brand/opcore-loop-light.png" alt="Two-tier deterministic feedback loop: an agent or developer edits code, Fast Verify checks the edited file in ~3 ms on post-edit, Project Sense checks the whole repo in ~80 ms on stop, pre-commit, or CI, and any finding returns exact file, line, and rule for immediate in-session repair." width="840" />
-  </picture>
-</p>
-<details>
-<summary>Read the loop as text</summary>
-<ol>
-<li>Any coding agent or developer writes or edits code.</li>
-<li><strong>Fast Verify (<code>post-edit</code>, ~3 ms)</strong> checks the edited file for file length, function length, parameter count, nesting depth, cyclomatic complexity, and proactive headroom warnings.</li>
-<li><strong>Project Sense (<code>stop</code>, <code>pre-commit</code>, <code>ci</code>, ~80 ms)</strong> diffs the whole repo against your Git baseline for runtime import cycles, cross-file duplication, growing public interfaces, dependency blast-radius caps, and stale bound docs.</li>
-<li>Any finding returns the exact file, line, and rule so it gets repaired in the same session before handoff.</li>
-</ol>
-</details>
+<p>One root <code>.opcore.json</code> drives two tiers: <strong>Fast Verify</strong> (~3 ms single-file AST check on every edit) and <strong>Project Sense</strong> (~80 ms whole-repo graph diff on <code>stop</code>, <code>pre-commit</code>, or <code>ci</code>). Findings return the exact file, line, and rule so they get repaired in the same session.</p>
 <p><a id="examples"></a></p>
 <div class="example-wrap"><pre class="language-text"><code>$ opcore run pre-commit
 opcore: Clean (0 diagnostics, 8/8 files covered, 3 ms)
 opcore sense: Findings (1 cycle, 0 duplicates, 1 doc requirement, 84 ms)
   cycle: src/billing/tax.ts -&gt; src/billing/ledger.ts (2 files)
   documentation: src/billing/tax.ts changed without updating docs/billing.md</code></pre></div><h2 id="what-it-prevents"><a class="doc-anchor" href="#what-it-prevents">§</a>What it prevents</h2>
-<p>Over 100 consecutive feature changes on the same codebase, an unguarded coding agent passes every test while collapsing 39% of the repo into a single 20,161-line file. With Opcore enabled, every file stays bounded with zero introduced cycles and docs in sync.</p>
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/opcore-before-after-dark.png" />
-    <img src="docs/brand/opcore-before-after-light.png" alt="Relay 100 longitudinal benchmark comparison: without Opcore, 35 files total 52,229 lines with src/store.ts reaching 20,161 lines (39% of the repo); with Opcore, 326 modular files stay at or below 1,500 lines (average 184 lines), with 0 import cycles and bound docs in sync." width="840" />
-  </picture>
-</p>
-<details>
-<summary>Read the benchmark summary as text</summary>
-<ul>
-<li><strong>Without Opcore:</strong> 35 files, 52,229 <code>src</code> LOC. <code>src/store.ts</code> grew to 20,161 lines (39% of the repository); average file size reached 1,492 lines.</li>
-<li><strong>With Opcore (≤1,500-line cap):</strong> 326 modular files, largest file 1,500 lines, average file 184 lines, 0 import cycles, bound docs in sync. Both runs passed 100/100 feature changes and full test suites.</li>
-</ul>
-</details>
-<h2 id="what-opcore-enforces"><a class="doc-anchor" href="#what-opcore-enforces">§</a>What Opcore enforces</h2><div><table><thead><tr><th>Layer</th><th>What it enforces</th><th>How</th></tr></thead><tbody>
-<tr><td><strong>Fast Verify</strong> (~3 ms)</td><td>File length, function length, parameters, nesting, cyclomatic complexity, proactive headroom warnings (<code>opcore headroom</code>)</td><td>Single-file AST via Tree-sitter (<code>TS/JS</code>, <code>Python</code>, <code>Rust</code>, <code>Go</code>, <code>C</code>, <code>HCL/Terraform</code>, <code>Shell</code>, <code>Protobuf</code>)</td></tr>
-<tr><td><strong>Project Sense</strong> (~80 ms)</td><td>Runtime import cycles, cross-file duplication (language-aware test exclusion on by default), public interface growth, repo-scaled blast radius (<code>maxReachableDependents</code>)</td><td>Whole-repo static graph diffed against Git baseline (existing debt never blocks)</td></tr>
-<tr><td><strong>Doc Sync</strong></td><td>Markdown docs stay updated when bound files or directories (<code>"prefix": true</code>) change</td><td>Declarative bindings in <code>.opcore.json</code>, maintained with <code>opcore docs bind</code> and <code>opcore docs sync</code></td></tr>
-<tr><td><strong>Workflows</strong></td><td><code>post-edit</code>, <code>stop</code>, <code>pre-commit</code>, and <code>ci</code> with per-rule severities (<code>off | warn | error</code>)</td><td>One root <code>.opcore.json</code> shared across agents, hooks, and CI</td></tr>
+<p>Measured across 100 consecutive feature changes on the same repository — enforcing complexity, import cycles, duplication, doc sync, and file caps (every run passed 100/100 changes and full test suites):</p>
+<div><table><thead><tr><th>Configuration</th><th style="text-align: right">Files</th><th style="text-align: right">Largest file</th><th style="text-align: right">Share in 1 file</th><th style="text-align: right">Avg file</th></tr></thead><tbody>
+<tr><td><strong>Without Opcore</strong></td><td style="text-align: right">35</td><td style="text-align: right"><strong>20,161 lines</strong></td><td style="text-align: right"><strong>39%</strong></td><td style="text-align: right">1,492 lines</td></tr>
+<tr><td><strong>Opcore (1,500-line cap)</strong></td><td style="text-align: right">326</td><td style="text-align: right">1,500 lines</td><td style="text-align: right">2.5%</td><td style="text-align: right">184 lines</td></tr>
+<tr><td><strong>Opcore (200-line cap)</strong></td><td style="text-align: right">334</td><td style="text-align: right">200 lines</td><td style="text-align: right">0.6%</td><td style="text-align: right">104 lines</td></tr>
+</tbody></table>
+</div><h2 id="what-opcore-enforces"><a class="doc-anchor" href="#what-opcore-enforces">§</a>What Opcore enforces</h2><div><table><thead><tr><th>Layer</th><th>What it enforces</th><th>How</th></tr></thead><tbody>
+<tr><td><strong>Fast Verify</strong> (~3 ms)</td><td>File &amp; function size, params, nesting, cyclomatic complexity, headroom warnings</td><td>Tree-sitter AST (<code>TS/JS</code>, <code>Python</code>, <code>Rust</code>, <code>Go</code>, <code>C</code>, <code>HCL</code>, <code>Shell</code>, <code>Protobuf</code>)</td></tr>
+<tr><td><strong>Project Sense</strong> (~80 ms)</td><td>Runtime import cycles, cross-file duplication, public interface growth, blast-radius cap</td><td>Whole-repo static graph diffed against Git baseline</td></tr>
+<tr><td><strong>Doc Sync</strong></td><td>Bound Markdown docs stay updated when files or directories (<code>"prefix": true</code>) change</td><td>Declarative bindings in <code>.opcore.json</code> (<code>opcore docs bind</code> / <code>sync</code>)</td></tr>
 </tbody></table>
 </div><h2 id="zero-risk-first-run"><a class="doc-anchor" href="#zero-risk-first-run">§</a>Zero-risk first run</h2>
-<p>Inspect any existing repository in read-only mode without installing hooks or failing a build:</p>
-<div class="example-wrap"><pre class="language-sh"><code>npm install -g @the-open-engine-company/opcore
-opcore check --repo . --all --advisory</code></pre></div>
-<p>Requires Node.js 18+, Git, and Bash on Apple Silicon macOS or Linux x86-64 (glibc 2.39+). When you are ready to wire automatic agent hooks (Claude Code and Codex), run <code>opcore setup</code> (or <code>opcore doctor --repo .</code> to verify your setup).</p>
+<p>Inspect any existing repository in read-only mode without failing a build or modifying files:</p>
+<div class="example-wrap"><pre class="language-sh"><code>opcore check --repo . --all --advisory</code></pre></div>
+<p>Requires Node.js 18+, Git, and Bash on Apple Silicon macOS or Linux x86-64 (glibc 2.39+). Run <code>opcore setup</code> to wire agent hooks (<code>opcore setup --no-hooks</code> for CLI-only), or <code>opcore doctor --repo .</code> to verify your setup.</p>
 <h2 id="configure-everything-in-opcorejson"><a class="doc-anchor" href="#configure-everything-in-opcorejson">§</a>Configure everything in <code>.opcore.json</code></h2>
 <p>Every rule is optional and configurable in one root <code>.opcore.json</code> (generate editor completion with <code>opcore rules --schema &gt; .opcore.schema.json</code>):</p>
 <div class="example-wrap"><pre class="language-json"><code>{
@@ -114,12 +88,12 @@ opcore run ci --base &lt;base-commit&gt;             # branch diff gate in CI</c
 <p>Run <code>opcore check --repo . --all</code> or <code>opcore sense --repo .</code> directly for ad-hoc checks, and add <code>--json</code> or <code>--advisory</code> for structured or report-only output.</p>
 <h2 id="native-compiler-checks--asp"><a class="doc-anchor" href="#native-compiler-checks--asp">§</a>Native compiler checks &amp; ASP</h2>
 <ul>
-<li><strong>Opt-in native providers:</strong> Add <code>rust-native</code> (<code>cargo check</code>), <code>node-native</code> (TypeScript), or <code>python-native</code> (Pyright/mypy) to <code>stop</code>, <code>pre-commit</code>, or <code>ci</code> workflows. Automatic <code>post-edit</code> hooks never execute repository code. See <a href="docs/providers.html">Providers</a>.</li>
-<li><strong>Agent Server Protocol (ASP v1.0):</strong> Opcore includes the pinned ASP v1.0 definition and four check providers for external hosts and orchestrators. See <a href="asp/README.html">asp/README.md</a>.</li>
+<li><strong>Opt-in native providers:</strong> Add <code>rust-native</code> (<code>cargo check</code>), <code>node-native</code> (TypeScript), or <code>python-native</code> (Pyright/mypy) to <code>stop</code>, <code>pre-commit</code>, or <code>ci</code>. Automatic <code>post-edit</code> hooks never execute repository code. See <a href="docs/providers.html">Providers</a>.</li>
+<li><strong>Agent Server Protocol (ASP v1.0):</strong> Includes the pinned ASP v1.0 definition and four check providers for external hosts and orchestrators. See <a href="asp/README.html">asp/README.md</a>.</li>
 </ul>
 <h2 id="documentation--community"><a class="doc-anchor" href="#documentation--community">§</a>Documentation &amp; community</h2>
 <ul>
-<li><a href="docs/getting-started.html">Getting started</a> — source/archive installs, pre-commit and CI recipes, exit statuses, and <code>0.2.x</code> migration</li>
+<li><a href="docs/getting-started.html">Getting started</a> — source/archive installs, pre-commit and CI recipes, and exit statuses</li>
 <li><a href="docs/configuration.html">Configuration</a> — full <code>.opcore.json</code> reference, headroom advisories, and rule tuning</li>
 <li><a href="https://the-open-engine.github.io/opcore/dev/">Full documentation site</a> — CLI reference, <a href="https://the-open-engine.github.io/opcore/dev/docs/sense.html#dependency-envelope">Sense dependency envelope</a>, and public Rust API</li>
 <li><a href="CONTRIBUTING.html">Contributing</a> · <a href="https://theopenengine.com/discord">Discord</a> · <a href="https://github.com/the-open-engine/opcore/issues">Issues</a></li>
