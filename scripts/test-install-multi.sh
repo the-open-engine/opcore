@@ -24,10 +24,12 @@ run_install() {
 }
 
 assert_integrations() {
-  local name root
+  local name root schema
   for name in codex claude; do
     root="$test_home/.$name"
-    test -f "$root/opcore/install.receipt"
+    # A shared install must never look like a legacy v5 single-owner receipt.
+    read -r schema < "$root/opcore/install.receipt"
+    test "$schema" = opcore.install.v6
     test -f "$root/opcore/asp-server-python-native.json"
     test -x "$root/opcore/uninstall.sh"
   done
@@ -55,7 +57,8 @@ for first in codex claude; do
   assert_integrations
   test -f "$test_home/.codex/hooks.json"
   test -f "$test_home/.claude/settings.json"
-  run_install
+  # Exercise both removal orders, once after a reinstall and once on a fresh install.
+  if [[ "$first" == codex ]]; then run_install; fi
   run_install --uninstall --agent "$first"
   test ! -e "$test_home/.$first/opcore/install.receipt"
   test -x "$test_home/shared bin/opcore"
@@ -129,16 +132,6 @@ test ! -e "$test_home/shared bin/opcore"
 # The invalid preexisting settings are not owned by this installer.
 grep -Fx 'invalid json' "$test_home/.claude/settings.json" >/dev/null
 
-test_home="$fixture/ambiguous receipt"
-mkdir -p "$test_home/.codex" "$test_home/.claude"
-run_install --no-hooks
-cp "$test_home/.claude/opcore/install.receipt" "$fixture/receipt backup"
-printf 'hooks no\n' >> "$test_home/.claude/opcore/install.receipt"
-if run_install --uninstall --agent codex; then exit 1; fi
-test -f "$test_home/.codex/opcore/install.receipt"
-cp "$fixture/receipt backup" "$test_home/.claude/opcore/install.receipt"
-run_install --uninstall
-
 test_home="$fixture/no agent"
 mkdir -p "$test_home"
 if run_install; then exit 1; fi
@@ -186,25 +179,6 @@ for legacy in codex claude; do
   test ! -e "$test_home/shared bin/opcore"
 done
 
-# A prior v5 uninstaller must reject v6 instead of deleting a shared binary.
-test_home="$fixture/v5 uninstaller boundary"
-mkdir -p "$test_home/.codex" "$test_home/.claude"
-run_install --no-hooks
-legacy_v5_remove_probe() {
-  local schema
-  read -r schema < "$1"
-  [[ "$schema" == opcore.install.v5 ]] || return 1
-  rm -f -- "$2"
-}
-if legacy_v5_remove_probe \
-  "$test_home/.codex/opcore/install.receipt" \
-  "$test_home/shared bin/opcore"; then
-  printf 'a v5 cleanup path accepted a shared v6 receipt\n' >&2
-  exit 1
-fi
-test -x "$test_home/shared bin/opcore"
-run_install --uninstall
-
 # Invalid hook configuration must preserve every earlier integration and binary.
 for first in codex claude; do
   test_home="$fixture/failed update remove $first"
@@ -231,8 +205,9 @@ run_install --no-hooks
 owners=$(find "$test_home/.local/share/opcore/owners" -mindepth 1 -maxdepth 1 -type d)
 cp "$test_home/.claude/opcore/install.receipt" "$fixture/peer receipt"
 cp "$owners/claude" "$fixture/peer owner"
-for corruption in missing-receipt hidden-record trailing-bytes missing-owner; do
+for corruption in ambiguous-receipt missing-receipt hidden-record trailing-bytes missing-owner; do
   case "$corruption" in
+    ambiguous-receipt) printf 'hooks no\n' >> "$test_home/.claude/opcore/install.receipt" ;;
     missing-receipt) rm "$test_home/.claude/opcore/install.receipt" ;;
     hidden-record) cp "$owners/claude" "$owners/.unknown" ;;
     trailing-bytes) printf 'trailing' >> "$owners/claude" ;;

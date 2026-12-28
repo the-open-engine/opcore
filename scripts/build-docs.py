@@ -198,6 +198,7 @@ def link_error(page, link, site, documents):
 
 
 def check_links(site):
+    site = site.resolve()
     missing = []
     documents = {}
     for page in sorted(site.rglob("*.html")):
