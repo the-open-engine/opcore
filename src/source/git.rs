@@ -326,11 +326,7 @@ struct GitBlob {
 impl GitRepository {
     pub fn discover(path: &Path) -> Result<Self, SourceError> {
         let invocation = path.canonicalize().map_err(io_error)?;
-        let root = discover_root(&invocation)?;
-        let common_raw =
-            path_from_output(&git_at(&invocation, ["rev-parse", "--git-common-dir"])?)?;
-        let index_raw =
-            path_from_output(&git_at(&invocation, ["rev-parse", "--git-path", "index"])?)?;
+        let (root, common_raw, index_raw) = discover_paths(&invocation)?;
         let root = root.canonicalize().map_err(io_error)?;
         let common_dir = resolve_git_path(&invocation, common_raw)
             .canonicalize()
@@ -670,11 +666,43 @@ fn sentinel_from_scope(
     }
 }
 
-fn discover_root(invocation: &Path) -> Result<PathBuf, SourceError> {
-    let output =
-        bounded_git_output(git_command(invocation).args(["rev-parse", "--show-toplevel"]))?;
+fn discover_paths(invocation: &Path) -> Result<(PathBuf, PathBuf, PathBuf), SourceError> {
+    let output = discovery_output(invocation)?;
+    let mut paths = output.split_inclusive(|byte| *byte == b'\n');
+    if let (Some(root), Some(common), Some(index), None) =
+        (paths.next(), paths.next(), paths.next(), paths.next())
+    {
+        return Ok((
+            path_from_output(root)?,
+            path_from_output(common)?,
+            path_from_output(index)?,
+        ));
+    }
+    discover_paths_separately(invocation)
+}
+
+fn discover_paths_separately(
+    invocation: &Path,
+) -> Result<(PathBuf, PathBuf, PathBuf), SourceError> {
+    // rev-parse has no NUL separator for paths. Query each one separately
+    // when embedded newlines make the combined response ambiguous.
+    Ok((
+        path_from_output(&git_at(invocation, ["rev-parse", "--show-toplevel"])?)?,
+        path_from_output(&git_at(invocation, ["rev-parse", "--git-common-dir"])?)?,
+        path_from_output(&git_at(invocation, ["rev-parse", "--git-path", "index"])?)?,
+    ))
+}
+
+fn discovery_output(invocation: &Path) -> Result<Vec<u8>, SourceError> {
+    let output = bounded_git_output(git_command(invocation).args([
+        "rev-parse",
+        "--show-toplevel",
+        "--git-common-dir",
+        "--git-path",
+        "index",
+    ]))?;
     if output.status.success() {
-        return path_from_output(&output.stdout);
+        return Ok(output.stdout);
     }
     // Git has no distinct exit code for a missing repository. Only its C-locale discovery
     // diagnostic, with no nearby Git metadata to indicate a damaged worktree, permits a skip.
