@@ -47,13 +47,13 @@ opcore sense: Findings (1 cycle, 0 duplicates, 1 doc requirement, 84 ms)
 
 ## What it prevents
 
-Measured across 100 consecutive feature changes on the same repository (same spec, same model; every run passed 100/100 changes and full test suites):
+Measured across 100 consecutive feature changes on the same repository — enforcing complexity, import cycles, duplication, doc sync, and file caps (every run passed 100/100 changes and full test suites):
 
 | Configuration | Files | Largest file | Share in 1 file | Avg file |
 |---|---:|---:|---:|---:|
 | **Without Opcore** | 35 | **20,161 lines** | **39%** | 1,492 lines |
-| **1,500-line cap** | 326 | 1,500 lines | 2.5% | 184 lines |
-| **200-line cap** | 334 | 200 lines | 0.6% | 104 lines |
+| **Opcore (1,500-line cap)** | 326 | 1,500 lines | 2.5% | 184 lines |
+| **Opcore (200-line cap)** | 334 | 200 lines | 0.6% | 104 lines |
 
 ## What Opcore enforces
 
