@@ -67,6 +67,10 @@ assert_cmd = "2.1.2"
 hex = "0.4.3"
 sha2 = "0.10.9"
 
+# Native provider tests hash full runtime executables on capture and revalidation.
+[profile.test.package.sha2]
+opt-level = 3
+
 [profile.release]
 codegen-units = 1
 lto = "thin"

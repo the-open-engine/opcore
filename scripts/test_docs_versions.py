@@ -237,7 +237,10 @@ class DocumentationVersions(unittest.TestCase):
         )
         builder = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(builder)
-        builder.check_links(self.snapshot)
+        # macOS temporary roots can be reached through a symlink such as /var.
+        alias = self.root / "linked-snapshot"
+        alias.symlink_to(self.snapshot, target_is_directory=True)
+        builder.check_links(alias)
         site = self.publish("v0.3.0", stable=True)
         builder.check_links(site)
         (site / "v0.3/api/src/opcore/api.rs.html").write_text('<span id="1">one</span>')

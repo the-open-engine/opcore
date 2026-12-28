@@ -76,11 +76,15 @@ stored snapshots before adding another version.
 
 ## Publication and recovery
 
-After a successful push-triggered CI run, **Publish versioned documentation**
-builds the exact source commit. A `main` build updates `dev`; a completed release
-build updates its `vX.Y` archive and selects the newest archived minor for
-`stable`. The publisher verifies that
-the source belongs to `main`, that a release tag resolves to that source, and
+On a push to `main`, CI builds the site with full Git history and retains the
+checked pages for seven days. After CI passes, **Publish versioned documentation**
+downloads the snapshot from that run by commit ID. It updates `dev` only if
+the commit is still current on `main`. If the artifact has expired, use the
+development recovery command below to build from source.
+
+For a completed release, the publisher builds the exact tagged commit, updates
+its `vX.Y` archive and selects the newest archived minor for `stable`. It verifies
+that the source belongs to `main`, that a release tag resolves to that source, and
 that its exact patch version matches the Cargo package. Stable selection uses
 the published archives, so a newer tag whose build has not finished cannot
 block documentation publication.
