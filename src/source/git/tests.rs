@@ -1,6 +1,33 @@
 use super::{test_support::initialize_repository, *};
 
 #[test]
+fn discovery_from_subdirectories_keeps_the_worktree_index_and_common_directory_distinct() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("main");
+    initialize_repository(&root);
+    let main = GitRepository::discover(&root.join("src")).unwrap();
+    assert_eq!(main.root, root.canonicalize().unwrap());
+    assert_eq!(main.common_dir, main.root.join(".git"));
+    let main_index = main.index_path.canonicalize().unwrap();
+    assert_eq!(main_index, main.common_dir.join("index"));
+
+    for name in ["linked", "linked\nline"] {
+        let linked = temp.path().join(name);
+        git_at(
+            &root,
+            ["worktree", "add", "-q", "--detach", &format!("../{name}")],
+        )
+        .unwrap();
+        let other = GitRepository::discover(&linked.join("src")).unwrap();
+        assert_eq!(other.root, linked.canonicalize().unwrap());
+        assert_eq!(other.repository_id, main.repository_id);
+        let linked_index = other.index_path.canonicalize().unwrap();
+        assert_ne!(linked_index, main_index);
+        assert!(linked_index.starts_with(main.common_dir.join("worktrees")));
+    }
+}
+
+#[test]
 fn git_process_output_is_actively_bounded() {
     let mut command = std::process::Command::new("sh");
     command.args(["-c", "printf 123456789"]);
