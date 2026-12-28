@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'latest' }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
@@ -27,52 +27,61 @@ jobs:
       - name: Minimum supported Rust
         run: cargo +1.95.0 check --workspace --all-targets --all-features --locked
 
-  verify:
+  linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Install dependency policy tool
         uses: taiki-e/install-action@849bd009f730a24e9db18262f4e9f062591dee39 # v2.61.5
         with:
           tool: cargo-deny@0.20.2
+      # Fetch current advisories and registry data before restoring dependencies.
       - name: Dependency policy
         run: cargo deny check
-      - name: Toolchain
-        run: rustup show active-toolchain
+      - &rust-cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: github.ref_type != 'tag'
+        with:
+          cache-bin: false
+          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - name: Production panic policy
         run: cargo clippy --lib --bins --all-features --locked -- -D warnings -D clippy::unwrap_used -D clippy::expect_used
-      - name: Documentation
-        env:
-          RUSTDOCFLAGS: -D warnings
-        run: cargo doc --workspace --all-features --no-deps --locked
       - name: Tests
         run: cargo test --workspace --all-features --locked
-      - name: Bounded stress proof
-        run: cargo test --release --locked --test stress -- --ignored
-      - name: Sense scale and concurrent-worktree proofs
-        run: cargo test --release --locked --test sense_stress -- --ignored --nocapture --test-threads=1
+
+  release-checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - *rust-cache
+      # Cargo builds the release binary for these tests. Package that same build.
+      - name: Stress, scale and concurrent worktrees
+        if: runner.os == 'Linux'
+        run: cargo test --release --locked --test stress --test sense_stress -- --ignored --nocapture --test-threads=1
       - name: Release artifact
         env:
           OPCORE_DIST_DIR: ${{ runner.temp }}/opcore-dist
         run: scripts/build-release.sh
-      - name: Installer
-        run: scripts/test-install.sh "${{ runner.temp }}/opcore-dist/opcore"
       - name: Set up Node 18 for packaged installer integration
+        if: runner.os == 'Linux'
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "18"
           package-manager-cache: false
-      - name: npm facade with the release binary
-        working-directory: npm/opcore
-        env:
-          OPCORE_TEST_BINARY: ${{ runner.temp }}/opcore-dist/opcore
-        run: npm test
       - name: Self assessment
+        if: runner.os == 'Linux'
         env:
           XDG_CACHE_HOME: ${{ runner.temp }}/opcore-self-cache
         run: |
@@ -90,28 +99,40 @@ jobs:
           assert not sense["introducedCycles"] and not sense["introducedDuplicates"]
           assert not sense["interfaceFindings"] and not sense["documentationRequirements"]
           PY
-      - name: Bundle Linux release
-        id: linux-release
+      - name: Bundle release
+        id: bundle
         env:
           DIST_DIR: ${{ runner.temp }}/opcore-dist
         run: |
           archive=$(scripts/bundle-release.sh "$DIST_DIR" "$RUNNER_TEMP")
           printf 'archive=%s\n' "$archive" >> "$GITHUB_OUTPUT"
           printf 'artifact=%s\n' "$(basename "$archive" .tar.gz)" >> "$GITHUB_OUTPUT"
-      - name: Validate Linux bundle with npm extractor
-        run: node npm/opcore/test/bundle-smoke.js "${{ steps.linux-release.outputs.archive }}"
-      - name: Packed npm installation and failure recovery
+      - name: Validate bundle with npm extractor
+        run: node npm/opcore/test/bundle-smoke.js "${{ steps.bundle.outputs.archive }}"
+      - name: Release user journey
+        run: scripts/test-user-journey.sh "${{ steps.bundle.outputs.archive }}"
+      - name: Installer and packed npm lifecycle
         env:
-          OPCORE_TEST_BUNDLE: ${{ steps.linux-release.outputs.archive }}
-        run: node --test npm/opcore/test/lifecycle.test.js
-      - name: Linux release user journey
-        run: scripts/test-user-journey.sh "${{ steps.linux-release.outputs.archive }}"
-      - name: Retain Linux release
+          OPCORE_TEST_BINARY: ${{ runner.temp }}/opcore-dist/opcore
+          OPCORE_TEST_BUNDLE: ${{ steps.bundle.outputs.archive }}
+        run: |
+          # Each suite has its own temporary homes and reads the same release.
+          scripts/test-install.sh "$OPCORE_TEST_BINARY" &
+          installer=$!
+          status=0
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            npm --prefix npm/opcore test || status=$?
+          else
+            node --test npm/opcore/test/lifecycle.test.js || status=$?
+          fi
+          wait "$installer" || status=$?
+          exit "$status"
+      - name: Retain release
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ${{ steps.linux-release.outputs.artifact }}
-          path: ${{ steps.linux-release.outputs.archive }}
+          name: ${{ steps.bundle.outputs.artifact }}
+          path: ${{ steps.bundle.outputs.archive }}
           compression-level: 0
           if-no-files-found: error
           retention-days: 1
@@ -170,7 +191,9 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
+      # Linux release-checks runs the full Node 18 suite with the binary and archive.
       - name: Test npm facade
+        if: matrix.node == 24
         working-directory: npm/opcore
         run: npm test
       - name: Pack npm facade
@@ -198,51 +221,40 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - *rust-cache
       - name: macOS tests
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
         run: cargo test --workspace --all-features --locked
-      - name: macOS release artifact
-        env:
-          OPCORE_DIST_DIR: ${{ runner.temp }}/opcore-dist
-        run: scripts/build-release.sh
-      - name: macOS installer
-        run: scripts/test-install.sh "${{ runner.temp }}/opcore-dist/opcore"
-      - name: Bundle macOS release
-        id: macos-release
-        env:
-          DIST_DIR: ${{ runner.temp }}/opcore-dist
-        run: |
-          archive=$(scripts/bundle-release.sh "$DIST_DIR" "$RUNNER_TEMP")
-          printf 'archive=%s\n' "$archive" >> "$GITHUB_OUTPUT"
-          printf 'artifact=%s\n' "$(basename "$archive" .tar.gz)" >> "$GITHUB_OUTPUT"
-      - name: Validate macOS bundle with npm extractor
-        run: node npm/opcore/test/bundle-smoke.js "${{ steps.macos-release.outputs.archive }}"
-      - name: Packed npm installation and failure recovery
-        env:
-          OPCORE_TEST_BUNDLE: ${{ steps.macos-release.outputs.archive }}
-        run: node --test npm/opcore/test/lifecycle.test.js
-      - name: macOS release user journey
-        run: scripts/test-user-journey.sh "${{ steps.macos-release.outputs.archive }}"
-      - name: Retain macOS release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: ${{ steps.macos-release.outputs.artifact }}
-          path: ${{ steps.macos-release.outputs.archive }}
-          compression-level: 0
-          if-no-files-found: error
-          retention-days: 1
 
   docs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - *rust-cache
       - name: Build and check documentation
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
         run: scripts/build-docs.sh
+
+  # Keep the protected check name. A failed or skipped dependency must fail this gate.
+  verify:
+    if: always()
+    needs: [msrv, linux, release-checks, maintenance, npm-facade, coverage, portability, docs]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require every job to pass
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          jq 'map_values(.result)' <<< "$JOBS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$JOBS"
 
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [msrv, verify, maintenance, npm-facade, coverage, portability, docs]
+    needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: release
