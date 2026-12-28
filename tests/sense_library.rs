@@ -20,6 +20,12 @@ async fn library_graph_matches_cli_tree_export() {
         ("src/lib.rs", "mod child;\n"),
         ("src/child.rs", "pub const VALUE: u8 = 1;\n"),
         ("dynamic.js", "import(process.env.X);\n"),
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"sense":{"cIncludePaths":["include"]}}"#,
+        ),
+        ("consumer.c", "#include \"api.h\"\n"),
+        ("include/api.h", "int api(void);\n"),
     ]);
     let head = std::process::Command::new("git")
         .arg("-C")
@@ -48,6 +54,9 @@ async fn library_graph_matches_cli_tree_export() {
     assert_eq!(graph.partial, cli["status"] == "partial");
     assert!(graph.partial, "the dynamic import is an explicit gap");
     assert!(!graph.files_truncated && !graph.edges_truncated);
+    assert!(graph.edges.iter().any(|edge| edge.source == "consumer.c"
+        && edge.target == "include/api.h"
+        && edge.kind == DependencyKind::Runtime));
     assert!(
         graph
             .edges

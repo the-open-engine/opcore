@@ -476,3 +476,55 @@ fn pure_barrels_skip_only_export_caps_and_mixed_exports_still_warn() {
     );
     assert!(advisory(&fixture, "barrel.ts").contains("module exports 3/2"));
 }
+
+#[test]
+fn c_header_advisories_match_hook_eligibility_and_competing_caps() {
+    let fixture = RepositoryFixture::new(&[
+        (
+            "include/api.h",
+            "#include \"other.h\"\nint one(void);\nint two(void);\n",
+        ),
+        ("include/other.h", "int other(void);\n"),
+        (
+            "main.c",
+            "#include \"api.h\"\nint main(void) {return one();}\n",
+        ),
+        ("api_test.h", "int one(void);\nint two(void);\n"),
+    ]);
+    let mut config = json!({"schemaVersion":1,"sense":{"cIncludePaths":["include"],
+        "maxModuleExports":2,"maxDependencyTargets":10,"importantFanIn":1,"importantMaxDependencyTargets":1},
+        "verify":{"maxFileLines":3,"maxFunctionLines":1}});
+    configure(&fixture, &config);
+    let warning = advisory(&fixture, "include/api.h");
+    assert!(warning.contains("file lines 3/3"), "{warning}");
+    assert!(
+        warning.contains("confirmed dependency targets 1/1"),
+        "{warning}"
+    );
+    assert!(warning.contains("module exports 2/2"), "{warning}");
+    assert!(!fixture.cache().exists());
+    for (path, warns) in [
+        ("include/api.h", true),
+        ("api_test.h", false),
+        ("main.c", false),
+    ] {
+        let payload = serde_json::to_vec(&json!({"tool_name":"Read","cwd":fixture.repo(),
+            "tool_input":{"file_path":path}}))
+        .unwrap();
+        let result = run(&fixture, &["headroom", "--hook"], Some(&payload));
+        assert!(result.status.success());
+        assert_eq!(
+            String::from_utf8_lossy(&result.stdout).contains("module exports"),
+            warns
+        );
+    }
+    config["rules"] = json!({"sense.interface.module_exports":{"severity":"off"},
+        "sense.interface.dependency_targets":{"exclude":["include"]},
+        "sense.interface.important_dependency_targets":{"exclude":["include"]}});
+    configure(&fixture, &config);
+    let warning = advisory(&fixture, "include/api.h");
+    assert!(warning.contains("file lines 3/3"));
+    assert!(!warning.contains("module exports"));
+    assert!(!warning.contains("dependency targets"));
+    assert!(!fixture.cache().exists());
+}

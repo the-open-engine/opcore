@@ -490,3 +490,80 @@ fn worktree_size_paths(
     paths.extend(untracked_paths(root, selected)?);
     present_source_paths(root, paths)
 }
+
+// Include roots are metadata-only inputs. Check every component in the selected view,
+// never resolve symlinks and never inspect ambient compiler search directories.
+impl super::GitRepository {
+    pub(crate) fn validate_c_include_paths(
+        &self,
+        paths: &[RepoPath],
+        view: &crate::policy::ConfigView,
+    ) -> Result<(), SourceError> {
+        if paths.is_empty() {
+            return Ok(());
+        }
+        let prefixes = c_include_prefixes(paths)?;
+        if matches!(view, crate::policy::ConfigView::Worktree) {
+            validate_include_directories(&self.root, &prefixes)?;
+        } else {
+            self.validate_committed_include_paths(&prefixes, view)?;
+        }
+        Ok(())
+    }
+    fn validate_committed_include_paths(
+        &self,
+        prefixes: &BTreeSet<RepoPath>,
+        view: &crate::policy::ConfigView,
+    ) -> Result<(), SourceError> {
+        let entries = match view {
+            crate::policy::ConfigView::Tree(reference) => {
+                let tree = super::resolve_tree(&self.root, reference)?;
+                super::tree_entries(&self.root, &tree, prefixes)?
+            }
+            _ => super::index_entries(&self.root, prefixes)?,
+        };
+        if let Some((path, _)) = entries.first_key_value() {
+            return Err(SourceError::Invalid(format!(
+                "sense.cIncludePaths contains a non-directory or symlink component: {path}"
+            )));
+        }
+        Ok(())
+    }
+}
+
+fn c_include_prefixes(paths: &[RepoPath]) -> Result<BTreeSet<RepoPath>, SourceError> {
+    let mut prefixes = BTreeSet::new();
+    for path in paths {
+        for (offset, byte) in path.as_bytes().iter().enumerate() {
+            if *byte == b'/' {
+                if prefixes.len() >= crate::limits::MAX_AUXILIARY_PATHS {
+                    return Err(SourceError::Incomplete(
+                        "C include path components exceed the auxiliary path safety bound".into(),
+                    ));
+                }
+                prefixes.insert(parse_path(&path.as_bytes()[..offset])?);
+            }
+        }
+        prefixes.insert(path.clone());
+    }
+    Ok(prefixes)
+}
+
+fn validate_include_directories(
+    root: &Path,
+    prefixes: &BTreeSet<RepoPath>,
+) -> Result<(), SourceError> {
+    for path in prefixes {
+        match fs::symlink_metadata(root.join(path.to_path_buf())) {
+            Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(io_error(error)),
+            Ok(_) => {
+                return Err(SourceError::Invalid(format!(
+                    "sense.cIncludePaths contains a non-directory or symlink component: {path}"
+                )));
+            }
+        }
+    }
+    Ok(())
+}

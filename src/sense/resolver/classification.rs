@@ -21,7 +21,9 @@ impl ReferenceClass {
 
 pub(super) const fn reference_class(kind: DependencyReferenceKind) -> ReferenceClass {
     match kind {
-        DependencyReferenceKind::NodeRuntime
+        DependencyReferenceKind::CInclude
+        | DependencyReferenceKind::CSystemInclude
+        | DependencyReferenceKind::NodeRuntime
         | DependencyReferenceKind::PythonRelative
         | DependencyReferenceKind::PythonAbsolute
         | DependencyReferenceKind::GoImport => ReferenceClass::Edge(EdgeKind::Runtime),
@@ -29,7 +31,8 @@ pub(super) const fn reference_class(kind: DependencyReferenceKind) -> ReferenceC
         DependencyReferenceKind::RustModule | DependencyReferenceKind::RustUse => {
             ReferenceClass::Edge(EdgeKind::Structural)
         }
-        DependencyReferenceKind::NodeUnsupportedDynamic
+        DependencyReferenceKind::CUnsupportedInclude
+        | DependencyReferenceKind::NodeUnsupportedDynamic
         | DependencyReferenceKind::RustUnsupported
         | DependencyReferenceKind::GoUnsupportedImport
         | DependencyReferenceKind::GoUnsupportedConditional => ReferenceClass::Unsupported,

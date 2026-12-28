@@ -124,6 +124,8 @@ impl Default for Policy {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct SensePolicy {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub c_include_paths: Vec<RepoPath>,
     pub block_structural_cycles: bool,
     pub block_directory_cycles: bool,
     pub important_fan_in: usize,
@@ -145,6 +147,7 @@ impl Default for SensePolicy {
     fn default() -> Self {
         let defaults = SenseOptions::default();
         Self {
+            c_include_paths: Vec::new(),
             important_fan_in: defaults.high_impact_threshold,
             important_max_file_lines: defaults.important_max_file_lines,
             max_growing_file_lines: defaults.max_growing_file_lines,
@@ -167,6 +170,7 @@ impl Policy {
     #[must_use]
     pub fn sense_options(&self) -> SenseOptions {
         SenseOptions {
+            c_include_paths: self.sense.c_include_paths.clone(),
             include_edges: false,
             rules: self.rules.clone(),
             limits: self.verify,
@@ -272,6 +276,19 @@ impl Policy {
         ensure!(
             self.sense.important_max_dependency_targets <= MAX_GRAPH_EDGES,
             "sense.importantMaxDependencyTargets exceeds the graph safety bound"
+        );
+        ensure!(
+            self.sense.c_include_paths.len() <= settings::MAX_TARGET_PATHS,
+            "sense.cIncludePaths exceeds path limit"
+        );
+        ensure!(
+            self.sense
+                .c_include_paths
+                .iter()
+                .collect::<BTreeSet<_>>()
+                .len()
+                == self.sense.c_include_paths.len(),
+            "sense.cIncludePaths contains duplicate paths"
         );
         self.sense.max_reachable_dependents.validate()?;
         blast_radius::validate_overrides(&self.sense.reachable_dependents_overrides)?;
@@ -466,17 +483,12 @@ impl PolicySnapshot {
             .unwrap_or(true);
         let workflow_checks = settings
             .and_then(|settings| settings.checks.clone())
-            .unwrap_or_else(|| {
-                if workflow == Some(Workflow::PostEdit) {
-                    vec![WorkflowCheck::Verify]
-                } else {
-                    vec![WorkflowCheck::Verify, WorkflowCheck::Sense]
-                }
-            });
+            .unwrap_or_else(|| default_workflow_checks(workflow));
         let match_read_calls = settings
             .and_then(|settings| settings.match_read_calls)
             .unwrap_or(false);
         let policy = configuration.resolve(workflow)?;
+        validate_include_roots(root, &policy, &view)?;
         let mut digest = configuration_digest(&policy, workflow_enabled)?;
         if matches!(workflow, Some(Workflow::PostEdit | Workflow::Stop)) {
             digest = format!(
@@ -506,6 +518,10 @@ impl PolicySnapshot {
     }
 
     pub fn is_current(&self) -> Result<bool> {
+        if !self.policy.sense.c_include_paths.is_empty() {
+            GitRepository::discover(&self.root)?
+                .validate_c_include_paths(&self.policy.sense.c_include_paths, &self.view)?;
+        }
         if let Some(capture) = &self.capture {
             let repository = GitRepository::discover(&self.root)?;
             return Ok(repository.is_auxiliary_current(capture)?);
@@ -671,3 +687,19 @@ fn read_once(path: &Path) -> Result<Option<Vec<u8>>> {
 
 #[cfg(test)]
 mod tests;
+
+fn validate_include_roots(root: &Path, policy: &Policy, view: &ConfigView) -> Result<()> {
+    if !policy.sense.c_include_paths.is_empty() {
+        GitRepository::discover(root)?
+            .validate_c_include_paths(&policy.sense.c_include_paths, view)?;
+    }
+    Ok(())
+}
+
+fn default_workflow_checks(workflow: Option<Workflow>) -> Vec<WorkflowCheck> {
+    if workflow == Some(Workflow::PostEdit) {
+        vec![WorkflowCheck::Verify]
+    } else {
+        vec![WorkflowCheck::Verify, WorkflowCheck::Sense]
+    }
+}

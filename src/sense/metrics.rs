@@ -503,6 +503,8 @@ fn shape_member_metric(kind: crate::model::InterfaceShapeKind) -> &'static str {
     match kind {
         crate::model::InterfaceShapeKind::Interface => "exported_interface_members",
         crate::model::InterfaceShapeKind::Struct => "exported_struct_fields",
+        crate::model::InterfaceShapeKind::Enum => "exported_enum_members",
+        crate::model::InterfaceShapeKind::Union => "exported_union_fields",
         crate::model::InterfaceShapeKind::TypeLiteralAlias => "exported_type_literal_members",
     }
 }

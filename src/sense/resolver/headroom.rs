@@ -9,15 +9,16 @@ use anyhow::Result;
 use super::{
     Projection, RepoPath, ResolutionContext, ResolutionIndex, SourceSnapshot, observe_file,
 };
-use crate::{analysis, cancel::CancelToken, facts, limits::RuleLimits, model::Language};
+use crate::{analysis, cancel::CancelToken, facts, model::Language, policy::Policy};
 
 pub(crate) fn project(
     snapshot: &SourceSnapshot,
     path: &RepoPath,
     modules: &BTreeMap<RepoPath, Arc<[u8]>>,
-    limits: &RuleLimits,
+    policy: &Policy,
     include_dependents: bool,
 ) -> Result<(Projection, RepoPath)> {
+    let limits = &policy.verify;
     let parser_options = serde_json::to_vec(limits)?;
     let mut file_facts = facts::FactMap::new();
     // Rust reachability requires ancestor module declarations. Other families need only
@@ -36,7 +37,13 @@ pub(crate) fn project(
             );
         }
     }
-    let index = ResolutionIndex::new(snapshot, &file_facts, &parser_options, modules);
+    let index = ResolutionIndex::new(
+        snapshot,
+        &file_facts,
+        &parser_options,
+        modules,
+        &policy.sense.c_include_paths,
+    );
     let logical_path = index.go.logical_path_for(path);
     let selected = snapshot
         .files()

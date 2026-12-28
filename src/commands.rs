@@ -559,10 +559,10 @@ const SUPPORTED: &[&str] = &[
 const METRICS: &[&str] = &["javascript", "typescript", "python", "rust", "go", "c"];
 const CALLABLE: &[&str] = &["javascript", "typescript", "python", "rust", "go"];
 const NODE: &[&str] = &["javascript", "typescript"];
-const RUNTIME: &[&str] = &["javascript", "typescript", "python", "go"];
+const RUNTIME: &[&str] = &["javascript", "typescript", "python", "go", "c"];
 const EDGE_SELECTORS: &[&str] = &["javascript", "typescript", "python"];
-const SHAPES: &[&str] = &["javascript", "typescript", "go"];
-const STRUCTURAL: &[&str] = &["javascript", "typescript", "python", "rust", "go"];
+const SHAPES: &[&str] = &["javascript", "typescript", "go", "c"];
+const STRUCTURAL: &[&str] = &["javascript", "typescript", "python", "rust", "go", "c"];
 const PYTHON: &[&str] = &["python"];
 const RUST: &[&str] = &["rust"];
 const HCL: &[&str] = &["hcl"];
@@ -659,7 +659,7 @@ const SENSE_RULES: &[RuleDescriptor] = &[
     rule(
         "sense.structural_cycle",
         "sense",
-        STRUCTURAL,
+        CALLABLE,
         "introduced_only",
         Some("sense.blockStructuralCycles"),
     ),

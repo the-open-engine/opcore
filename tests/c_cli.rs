@@ -109,7 +109,7 @@ fn rule_catalogue_advertises_only_supported_c_analysis() {
         ("sense.duplication.identical_file", true),
         ("sense.duplication.token_region", true),
         ("sense.duplication.callable_body", false),
-        ("sense.runtime_cycle", false),
+        ("sense.runtime_cycle", true),
     ] {
         let rule = value["sense"]
             .as_array()

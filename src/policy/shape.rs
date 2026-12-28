@@ -16,6 +16,7 @@ pub(super) fn validate(value: &Value) -> Result<()> {
     }
     defaults["sense"]["reachableDependentsOverrides"] =
         json!([{ "path":"path", "maxReachableDependents":0 }]);
+    defaults["sense"]["cIncludePaths"] = json!(["path"]);
     defaults["native"] = json!(["rust-native"]);
     defaults["documentation"]["bindings"] =
         json!([{"source":"path","document":"path","prefix":false}]);
@@ -121,7 +122,8 @@ fn validate_string(value: &Value, pointer: &str) -> Result<()> {
 }
 
 fn is_literal_path(pointer: &str) -> bool {
-    (pointer.contains("/reachableDependentsOverrides/") && pointer.ends_with("/path"))
+    pointer.contains("/cIncludePaths/")
+        || (pointer.contains("/reachableDependentsOverrides/") && pointer.ends_with("/path"))
         || pointer.contains("/targets/exclude/")
         || (pointer.contains("/targets/overrides/") && pointer.contains("/paths/"))
         || (pointer.starts_with("/documentation/bindings/")

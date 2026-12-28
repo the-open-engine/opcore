@@ -13,6 +13,7 @@ pub fn schema() -> Value {
         properties.insert(name.into(), scalar_section(&defaults[name]));
     }
     if let Some(sense) = properties.get_mut("sense") {
+        sense["properties"]["cIncludePaths"] = path_list(false);
         sense["properties"]["maxReachableDependents"] = reachable_limit_schema();
         sense["properties"]["reachableDependentsOverrides"] = json!({
             "type":"array", "maxItems":MAX_TARGET_PATHS, "default":[],

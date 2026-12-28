@@ -209,6 +209,8 @@ pub struct InterfaceCoverage {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EffectiveSensePolicy {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub c_include_paths: Vec<RepoPath>,
     #[serde(default)]
     pub rules: crate::policy::RulePolicies,
     pub minimum_identical_bytes: usize,

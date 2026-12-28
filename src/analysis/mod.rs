@@ -23,7 +23,7 @@ use crate::{
     },
 };
 
-pub const FACT_ABI: &str = "opcore.file-facts.v21";
+pub const FACT_ABI: &str = "opcore.file-facts.v23";
 pub(crate) const C_GRAMMAR_VERSION: &str = "0.24.2";
 pub(crate) const GO_GRAMMAR_VERSION: &str = "0.25.0";
 pub(crate) const GO_RUNTIME_VERSION: &str = "0.26.12";
