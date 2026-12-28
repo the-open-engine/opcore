@@ -290,7 +290,9 @@ fn collect_blast_radius_findings(
         }
         let (before_set, before_complete) = reverse_reachable(&path, &before_reverse, &mut budget);
         results.impact_truncated |= !before_complete;
-        if after_set.len() > before_set.len() {
+        let newly_crossed = before_set.len() <= limit;
+        let path_changed = changed_paths.contains(&path);
+        if after_set.len() > before_set.len() && (path_changed || newly_crossed) {
             results.findings.push(drag_finding(FindingSpec {
                 code: "sense.interface.reachable_dependents",
                 path: &path,

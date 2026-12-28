@@ -174,6 +174,78 @@ fn max_reachable_dependents_catches_transitive_blast_radius_growth() {
 }
 
 #[test]
+fn max_reachable_dependents_does_not_cascade_on_untouched_already_over_limit_files() {
+    let fx = RepositoryFixture::new(&[
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"sense":{"maxReachableDependents":2}}"#,
+        ),
+        ("src/core.ts", "export const core = 1;\n"),
+        (
+            "src/mid.ts",
+            "import { core } from './core';\nexport const mid = core;\n",
+        ),
+        (
+            "src/leaf1.ts",
+            "import { mid } from './mid';\nexport const l1 = mid;\n",
+        ),
+        (
+            "src/leaf2.ts",
+            "import { mid } from './mid';\nexport const l2 = mid;\n",
+        ),
+    ]);
+
+    // src/core.ts already has 3 dependents (> limit 2) in the baseline.
+    // Adding a new leaf file must not cascade findings onto untouched already-over-limit core.ts.
+    fx.write(
+        "src/leaf3.ts",
+        "import { mid } from './mid';\nexport const l3 = mid;\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    // src/mid.ts newly crosses 2 -> 3, so mid.ts is flagged, but untouched core.ts (3 -> 4) is not.
+    assert!(!ok);
+    assert_drag_finding(
+        &report,
+        "sense.interface.reachable_dependents",
+        "src/mid.ts",
+        (2, 3, 2),
+    );
+    let findings = report["interfaceFindings"].as_array().expect("findings");
+    assert!(
+        !findings.iter().any(|f| f["path"] == "src/core.ts"),
+        "untouched already-over-limit core.ts should not cascade: {report:#}"
+    );
+
+    // Committing leaf3 puts both core.ts (4) and mid.ts (3) over limit.
+    // Adding leaf4 without modifying either must stay clean.
+    commit_all(&fx, "both over limit");
+    fx.write(
+        "src/leaf4.ts",
+        "import { mid } from './mid';\nexport const l4 = mid;\n",
+    );
+    let (ok, report) = run_sense(&fx);
+    assert!(
+        ok,
+        "expected clean when only untouched over-limit hubs grew: {report:#}"
+    );
+    assert_eq!(report["status"], "clean");
+
+    // Modifying core.ts itself while adding a new dependent still flags core.ts.
+    fx.write("src/core.ts", "export const core = 2;\n");
+    let (ok, report) = run_sense(&fx);
+    assert!(
+        !ok,
+        "modifying over-limit hub while its dependents grow should still flag"
+    );
+    assert_drag_finding(
+        &report,
+        "sense.interface.reachable_dependents",
+        "src/core.ts",
+        (4, 5, 2),
+    );
+}
+
+#[test]
 fn block_structural_cycles_gates_rust_use_cycles_but_ignores_parent_child_mod() {
     let fx = RepositoryFixture::new(&[
         (
