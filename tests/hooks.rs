@@ -989,10 +989,34 @@ fn hook_paths_resolve_payload_cwd_and_root_alias_but_reject_source_symlinks() {
 }
 
 #[test]
+fn large_post_tool_payload_over_64kib_succeeds() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    let output = gate_with_payload(
+        &cache,
+        &json!({
+            "cwd": repo,
+            "tool_name": "Read",
+            "tool_input": {"file_path": "src/a.ts"},
+            "tool_response": "x".repeat(256 * 1024),
+        }),
+    );
+    assert!(
+        output.status.success(),
+        "expected large Read payload to succeed, got stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
 fn malformed_stop_payload_blocks_instead_of_claiming_a_clean_handoff() {
     let temp = tempfile::tempdir().unwrap();
     let (repo, cache) = initialized_repository(temp.path());
-    let output = stop_gate(&repo, &cache, &json!({"padding":"x".repeat(70_000)}));
+    let output = stop_gate(
+        &repo,
+        &cache,
+        &json!({"padding":"x".repeat(16 * 1024 * 1024 + 1)}),
+    );
     let report: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["decision"], "block");
     assert!(report["reason"].as_str().unwrap().contains("byte bound"));

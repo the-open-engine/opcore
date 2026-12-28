@@ -20,7 +20,7 @@ pub(crate) mod remediation;
 
 pub(crate) use diagnostics::diagnose;
 
-const MAX_HOOK_INPUT_BYTES: usize = 64 * 1024;
+const MAX_HOOK_INPUT_BYTES: usize = 16 * 1024 * 1024;
 const MAX_AGENT_CONFIG_BYTES: usize = 1024 * 1024;
 const RECEIPT_SCHEMA: &str = "opcore.hook-install.v2";
 const COMMAND_MARKER: &str = "opcore agent-gate";
