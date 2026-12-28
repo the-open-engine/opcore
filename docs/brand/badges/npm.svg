@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="62" height="26" viewBox="0 0 62 26" role="img" aria-labelledby="title desc">
+  <title id="title">Opcore on npm</title>
+  <desc id="desc">Install @the-open-engine-company/opcore from npm.</desc>
+  <rect x="0.5" y="0.5" width="61" height="25" rx="5" fill="#FAF7F1" stroke="#D9D2C5" stroke-width="1"/>
+  <g transform="translate(9, 7.5)">
+    <rect x="0" y="0" width="11" height="11" rx="1.5" fill="#C2240C"/>
+    <path d="M2.2 2.2h6.6v6.6H7.2V3.8H5.5v5H2.2z" fill="#FAF7F1"/>
+  </g>
+  <text x="40.5" y="16.8" text-anchor="middle" fill="#171411" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.2" font-weight="600">npm</text>
+</svg>
