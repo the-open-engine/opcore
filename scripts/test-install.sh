@@ -6,7 +6,16 @@ binary=${1:?usage: scripts/test-install.sh /path/to/opcore}
 temp_root=${TMPDIR:-/tmp}
 fixture=$(mktemp -d "$temp_root/opcore install.XXXXXX")
 fixture=$(cd -- "$fixture" && pwd -P)
-trap 'rm -rf -- "$fixture"' EXIT
+# The suites own separate temporary homes and only read the supplied binary.
+"$repo_root/scripts/test-install-multi.sh" "$binary" &
+multi_pid=$!
+cleanup_fixture() {
+  local status=$?
+  wait "$multi_pid" || status=$?
+  rm -rf -- "$fixture"
+  exit "$status"
+}
+trap cleanup_fixture EXIT
 report_failure() {
   local status=$? line=$1 command=$2
   printf 'installer test failed at line %s: %s\n' "$line" "$command" >&2
@@ -486,5 +495,3 @@ test ! -e "$hook_home/.agents/skills/opcore/SKILL.md"
 test ! -e "$hook_bin/opcore"
 
 printf 'installer test passed\n'
-
-"$repo_root/scripts/test-install-multi.sh" "$binary"

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use ra_ap_syntax::{
-    AstNode, SyntaxNode,
+    AstNode, SyntaxKind, SyntaxNode, WalkEvent,
     ast::{self, HasAttrs, HasName, PathSegmentKind},
 };
 
@@ -23,11 +23,24 @@ pub(super) fn extract(
     cancel: &CancelToken,
 ) -> Result<DependencyFacts, AnalysisError> {
     let mut collector = Collector::new(cancel);
-    for node in root.descendants() {
-        if let Some(module) = ast::Module::cast(node.clone()) {
-            collector.observe_module(&module)?;
-        } else if let Some(usage) = ast::Use::cast(node) {
-            collector.observe_use(&usage)?;
+    // Looking up inner attributes walks the entire item list. Inspect each scope
+    // once and keep only the outermost conditional node until we leave it.
+    let mut conditional = None;
+    for event in root.preorder() {
+        match event {
+            WalkEvent::Enter(node)
+                if matches!(
+                    node.kind(),
+                    SyntaxKind::SOURCE_FILE | SyntaxKind::MODULE | SyntaxKind::USE
+                ) =>
+            {
+                if conditional.is_none() && has_conditional_attribute(&node) {
+                    conditional = Some(node.clone());
+                }
+                collector.observe(node, conditional.is_some())?;
+            }
+            WalkEvent::Leave(node) if conditional.as_ref() == Some(&node) => conditional = None,
+            _ => {}
         }
     }
     Ok(collector.finish())
@@ -50,7 +63,20 @@ impl<'a> Collector<'a> {
         }
     }
 
-    fn observe_module(&mut self, module: &ast::Module) -> Result<(), AnalysisError> {
+    fn observe(&mut self, node: SyntaxNode, conditional: bool) -> Result<(), AnalysisError> {
+        if let Some(module) = ast::Module::cast(node.clone()) {
+            self.observe_module(&module, conditional)?;
+        } else if let Some(usage) = ast::Use::cast(node) {
+            self.observe_use(&usage, conditional)?;
+        }
+        Ok(())
+    }
+
+    fn observe_module(
+        &mut self,
+        module: &ast::Module,
+        conditional: bool,
+    ) -> Result<(), AnalysisError> {
         self.check_cancel()?;
         if module.item_list().is_some() {
             return Ok(());
@@ -63,7 +89,7 @@ impl<'a> Collector<'a> {
             self.push_unsupported(PATH_OVERRIDE);
             return Ok(());
         }
-        if is_conditional(module.syntax()) {
+        if conditional {
             self.push_unsupported(CONDITIONAL);
             return Ok(());
         }
@@ -73,9 +99,9 @@ impl<'a> Collector<'a> {
         Ok(())
     }
 
-    fn observe_use(&mut self, usage: &ast::Use) -> Result<(), AnalysisError> {
+    fn observe_use(&mut self, usage: &ast::Use, conditional: bool) -> Result<(), AnalysisError> {
         self.check_cancel()?;
-        if is_conditional(usage.syntax()) {
+        if conditional {
             self.push_unsupported(CONDITIONAL);
             return Ok(());
         }
@@ -234,18 +260,18 @@ fn inline_scope(node: &SyntaxNode) -> Vec<String> {
     modules
 }
 
-fn is_conditional(node: &SyntaxNode) -> bool {
-    node.ancestors().any(|ancestor| {
-        ast::Module::cast(ancestor.clone()).is_some_and(|module| {
-            has_attribute_including_inner(&module, "cfg")
-                || has_attribute_including_inner(&module, "cfg_attr")
-        }) || ast::Use::cast(ancestor.clone())
-            .is_some_and(|usage| has_attribute(&usage, "cfg") || has_attribute(&usage, "cfg_attr"))
-            || ast::SourceFile::cast(ancestor).is_some_and(|source| {
-                has_attribute_including_inner(&source, "cfg")
-                    || has_attribute_including_inner(&source, "cfg_attr")
-            })
-    })
+fn has_conditional_attribute(node: &SyntaxNode) -> bool {
+    if let Some(module) = ast::Module::cast(node.clone()) {
+        has_attribute_including_inner(&module, "cfg")
+            || has_attribute_including_inner(&module, "cfg_attr")
+    } else if let Some(usage) = ast::Use::cast(node.clone()) {
+        has_attribute(&usage, "cfg") || has_attribute(&usage, "cfg_attr")
+    } else {
+        ast::SourceFile::cast(node.clone()).is_some_and(|source| {
+            has_attribute_including_inner(&source, "cfg")
+                || has_attribute_including_inner(&source, "cfg_attr")
+        })
+    }
 }
 
 fn has_attribute(owner: &impl HasAttrs, name: &str) -> bool {
