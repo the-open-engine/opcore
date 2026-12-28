@@ -49,7 +49,7 @@ pub struct DependencyGraphEdge {
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DependencyKind {
-    /// Loaded when the dependent runs.
+    /// Runtime imports or C include dependencies (C edges describe source inclusion).
     Runtime,
     /// Used only for types (for example a TypeScript `import type`).
     TypeOnly,

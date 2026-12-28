@@ -60,7 +60,7 @@ pub(crate) fn measure(
         &workspace.after,
         path,
         &module_bytes,
-        &policy.verify,
+        policy,
         caps::needs_dependents(policy),
     )?;
     let mut values = interface_values(&projection, &logical_path, policy);

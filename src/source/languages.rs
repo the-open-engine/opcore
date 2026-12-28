@@ -487,8 +487,11 @@ pub(crate) fn is_test_like(path: &RepoPath) -> bool {
 }
 
 fn is_c_test_name(name: &str) -> bool {
-    has_extension(name.as_bytes(), b".c")
-        && (name.starts_with("test_") || name.ends_with("_test.c") || name.ends_with("_tests.c"))
+    let Some((stem, _)) = name.rsplit_once('.') else {
+        return false;
+    };
+    (has_extension(name.as_bytes(), b".c") || has_extension(name.as_bytes(), b".h"))
+        && (stem.starts_with("test_") || stem.ends_with("_test") || stem.ends_with("_tests"))
 }
 
 fn is_node_test_name(name: &str) -> bool {
@@ -539,6 +542,9 @@ mod test_classification {
             "src/test_widget.c",
             "src/widget_test.c",
             "src/widget_tests.c",
+            "src/test_widget.h",
+            "src/widget_test.h",
+            "widget_tests.h",
             "test/widget.c",
             "tests/widget.h",
             "__tests__/widget.c",
@@ -552,7 +558,7 @@ mod test_classification {
             "latest.ts",
             "contest.c",
             "testimony.c",
-            "widget_tests.h",
+            "contest.h",
             "testing/widget.c",
             "contest.py",
             "testimony.rs",

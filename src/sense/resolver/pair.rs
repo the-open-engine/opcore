@@ -14,6 +14,7 @@ pub(crate) struct PairInput<'a> {
     pub(crate) file_facts: &'a facts::FactMap,
     pub(crate) parser_options: &'a [u8],
     pub(crate) interface_paths: &'a BTreeSet<RepoPath>,
+    pub(crate) c_include_paths: &'a [RepoPath],
     pub(crate) go_modules: &'a super::super::engine::GoModuleViews,
 }
 
@@ -23,6 +24,7 @@ pub(crate) fn project_pair(input: PairInput<'_>) -> (Projection, Projection, BTr
         input.file_facts,
         input.parser_options,
         &input.go_modules.before,
+        input.c_include_paths,
     );
     let metadata_changed = input.go_modules.before != input.go_modules.after;
     let before_interface_paths =
@@ -61,6 +63,7 @@ fn project_changed(
             input.file_facts,
             input.parser_options,
             &input.go_modules.after,
+            input.c_include_paths,
         )
     });
     let comparison_index = after_index.as_ref().unwrap_or(before_index);

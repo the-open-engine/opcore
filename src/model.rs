@@ -329,6 +329,8 @@ pub struct InterfaceShapeFact {
 pub enum InterfaceShapeKind {
     Interface,
     Struct,
+    Enum,
+    Union,
     TypeLiteralAlias,
 }
 
@@ -380,6 +382,9 @@ pub enum DependencyReferenceKind {
     RustModule,
     RustUse,
     RustUnsupported,
+    CInclude,
+    CSystemInclude,
+    CUnsupportedInclude,
     GoImport,
     GoUnsupportedImport,
     GoUnsupportedConditional,

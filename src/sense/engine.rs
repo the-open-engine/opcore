@@ -45,6 +45,7 @@ const PARALLEL_FILE_THRESHOLD: usize = 8;
     reason = "SenseOptions exposes independent opt-in policy toggles"
 )]
 pub struct SenseOptions {
+    pub c_include_paths: Vec<RepoPath>,
     pub rules: crate::policy::RulePolicies,
     pub include_edges: bool,
     pub limits: RuleLimits,
@@ -71,6 +72,7 @@ impl Default for SenseOptions {
     fn default() -> Self {
         Self {
             rules: crate::policy::RulePolicies::default(),
+            c_include_paths: Vec::new(),
             include_edges: false,
             limits: RuleLimits::default(),
             high_impact_threshold: 10,
@@ -365,6 +367,7 @@ fn evaluate_graph(
             parser_options,
             interface_paths: &request.changed_paths,
             go_modules: &request.go_modules,
+            c_include_paths: &request.options.c_include_paths,
         });
     add_unsupported_coverage(&mut before_projection, request.before_unsupported_files);
     add_unsupported_coverage(&mut after_projection, request.after_unsupported_files);
@@ -867,6 +870,7 @@ fn partial_interface_coverage(projection: &Projection) -> bool {
 
 pub(super) fn effective_policy(options: &SenseOptions, files: usize) -> EffectiveSensePolicy {
     EffectiveSensePolicy {
+        c_include_paths: options.c_include_paths.clone(),
         rules: options.rules.clone(),
         minimum_identical_bytes: options.minimum_identical_bytes,
         minimum_callable_tokens: MIN_DEDUP_CALLABLE_TOKENS,

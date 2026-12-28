@@ -81,11 +81,15 @@ extern int feature(void);
         assert_eq!(result.parser_version, "0.24.2");
         assert_eq!(
             result.dependencies.status,
-            DependencyExtractionStatus::Unsupported
+            DependencyExtractionStatus::Complete
         );
         assert_eq!(
             result.interfaces.status,
-            InterfaceExtractionStatus::Unsupported
+            if path == "api.h" {
+                InterfaceExtractionStatus::Partial
+            } else {
+                InterfaceExtractionStatus::Complete
+            }
         );
         assert_eq!(
             result.region_fingerprints.status,
@@ -300,4 +304,185 @@ fn diagnostic_overflow_fails_instead_of_reporting_unsupported_clean_coverage() {
     assert!(
         matches!(analyze(&file, &limits, &CancelToken::new()), Err(AnalysisError::Parser(reason)) if reason.contains("diagnostics exceed"))
     );
+}
+
+#[test]
+fn c_header_surfaces_count_declarators_tags_aliases_and_shape_members() {
+    let text = r"
+int first(void), second(int parameter);
+int *pointer_result(void);
+int (*factory(void))(int);
+int (*private_callback)(int);
+extern int (*callback)(int), value, values[3];
+static int private_function(void);
+static int private_value;
+typedef int Count, *CountPointer;
+typedef struct { int one, two; int (*callback)(int); } Anonymous;
+struct Named { int one; struct { int nested; } child; unsigned flag : 2; };
+enum Color { RED, GREEN, BLUE };
+union Value { int integer; char *string; };
+static inline int helper(void) { extern int local; return local; }
+";
+    let result = analyze(
+        &source("api.h", text),
+        &RuleLimits::default(),
+        &CancelToken::new(),
+    )
+    .unwrap();
+    assert!(result.diagnostics.is_empty(), "{result:#?}");
+    let names = result
+        .interfaces
+        .exports
+        .iter()
+        .map(|fact| fact.exported_name.as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(
+        names,
+        std::collections::BTreeSet::from([
+            "first",
+            "second",
+            "pointer_result",
+            "factory",
+            "callback",
+            "value",
+            "values",
+            "Count",
+            "CountPointer",
+            "Anonymous",
+            "struct Named",
+            "enum Color",
+            "union Value"
+        ])
+    );
+    let shapes = result
+        .interfaces
+        .shapes
+        .iter()
+        .map(|shape| (shape.exported_name.as_str(), shape.member_count))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    assert_eq!(
+        shapes,
+        std::collections::BTreeMap::from([
+            ("Anonymous", 3),
+            ("struct Named", 3),
+            ("enum Color", 3),
+            ("union Value", 2)
+        ])
+    );
+    let implementation = analyze(
+        &source("api.c", text),
+        &RuleLimits::default(),
+        &CancelToken::new(),
+    )
+    .unwrap();
+    assert!(implementation.interfaces.exports.is_empty());
+    assert!(implementation.interfaces.shapes.is_empty());
+}
+
+#[test]
+fn c_conditional_and_macro_includes_never_fabricate_edges_or_complete_interfaces() {
+    let text = "#include \"literal.h\"\n#include <stdio.h>\n#include HEADER\n#if FEATURE\n#include \"conditional.h\"\nint conditional(void);\n#else\nint alternate(void);\n#endif\n";
+    let result = analyze(
+        &source("api.h", text),
+        &RuleLimits::default(),
+        &CancelToken::new(),
+    )
+    .unwrap();
+    assert_eq!(result.dependencies.references.len(), 4, "{result:#?}");
+    assert!(
+        !result
+            .dependencies
+            .references
+            .iter()
+            .any(|fact| fact.specifier == "conditional.h")
+    );
+    assert_eq!(result.interfaces.status, InterfaceExtractionStatus::Partial);
+    assert!(result.interfaces.exports.is_empty());
+}
+
+#[test]
+fn c_fact_limits_truncate_and_function_scoped_includes_are_retained() {
+    use std::fmt::Write as _;
+    let mut includes = String::new();
+    for index in 0..4097 {
+        writeln!(includes, "#include \"header{index}.h\"").unwrap();
+    }
+    let result = facts(&includes, &RuleLimits::default());
+    assert_eq!(
+        result.dependencies.status,
+        DependencyExtractionStatus::Truncated
+    );
+    assert_eq!(result.dependencies.references.len(), 4096);
+    let mut declarations = String::new();
+    for index in 0..4097 {
+        writeln!(declarations, "extern int value{index};").unwrap();
+    }
+    let result = analyze(
+        &source("api.h", &declarations),
+        &RuleLimits::default(),
+        &CancelToken::new(),
+    )
+    .unwrap();
+    assert_eq!(
+        result.interfaces.status,
+        InterfaceExtractionStatus::Truncated
+    );
+    assert_eq!(result.interfaces.exports.len(), 4096);
+    let result = facts(
+        "int f(void) {\n#include \"local.h\"\nreturn 0;\n}\n",
+        &RuleLimits::default(),
+    );
+    assert_eq!(result.dependencies.references[0].specifier, "local.h");
+}
+
+#[test]
+fn static_objects_and_nested_members_preserve_public_tags_without_leaking_scopes() {
+    let text = r"
+static struct Public { int a, b; } storage;
+static union Choice { int a; char b; } choice;
+static enum State { ON, OFF } state;
+struct Outer {
+    struct Inner { int a, b; } value;
+    union Nested { int a; char b; } nested;
+    enum Mode { FIRST, SECOND } mode;
+    struct { struct Deep { int x, y; } member; } anonymous;
+    int (*callback)(struct Prototype { int hidden; } *arg);
+};
+static void private_function(void) { struct Local { int hidden; } local; }
+";
+    let result = analyze(
+        &source("api.h", text),
+        &RuleLimits::default(),
+        &CancelToken::new(),
+    )
+    .unwrap();
+    assert!(result.diagnostics.is_empty(), "{result:?}");
+    assert_eq!(
+        result.interfaces.status,
+        InterfaceExtractionStatus::Complete
+    );
+    let shapes = result
+        .interfaces
+        .shapes
+        .iter()
+        .map(|item| (item.exported_name.as_str(), item.member_count))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    let expected = std::collections::BTreeMap::from([
+        ("struct Public", 2),
+        ("union Choice", 2),
+        ("enum State", 2),
+        ("struct Outer", 5),
+        ("struct Inner", 2),
+        ("union Nested", 2),
+        ("enum Mode", 2),
+        ("struct Deep", 2),
+    ]);
+    assert_eq!(shapes, expected);
+    let exports = result
+        .interfaces
+        .exports
+        .iter()
+        .map(|item| item.exported_name.as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(exports, expected.keys().copied().collect());
 }

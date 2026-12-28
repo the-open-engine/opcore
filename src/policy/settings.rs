@@ -228,6 +228,7 @@ override_fields!(HeadroomOverride, super::HeadroomPolicy, {
     enabled: bool, threshold_percent: u8, metrics: Vec<super::HeadroomMetric>,
 });
 override_fields!(SenseOverride, SensePolicy, {
+    c_include_paths: Vec<RepoPath>,
     important_fan_in: usize, important_max_file_lines: usize,
     max_growing_file_lines: usize, max_directory_files: usize,
     important_max_dependency_targets: usize, max_reachable_dependents: super::ReachableLimit,

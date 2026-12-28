@@ -1026,6 +1026,19 @@
           "default": false,
           "type": "boolean"
         },
+        "cIncludePaths": {
+          "default": [],
+          "items": {
+            "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+            "maxLength": 4096,
+            "minLength": 1,
+            "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+            "type": "string"
+          },
+          "maxItems": 256,
+          "type": "array",
+          "uniqueItems": true
+        },
         "importantFanIn": {
           "default": 10,
           "maximum": 10000,
@@ -2161,6 +2174,18 @@
                 "blockStructuralCycles": {
                   "type": "boolean"
                 },
+                "cIncludePaths": {
+                  "items": {
+                    "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                    "maxLength": 4096,
+                    "minLength": 1,
+                    "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                    "type": "string"
+                  },
+                  "maxItems": 256,
+                  "type": "array",
+                  "uniqueItems": true
+                },
                 "importantFanIn": {
                   "maximum": 10000,
                   "minimum": 1,
@@ -3291,6 +3316,18 @@
                 "blockStructuralCycles": {
                   "type": "boolean"
                 },
+                "cIncludePaths": {
+                  "items": {
+                    "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                    "maxLength": 4096,
+                    "minLength": 1,
+                    "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                    "type": "string"
+                  },
+                  "maxItems": 256,
+                  "type": "array",
+                  "uniqueItems": true
+                },
                 "importantFanIn": {
                   "maximum": 10000,
                   "minimum": 1,
@@ -4398,6 +4435,18 @@
                 },
                 "blockStructuralCycles": {
                   "type": "boolean"
+                },
+                "cIncludePaths": {
+                  "items": {
+                    "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                    "maxLength": 4096,
+                    "minLength": 1,
+                    "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                    "type": "string"
+                  },
+                  "maxItems": 256,
+                  "type": "array",
+                  "uniqueItems": true
                 },
                 "importantFanIn": {
                   "maximum": 10000,
@@ -5525,6 +5574,18 @@
                 },
                 "blockStructuralCycles": {
                   "type": "boolean"
+                },
+                "cIncludePaths": {
+                  "items": {
+                    "description": "Literal repository-relative file or subtree path; no glob syntax or dot/parent components.",
+                    "maxLength": 4096,
+                    "minLength": 1,
+                    "pattern": "^(?![A-Za-z]:)(?!/)(?!.*\\\\)(?!.*(?:^|/)(?:\\.|\\.\\.)(?:/|$))(?!.*//)(?!.*\\u0000)[^/]+(?:/[^/]+)*$",
+                    "type": "string"
+                  },
+                  "maxItems": 256,
+                  "type": "array",
+                  "uniqueItems": true
                 },
                 "importantFanIn": {
                   "maximum": 10000,
