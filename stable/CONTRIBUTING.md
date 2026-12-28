@@ -17,6 +17,8 @@ cargo fmt --all -- --check
 cargo test --workspace --all-features --locked
 ```
 
+Git fixtures initialize with `--template=` to avoid copying user-installed hooks or configuration into test repositories. Plain `cargo test` needs no `GIT_TEMPLATE_DIR` override.
+
 Before handoff, complete the applicable verification in AGENTS.md, including the Rust 1.95 compatibility check, Clippy, dependency policy, and installer/provider tests when affected. Missing cargo-deny or another required tool is a prerequisite to resolve. Use the existing test infrastructure; a documentation correction usually needs its examples and links checked rather than a new implementation-mirroring test.
 
 Open a pull request that states the user-visible problem, resulting behavior, and validation. Keep unrelated changes separate. Changes to architecture, protocol behavior, language coverage, cache identity, or verification conventions also require an AGENTS.md update.

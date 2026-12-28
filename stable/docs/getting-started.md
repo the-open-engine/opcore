@@ -2,6 +2,8 @@
 
 [Overview](../README.md) · [Configuration](configuration.md) · [Providers](providers.md) · [Examples](examples.md)
 
+Fast Verify supports JavaScript/TypeScript, Rust, Python, Go, C, HCL-based infrastructure code, Shell, and Protocol Buffers. C source (`.c`) and headers (`.h`) receive syntax, hygiene, and function-metric checks without a compiler. Existing `.opcore.json` Verify thresholds and target overrides apply. Sense detects identical C files and copied token regions, with configurable test exclusions, while include resolution and interface analysis remain partial coverage.
+
 ## Choose an installation
 
 Published binaries support Linux x86-64 with glibc 2.39 or newer and Apple silicon macOS. Linux binaries require glibc; Alpine Linux's musl environment is outside that release target. Windows, Linux ARM64, and Intel macOS have no published binaries or npm source-build fallback.
@@ -115,9 +117,9 @@ Doctor reads repository configuration, integration state, and native-tool setup 
 
 ## Confirm hook activation
 
-The installer enrolls hooks at user scope. They apply across that agent's Git projects, with each project's `.opcore.json` controlling its post-edit thresholds, exclusions, and whether `post-edit` is enabled (`workflows.post-edit.enabled: false` opts one repository out of post-edit hooks while keeping `pre-commit` and `ci`). A mixed-language project can report unsupported files as non-blocking coverage warnings; [target exclusions](configuration.md#select-targets) define source the project intentionally leaves out of scope. Use CLI-only installation if you want manual checks without global agent hooks.
+The installer enrolls hooks at user scope. They apply across that agent's Git projects, with each project's `.opcore.json` controlling its post-edit thresholds, exclusions, and whether `post-edit` is enabled (`workflows.post-edit.enabled: false` opts one repository out of post-edit hooks while keeping `stop`, `pre-commit`, and `ci`). A mixed-language project can report unsupported files as non-blocking coverage warnings; [target exclusions](configuration.md#select-targets) define source the project intentionally leaves out of scope. Use CLI-only installation if you want manual checks without global agent hooks.
 
-Restart the agent after installation. In the Codex CLI, open `/hooks`, review the Opcore command, and trust it; see the [Codex hook permission model](https://developers.openai.com/codex/hooks). In the Claude Code CLI, open `/hooks` and inspect the user-settings hook; it is already active in trusted workspaces. Doctor can check the receipt and configuration but can't determine host trust, feature enablement, or whether a session executed the command.
+Restart the agent after installation. In the Codex CLI, open `/hooks`, review the Opcore commands, and trust them; see the [Codex hook permission model](https://developers.openai.com/codex/hooks). In the Claude Code CLI, open `/hooks` and inspect the user-settings hooks; they are already active in trusted workspaces. Doctor can check the receipt and configuration but can't determine host trust, feature enablement, or whether a session executed the command.
 
 Desktop interfaces may not provide `/hooks`. Review the settings path printed by the installer and use the smoke edit below in that desktop session, accepting its normal workspace and tool permission prompts. CLI activation does not establish desktop activation.
 
@@ -139,7 +141,7 @@ export function total(a: number, b: number, c: number, d: number, e: number, f: 
 
 The session should receive `complexity.max-parameters` with `function parameters: 6; configured maximum is 5`. Ask it to reduce the function to five parameters, then confirm the next check has no finding. If you only see output after manually running `opcore check --repo .`, the CLI works but automatic activation remains unverified.
 
-The hook matches supported file-edit tools, Bash, and all MCP tool calls. Reads can trigger it too. It sends feedback after the tool call completes; it doesn't inspect every filesystem write, undo a commit, or enforce the agent's final handoff. Run `opcore run post-edit` before handing work back, and add the following checks before committing and in CI.
+PostToolUse checks exact paths from supported edits and skips reads by default. Stop checks the full worktree when the agent attempts handoff. To confirm Stop activation, leave a finding in the disposable project and ask the agent to finish, then verify that it receives a blocking repair message. Each tier can be disabled independently in `.opcore.json`. Run `opcore run stop --json` before handoff when automatic Stop activation is unverified, and retain pre-commit and CI checks.
 
 ## Add pre-commit and CI checks
 
@@ -147,7 +149,8 @@ Use the built-in workflows alongside the repository's tests, linters, and existi
 
 | Workflow | Selected view and checks |
 | --- | --- |
-| `post-edit` | Worktree changes against HEAD: introduced Verify and Sense findings. |
+| `post-edit` | Verify on worktree changes against HEAD, with optional Sense. The hook scopes Verify to edited paths. |
+| `stop` | Full worktree Verify and configured native checks, plus introduced Sense and documentation checks. Uses pre-commit settings followed by stop overrides. |
 | `pre-commit` | Staged Verify and configured native checks; introduced Sense against HEAD. Verify/native default to all findings. |
 | `ci` | Target-commit Verify and configured native checks; introduced Sense against an explicit base commit. Verify/native default to all findings. |
 
@@ -211,7 +214,7 @@ Workflows, Check, and Sense return exit `0` when the selected evaluation permits
 
 An empty changed or staged Check reports `not_checked` and exits `0`; it hasn't assessed the whole project. Use `check --all` for that. A full or explicit Check with no source candidates is also `not_checked`. Recognized source that Fast Verify cannot analyze remains in `coverage.gaps` with status `unsupported`; it is reported as a warning and does not change the `clean` or `findings` verdict or exit status. An empty Sense comparison also exits `0`, even if the unchanged baseline has partial coverage.
 
-`--advisory` accepts findings for reporting purposes; Fast unsupported coverage warnings do not require it. For a changed project, Sense can report confirmed findings alongside coverage gaps, and `--allow-partial` acknowledges partial Sense coverage. A Sense report with both needs both flags to exit successfully. Neither option accepts incomplete evaluation. Workflows use `coverage.allowPartial` and `coverage.allowNodeBuiltins` from their [configuration](configuration.md); pre-commit and CI default to requiring complete Sense coverage. Post-edit defaults to allowing partial Sense coverage while retaining confirmed findings.
+`--advisory` accepts findings for reporting purposes; Fast unsupported coverage warnings do not require it. For a changed project, Sense can report confirmed findings alongside coverage gaps, and `--allow-partial` acknowledges partial Sense coverage. A Sense report with both needs both flags to exit successfully. Neither option accepts incomplete evaluation. Workflows use `coverage.allowPartial` and `coverage.allowNodeBuiltins` from their [configuration](configuration.md); pre-commit and CI default to requiring complete Sense coverage. When Sense is selected for post-edit, partial coverage defaults to non-blocking while confirmed findings still block. Stop inherits pre-commit coverage requirements.
 
 Sense doesn't inspect external dependency implementations. Imports of known explicit Node built-ins, such as `node:fs/promises`, have a narrower acknowledgment:
 

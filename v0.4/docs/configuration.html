@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Configuration · Opcore</title><link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script defer src="../assets/site.js"></script>
+<link rel="icon" type="image/svg+xml" href="../assets/oec-favicon.svg"><link rel="stylesheet" href="../assets/versions.css"><script defer src="../assets/versions.js"></script></head>
+<body class="guide-page"><a class="skip-link" href="#main-content">Skip to content</a>
+<header class="site-header"><div class="header-inner">
+<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation">Menu</button>
+<a class="brand" href="../index.html"><img src="../assets/oec-crow.png" alt="" width="32" height="36"><span>Opcore</span></a>
+<a class="header-label" href="../index.html">Docs</a>
+<div class="header-actions"><div class="docs-version" data-site-root="../../" data-page-path="docs/configuration.html" data-version="v0.4"><a href="../../versions.html">v0.4 ▾</a><select hidden aria-label="Documentation version"><option>v0.4</option></select></div><button class="theme-toggle" type="button" aria-label="Use dark mode" title="Use dark mode"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2 9 9 0 1 0 20.8 13.1Z"/></svg></button>
+<a class="repository-link" href="https://github.com/the-open-engine/opcore">GitHub <span aria-hidden="true">↗</span></a></div>
+</div></header>
+<div class="docs-layout"><aside class="docs-sidebar"><nav id="site-navigation" aria-label="Documentation"><div class="nav-group"><p>Opcore</p><ul><li><a href="../index.html">Overview</a></li></ul></div><div class="nav-group"><p>Get started</p><ul><li><a href="getting-started.html">Installation and first check</a></li></ul></div><div class="nav-group"><p>Guides</p><ul><li><a href="configuration.html" aria-current="page">Configuration</a></li><li><a href="providers.html">Providers</a></li><li><a href="examples.html">Examples</a></li><li><a href="sense.html">Project Sense</a></li><li><a href="agent-signals.html">Agent feedback</a></li></ul></div><div class="nav-group"><p>Reference</p><ul><li><a href="../cli.html">CLI</a></li><li><a href="../api/opcore/api/index.html">Rust API</a></li><li><a href="../api/opcore/api/enum.ProviderProfile.html">Provider profiles</a></li><li><a href="../asp/README.html">ASP specification</a></li></ul></div><div class="nav-group"><p>Project</p><ul><li><a href="versioning.html">Documentation versions</a></li><li><a href="architecture.html">Architecture</a></li><li><a href="../CONTRIBUTING.html">Contributing</a></li><li><a href="../CODE_OF_CONDUCT.html">Code of conduct</a></li><li><a href="../SECURITY.html">Security</a></li></ul></div></nav></aside>
+<main id="main-content" class="guide-content" tabindex="-1">
+<p class="docs-kicker">Core documentation</p><h1 class="title">Configuration</h1>
+    
+<h2 id="one-repository-file"><a class="doc-anchor" href="#one-repository-file">§</a>One repository file</h2>
+<p>Check, Sense, hooks, and workflows share root <code>.opcore.json</code>. Every section is optional; omitting the file uses built-in defaults. Cargo, TypeScript, and Python keep their own compiler configuration.</p>
+<div class="example-wrap"><pre class="language-json"><code>{
+  &quot;schemaVersion&quot;: 1,
+  &quot;verify&quot;: { &quot;maxParameters&quot;: 5 },
+  &quot;targets&quot;: { &quot;exclude&quot;: [&quot;vendor&quot;, &quot;generated&quot;] },
+  &quot;providers&quot;: {
+    &quot;node-native&quot;: { &quot;roots&quot;: [&quot;apps/web&quot;] }
+  },
+  &quot;workflows&quot;: {
+    &quot;post-edit&quot;: {
+      &quot;verify&quot;: { &quot;maxParameters&quot;: 8 },
+      &quot;targets&quot;: { &quot;exclude&quot;: [&quot;vendor&quot;, &quot;generated&quot;, &quot;legacy&quot;] }
+    },
+    &quot;pre-commit&quot;: { &quot;native&quot;: [&quot;node-native&quot;] },
+    &quot;ci&quot;: {
+      &quot;native&quot;: [&quot;node-native&quot;],
+      &quot;targets&quot;: { &quot;exclude&quot;: [&quot;vendor&quot;] }
+    }
+  }
+}</code></pre></div>
+<p>Post-edit permits eight parameters and excludes legacy code. Pre-commit inherits the five-parameter limit and checks the selected TypeScript project too. CI also includes generated code.</p>
+<div><table><thead><tr><th>Section</th><th>Settings</th></tr></thead><tbody>
+<tr><td><code>verify</code></td><td><code>maxFileLines</code>, <code>maxLineBytes</code>, <code>maxFunctionLines</code>, <code>maxParameters</code>, <code>maxNesting</code>, <code>maxCyclomaticComplexity</code>.</td></tr>
+<tr><td><code>sense</code></td><td><code>cIncludePaths</code>, <code>importantFanIn</code>, <code>importantMaxFileLines</code>, <code>maxGrowingFileLines</code>, <code>maxDirectoryFiles</code>, <code>importantMaxDependencyTargets</code>, <code>maxReachableDependents</code>, <code>reachableDependentsOverrides</code>, <code>blockStructuralCycles</code>, <code>blockDirectoryCycles</code>, <code>minimumIdenticalBytes</code>, <code>maxDependencyTargets</code>, <code>maxEdgeSelectors</code>, <code>maxModuleExports</code>, <code>maxShapeMembers</code>.</td></tr>
+<tr><td><code>rules</code></td><td>Per-rule <code>severity</code> and literal <code>exclude</code> paths for Sense. Duplication rules also accept <code>excludeTests</code> and <code>testPatterns</code>.</td></tr>
+<tr><td><code>documentation</code></td><td>Exact-file and directory-prefix source-to-document <code>bindings</code>, plus optional <code>maxDocumentLines</code> and <code>maxBindingsPerDocument</code> caps (both <code>0</code> / disabled by default), shared by every workflow.</td></tr>
+<tr><td><code>targets</code></td><td>Literal excluded file/subtree paths (<code>exclude</code>) and per-subtree Verify threshold <code>overrides</code> (<code>[{ "paths": [...], "verify": {...} }]</code>, longest matching prefix wins).</td></tr>
+<tr><td><code>providers</code></td><td>Project <code>roots</code> for <code>rust-native</code>, <code>node-native</code>, and <code>python-native</code>; each defaults to <code>["."]</code>.</td></tr>
+<tr><td><code>native</code></td><td>Required native providers for Stop, pre-commit, and CI; defaults to <code>[]</code>. Stop inherits pre-commit selection unless overridden.</td></tr>
+<tr><td><code>coverage</code></td><td><code>allowPartial</code>, <code>allowNodeBuiltins</code>, and opt-in <code>blockIntroducedGaps</code> (blocks newly introduced ambiguous, unresolved, or unsupported dynamic Sense references even when <code>allowPartial</code> is enabled).</td></tr>
+<tr><td><code>workflows</code></td><td>Overrides for <code>post-edit</code>, <code>stop</code>, <code>pre-commit</code>, and <code>ci</code>. Both hook tiers accept <code>enabled</code> (default <code>true</code>) and <code>checks</code> (post-edit defaults to <code>["verify"]</code>, Stop to <code>["verify", "sense"]</code>). Post-edit also accepts <code>matchReadCalls</code> (default <code>false</code>).</td></tr>
+</tbody></table>
+</div>
+<p>For Python callables, cyclomatic complexity starts at 1 and adds one decision
+for each <code>assert</code>, <code>if</code>, and <code>elif</code>. An <code>else</code> adds no decision, and an <code>elif</code>
+does not add a nesting level.</p>
+<p>C <code>.c</code> and <code>.h</code> files use the same <code>verify</code> thresholds and literal <code>targets.overrides</code> as Node, Rust, Python, and Go. A sole <code>void</code> parameter counts as zero and a variadic <code>...</code> counts as one. Callback signatures count as one parameter. C complexity starts at one and adds one for each <code>if</code>, <code>else if</code>, <code>for</code>, <code>while</code>, <code>do</code>, non-default <code>case</code>, <code>&amp;&amp;</code>, <code>||</code>, and ternary expression. An <code>else if</code> does not add a nesting level. Preprocessor conditions are not runtime decisions and no branch is evaluated or expanded.</p>
+<p>Inspect settings and generate the editor schema from the installed definitions:</p>
+<div class="example-wrap"><pre class="language-sh"><code>opcore rules
+opcore rules --schema &gt; .opcore.schema.json
+opcore status --workflow pre-commit --json
+opcore doctor --workflow pre-commit</code></pre></div>
+<p>Add <code>"$schema": "./.opcore.schema.json"</code> to the configuration for editor completion and validation. Regenerate the schema after upgrading Opcore. <code>rules</code> also contains <code>policy.defaults</code> in the configuration-file shape; the outer rule manifest is not a valid configuration file.</p>
+<p>Unknown or duplicate fields, explicit <code>null</code>, unsafe paths, unsupported schema versions, symlinks, files over 256 KiB, and settings outside hard bounds fail validation. Doctor identifies configuration errors without evaluating source. The entire file must be valid, including unselected workflows.</p>
+<h3 id="c-include-search-paths"><a class="doc-anchor" href="#c-include-search-paths">§</a>C include search paths</h3>
+<p><code>sense.cIncludePaths</code> defaults to <code>[]</code>. It accepts at most 256 unique literal repository-relative
+directory paths, each at most 4096 bytes. Paths cannot contain empty, dot or parent components,
+absolute paths, backslashes or NUL. The repository root is already searched, so <code>"."</code> is unnecessary
+and rejected. Non-directory and symlink components are rejected in the selected worktree, index
+or tree view and checked again before returning output. Missing directories are allowed but
+supply no targets. No host include directory is read.</p>
+<div class="example-wrap"><pre class="language-json"><code>{
+  &quot;schemaVersion&quot;: 1,
+  &quot;sense&quot;: { &quot;cIncludePaths&quot;: [&quot;include&quot;, &quot;vendor/public&quot;] },
+  &quot;workflows&quot;: { &quot;ci&quot;: { &quot;sense&quot;: { &quot;cIncludePaths&quot;: [] } } }
+}</code></pre></div>
+<p>Quoted includes resolve relative to the including file, then the repository root, then the
+configured directories as one fallback tier. Multiple fallback matches are ambiguous. Workflow
+arrays replace the inherited list, and <code>[]</code> clears it. Settings affect resolution only, so cached
+file facts remain independent of search paths. Angle includes are external coverage boundaries;
+unmatched quoted includes remain unresolved. See <a href="sense.html#c-includes-and-header-interfaces">C Sense semantics</a>.
+C headers participate in dependency and export headroom using the same rules and test exclusions
+as Sense. Verify file-line advisories remain available for both <code>.c</code> and <code>.h</code> files.</p>
+<h2 id="pre-edit-headroom-advisories"><a class="doc-anchor" href="#pre-edit-headroom-advisories">§</a>Pre-edit headroom advisories</h2>
+<p>Run <code>opcore headroom src/requests.ts</code> before adding code to an existing file. The query emits one advisory line when any enabled metric reaches its configured percentage of the cap, including at or above the cap. It exits successfully for warnings and prints nothing below the threshold. Invalid configuration, unsafe paths, or unavailable capture produce an error instead of claiming spare capacity.</p>
+<div class="example-wrap"><pre class="language-json"><code>{
+  &quot;schemaVersion&quot;: 1,
+  &quot;headroom&quot;: {
+    &quot;enabled&quot;: true,
+    &quot;thresholdPercent&quot;: 85,
+    &quot;metrics&quot;: [&quot;fileLines&quot;, &quot;dependencyTargets&quot;, &quot;moduleExports&quot;]
+  }
+}</code></pre></div>
+<p>These are the defaults. <code>thresholdPercent</code> is an integer from 1 through 100, so <code>85</code> represents a fraction of <code>0.85</code>. Set <code>headroom.enabled</code> to <code>false</code> or <code>headroom.metrics</code> to <code>[]</code> to disable advisories. Unknown or duplicate metrics, null values, and out-of-range thresholds are rejected. Workflow overrides merge these fields, and a workflow’s metric array replaces the inherited list. <code>opcore status --json</code> reports effective settings and origins, while human status also shows the advisory threshold and metric list.</p>
+<div><table><thead><tr><th>Metric</th><th>Cap and measurement</th></tr></thead><tbody>
+<tr><td><code>fileLines</code></td><td><code>verify.maxFileLines</code>, including the longest matching literal <code>targets.overrides</code> entry. Counts CR, LF, and CRLF like Verify, without counting a trailing newline as an extra line.</td></tr>
+<tr><td><code>dependencyTargets</code></td><td><code>sense.maxDependencyTargets</code>. Counts distinct confirmed local targets across runtime, type-only, and structural edges using Sense resolution. Partial resolution remains a lower bound, identified as confirmed targets in the advisory.</td></tr>
+<tr><td><code>moduleExports</code></td><td><code>sense.maxModuleExports</code>. Counts Sense’s explicit export identities only when the public surface is authoritative. Go uses the production package aggregate, Python requires its supported explicit public surface, and C counts header exports while implementation files have empty surfaces.</td></tr>
+</tbody></table>
+</div>
+<p>Dependency-target and module-export advisories share Sense enforcement eligibility, so tests and declaration files are exempt. Pure re-export barrels are also exempt from the module-export cap, while their dependency caps still apply. Verify file-line advisories remain applicable to these files. Sense rule severity <code>off</code> and per-rule exclusions suppress the corresponding semantic advisory. Target exclusions suppress all metrics. A zero cap means no capacity for that metric, as in Verify and the two Sense interface rules. File-line advisories also use enabled <code>sense.maxGrowingFileLines</code> and applicable <code>sense.importantMaxFileLines</code> caps, respecting Sense test/declaration eligibility and rule exclusions. The tightest cap for the same measurement is reported. Hub dependency advisories use <code>sense.importantMaxDependencyTargets</code> and Sense’s distinct non-type-only targets. Go Sense caps apply to the deterministic package representative, matching enforcement. Hub eligibility uses confirmed current fan-in against <code>sense.importantFanIn</code>. These opt-in Sense caps are disabled at zero, while the base Verify and interface caps retain their existing zero semantics.</p>
+<p>Paths are literal and relative to the repository root, even with <code>--repo</code> pointing to a nested directory. Absolute paths inside the worktree are accepted, including alternate spellings of a symlinked repository root. Only that root spelling is resolved, so source-file and source-directory symlinks remain subject to no-follow capture checks. New files and unsupported source suffixes produce no advisory, and symlinks are never followed. <code>--workflow post-edit</code> selects that workflow’s caps and advisory settings from current worktree configuration. This query always measures current worktree bytes, including when another workflow is selected.</p>
+<h3 id="read-and-pre-edit-hooks"><a class="doc-anchor" href="#read-and-pre-edit-hooks">§</a>Read and pre-edit hooks</h3>
+<p><code>opcore headroom --hook --workflow post-edit</code> accepts bounded hook JSON with <code>cwd</code>, <code>hook_event_name</code> (<code>PreToolUse</code> or <code>PostToolUse</code>), and <code>tool_input.file_path</code> or <code>tool_input.path</code>. Relative hook paths resolve from <code>cwd</code>. A warning is returned as <code>hookSpecificOutput.additionalContext</code> for that event, with no permission or blocking decision. The adapter always exits zero, including on malformed input or unavailable measurements, so it never prevents a read or edit. Payloads without a direct file target are ignored, and shell commands and patches are not parsed for paths.</p>
+<p>Hosts can invoke this adapter before file edits or after file reads to provide context before the next edit. Enrollment is host-owned and opt-in. The installer continues to own its existing post-edit gate, which enforces findings independently of these advisories. The installed skill also directs agents to run the query before editing.</p>
+<p>The query writes no source, Git objects, or cache entries. Selecting only <code>fileLines</code> without additional Sense line or hub caps uses a bounded exact-file capture without parsing or building a graph. Semantic metrics capture bounded workspace source for resolution, parse the target module (the Go package or Rust reachability context where required), and build only the requested module’s projection unless configured hub caps require workspace dependency projection to establish fan-in. Captures and configuration are revalidated after rendering, with one retry on concurrent changes.</p>
+<h2 id="repository-scaled-blast-radius-budgets"><a class="doc-anchor" href="#repository-scaled-blast-radius-budgets">§</a>Repository-scaled blast-radius budgets</h2>
+<p><code>sense.maxReachableDependents</code> accepts an integer or a scaling object. The default
+remains <code>0</code>, which disables the cap. Existing integer configurations keep their
+exact limit regardless of repository size. An empty object opts into scaling with
+<code>percent</code> of 10, <code>minimum</code> of 15, and <code>maximum</code> of 10000.</p>
+<div class="example-wrap"><pre class="language-json"><code>{
+  &quot;schemaVersion&quot;: 1,
+  &quot;sense&quot;: {
+    &quot;maxReachableDependents&quot;: { &quot;percent&quot;: 10, &quot;minimum&quot;: 15, &quot;maximum&quot;: 100 },
+    &quot;reachableDependentsOverrides&quot;: [
+      { &quot;path&quot;: &quot;src/foundation&quot;, &quot;maxReachableDependents&quot;: { &quot;percent&quot;: 25, &quot;minimum&quot;: 30 } },
+      { &quot;path&quot;: &quot;src/foundation/contracts.ts&quot;, &quot;maxReachableDependents&quot;: 60 }
+    ]
+  }
+}</code></pre></div>
+<p>The scaled limit is <code>min(maximum, max(minimum, ceil(N * percent / 100)))</code>.
+<code>N</code> counts supported-language source files in the selected candidate view after
+<code>targets.exclude</code>, including test and declaration files. Documentation, unknown
+or unsupported-language files, and Sense-only metadata such as <code>go.mod</code> do not
+increase the budget. The count is taken before parsing, so syntax errors and
+unresolved dependencies do not shrink it. With the scaling defaults, 20 files
+resolve to 15 dependents and 250 files resolve to 25.</p>
+<p><code>percent</code> must be an integer from 1 through 100, and the bounds must satisfy
+<code>1 &lt;= minimum &lt;= maximum &lt;= 10000</code>. Each path override uses the same integer or
+scaling syntax. Paths are literal repository-relative files or subtrees, matched
+on component boundaries. The longest matching path wins, independently of array
+order. There may be at most 256 overrides, with no duplicate paths. A path budget
+of <code>0</code> exempts that path from this rule. An override can also enable the rule on a
+subtree when the repository cap is disabled. Other rules still apply.</p>
+<p>Workflow scaling objects merge individual fields. Switching between an integer
+and an object replaces the previous mode, with omitted object fields using scaling
+defaults. Override arrays replace as a whole, and <code>[]</code> clears them. The candidate
+view’s resolved budget applies to the comparison, and only increased transitive
+dependent counts above it produce findings. Unchanged or reduced baseline debt
+remains non-blocking even if a smaller repository lowers the scaled budget.</p>
+<p><code>opcore status</code> reports the resolved limit, source count, path budgets, and field
+origins in <code>policy.resolvedReachableDependents</code>. Fixed-only configurations need no
+source count and report <code>sourceFiles</code> as <code>null</code>. Scaling inspection lists bounded
+Git paths and file metadata in the selected worktree, index, or tree view without
+reading source contents, evaluating source, creating cache state, or building a
+graph. Sense JSON retains the numeric <code>effectivePolicy.maxReachableDependents</code>
+and adds resolved <code>reachableDependentsOverrides</code> only when configured.</p>
+<h2 id="rule-severity-and-duplication-scope"><a class="doc-anchor" href="#rule-severity-and-duplication-scope">§</a>Rule severity and duplication scope</h2>
+<p>Every Sense rule listed by <code>opcore rules</code> accepts <code>off</code>, <code>warn</code>, or <code>error</code> under
+<code>rules.&lt;rule-id&gt;.severity</code>. <code>error</code> retains blocking introduced-only enforcement.
+<code>warn</code> reports advisory findings in human output and in the JSON <code>warnings</code> array,
+with the rule code, severity, and typed evidence. Warnings alone never produce
+<code>requires_attention</code> in workflows or intervention in hooks. <code>off</code> suppresses that
+rule’s findings. Coverage and infrastructure failures remain independent of rule
+severity, so unavailable required evidence still cannot become a clean result.</p>
+<p><code>sense.interface.edge_selectors</code> and <code>sense.interface.module_exports</code> default to
+<code>warn</code>. Other Sense rules default to <code>error</code>, subject to their existing thresholds
+and opt-in switches. Fast Verify and native provider diagnostics retain their
+existing enforcement settings.</p>
+<div class="example-wrap"><pre class="language-json"><code>{
+  &quot;schemaVersion&quot;: 1,
+  &quot;rules&quot;: {
+    &quot;sense.interface.module_exports&quot;: { &quot;severity&quot;: &quot;warn&quot;, &quot;exclude&quot;: [&quot;migrations&quot;] },
+    &quot;sense.duplication.token_region&quot;: {
+      &quot;severity&quot;: &quot;error&quot;,
+      &quot;excludeTests&quot;: true,
+      &quot;testPatterns&quot;: [&quot;**/checks/*.ts&quot;, &quot;quality/check_*.py&quot;],
+      &quot;exclude&quot;: [&quot;generated&quot;]
+    }
+  },
+  &quot;workflows&quot;: {
+    &quot;ci&quot;: {
+      &quot;rules&quot;: {
+        &quot;sense.interface.module_exports&quot;: { &quot;severity&quot;: &quot;error&quot;, &quot;exclude&quot;: [] },
+        &quot;sense.duplication.token_region&quot;: { &quot;excludeTests&quot;: false }
+      }
+    }
+  }
+}</code></pre></div>
+<p>Rule <code>exclude</code> entries are literal repository-relative files or subtrees, with
+path-component matching and a maximum of 256 unique entries. They affect only
+that rule and leave source parsing, dependency graphs, and other rules intact.
+Interface, documentation, and coverage findings use their subject path. Cycle
+findings use the triggering edge’s source path. Duplication exclusions remove
+occurrences from both comparison views before grouping and counting, using exact
+rename continuity to avoid fabricated growth.</p>
+<p>All three duplication rules accept <code>excludeTests</code> and <code>testPatterns</code>.
+<code>excludeTests</code> defaults to <code>true</code> only for <code>sense.duplication.token_region</code>.
+The shared source classifier recognizes Node <code>.test.*</code>, <code>.spec.*</code>, <code>test_*.*</code>, and
+<code>*_test.*</code> names, Python <code>test_*.py</code> and <code>*_test.py</code> names including <code>.pyi</code>, Rust
+<code>test.rs</code>, <code>tests.rs</code>, <code>test_*.rs</code>, <code>*_test.rs</code>, and <code>*_tests.rs</code>, Go <code>*_test.go</code>, and C <code>test_*</code>, <code>*_test</code>, and <code>*_tests</code> names with <code>.c</code> or <code>.h</code> suffixes.
+Recognized source under <code>test</code>, <code>tests</code>, or <code>__tests__</code> components is also classified
+as test code. Inline Rust test modules do not exclude their surrounding production
+file. Classification does not execute tests or read framework configuration.</p>
+<p><code>testPatterns</code> adds case-sensitive patterns to this classification when
+<code>excludeTests</code> is enabled. Patterns match the whole repository-relative path.
+<code>*</code> matches bytes within a component, <code>?</code> matches one byte, and a complete <code>**</code>
+component matches zero or more directory components. Each rule permits up to 256
+unique patterns of at most 256 bytes. Absolute paths, parent/dot components,
+backslashes, character classes, braces, and embedded <code>**</code> are rejected.
+Setting <code>excludeTests</code> to <code>false</code> includes classified tests and ignores custom
+patterns. An empty workflow array clears inherited exclusions or custom patterns,
+and omitted fields inherit individually within each rule.</p>
+<p>The JSON <code>effectivePolicy.rules</code> records resolved Sense settings. Existing finding
+arrays contain blocking findings, while <code>warnings</code> carries advisory evidence and
+is omitted when empty. Rule settings are request-local and do not alter cached
+parser facts or the public ASP assessment format.</p>
+<h2 id="workflow-overrides"><a class="doc-anchor" href="#workflow-overrides">§</a>Workflow overrides</h2>
+<p>Resolution is built-in defaults, then repository settings, then the selected workflow, then explicitly supplied CLI options. Objects merge by their defined fields; scalar values and arrays replace inherited values. Omission inherits, and <code>[]</code> clears a list. Post-edit, pre-commit, and CI inherit repository settings directly. Stop has one fixed fallback to pre-commit settings, then applies its own overrides. Arbitrary workflow inheritance is not supported.</p>
+<p>Workflows may override <code>verify</code>, <code>sense</code>, <code>rules</code>, <code>targets</code>, <code>providers</code>, <code>native</code>, and <code>coverage</code>. Documentation ownership remains repository-wide. Configuration cannot select executable commands, grant native execution permission, or change hard resource limits. Post-edit defaults to Fast Verify only, and selecting native providers inside <code>workflows.post-edit</code> is invalid. Stop defaults to Verify, Sense including documentation rules, and the native providers configured for pre-commit.</p>
+<p>Set <code>workflows.post-edit.enabled</code> to <code>false</code> to opt a repository out of automatic post-edit hooks and <code>opcore run post-edit</code> while keeping <code>pre-commit</code> and <code>ci</code> active:</p>
+<div class="example-wrap"><pre class="language-json"><code>{
+  &quot;schemaVersion&quot;: 1,
+  &quot;workflows&quot;: {
+    &quot;post-edit&quot;: { &quot;enabled&quot;: false }
+  }
+}</code></pre></div>
+<p>When <code>workflows.post-edit.enabled</code> is <code>false</code>, <code>opcore agent-gate</code> exits <code>0</code> with no output and <code>opcore run post-edit</code> reports <code>disabled</code> without reading source or creating cache state. <code>enabled</code> is supported independently for <code>workflows.post-edit</code> and <code>workflows.stop</code>. Pre-commit, CI, and explicit <code>check</code> or <code>sense</code> commands still run normally.</p>
+<p>Both hook tiers accept <code>checks</code>, a unique list of <code>"verify"</code> and <code>"sense"</code>. Post-edit defaults to <code>["verify"]</code> and Stop to <code>["verify", "sense"]</code>. An empty list disables those two evaluators, while Stop’s configured <code>native</code> list remains required independently. Thresholds, exclusions, rule severities, and coverage settings use the existing workflow fields. Disabled evaluator reports are <code>null</code> in workflow JSON.</p>
+<div class="example-wrap"><pre class="language-json"><code>{
+  &quot;schemaVersion&quot;: 1,
+  &quot;workflows&quot;: {
+    &quot;post-edit&quot;: {
+      &quot;enabled&quot;: true,
+      &quot;checks&quot;: [&quot;verify&quot;],
+      &quot;matchReadCalls&quot;: false,
+      &quot;verify&quot;: { &quot;maxFunctionLines&quot;: 60 }
+    },
+    &quot;stop&quot;: {
+      &quot;enabled&quot;: true,
+      &quot;checks&quot;: [&quot;verify&quot;, &quot;sense&quot;]
+    }
+  }
+}</code></pre></div>
+<p>The installer enrolls both <code>PostToolUse</code> (<code>opcore agent-gate</code>) and <code>Stop</code> (<code>opcore agent-stop</code>). The global PostToolUse matcher allows repository settings to take effect without reinstalling, but the adapter skips read-only and unclassified tools by default. It admits <code>Edit</code>, <code>MultiEdit</code>, <code>Write</code>, and <code>apply_patch</code>. Direct paths come from <code>tool_input.file_path</code> or <code>tool_input.path</code>, or a <code>tool_response.files</code> array. For <code>apply_patch</code>, the standard successful response’s <code>A</code>, <code>M</code>, and <code>D</code> file list is also accepted. It never parses patch input or shell commands. Tools without exact target metadata are deferred to Stop. <code>matchReadCalls: true</code> also admits other tools with exact target metadata, including reads. Relative paths resolve from the payload’s <code>cwd</code>, and source symlinks and traversal remain rejected.</p>
+<p>PostToolUse filters edited paths through the shared source classifier before capture and runs Fast only on selected source files against HEAD. Unrelated data and documentation edits are skipped without reading their contents, while recognized unsupported source retains its coverage warning. Configuration and documents required by selected checks remain separate bounded inputs. Opting into Sense runs its whole-worktree comparison. <code>run post-edit</code> remains available for all worktree changes when no hook event supplies paths. Existing <code>workflows.post-edit.enabled: false</code> settings continue to skip the edit tier without disabling Stop.</p>
+<p><code>opcore run stop --json</code> runs the pre-commit sequence against the full current worktree, including unstaged and non-ignored untracked source. It reads worktree configuration and leaves the index unchanged. Verify and native checks default to <code>all</code>, while Sense remains introduced-only against HEAD. <code>agent-stop</code> emits a bounded <code>{"decision":"block","reason":"..."}</code> response with exit zero when handoff requires repair, including infrastructure failures. A passing or disabled Stop is silent. Each Stop attempt evaluates once with the existing single freshness retry, including attempts marked <code>stop_hook_active</code>, so that flag cannot bypass unresolved findings. No session state or last-verdict cache is stored.</p>
+<p>Installed hooks never authorize native execution. If Stop selects native providers, it blocks with an authorization explanation until the host explicitly invokes <code>agent-stop --allow-unsandboxed-native</code> in a trusted or externally isolated environment. The manual equivalent is <code>run stop --allow-unsandboxed-native --json</code>. Repository configuration cannot grant that permission. Doctor checks both receipt-owned events without claiming live activation. Generate the editor schema with <code>opcore rules --schema &gt; .opcore.schema.json</code> to validate these settings.</p>
+<p><code>status --workflow &lt;name&gt;</code> reports the effective settings and their origins. Use <code>check --workflow &lt;name&gt;</code> or <code>sense --workflow &lt;name&gt;</code> to run one evaluator with those settings; their source-selection flags retain their normal meaning. <code>run &lt;name&gt;</code> selects the workflow’s complete sequence and Git view.</p>
+<p>Pre-commit, Stop, and CI require complete Sense coverage by default. Post-edit allows partial coverage when Sense is selected; explicit repository or workflow coverage settings override that default. Set <code>coverage.allowPartial</code> only after reviewing the reported gaps. <code>coverage.allowNodeBuiltins</code> accepts only known explicit <code>node:</code> built-ins; unknown names and unresolved packages still require attention. Neither setting accepts incomplete evaluation.</p>
+<h2 id="select-targets"><a class="doc-anchor" href="#select-targets">§</a>Select targets</h2>
+<p><code>targets.exclude</code> contains up to 256 distinct normalized repository-relative paths. Each entry excludes that exact file or subtree. <code>legacy</code> matches <code>legacy/api.ts</code>, but not <code>legacy-utils/api.ts</code>. Paths are literal: <code>*</code>, <code>?</code>, and brackets have no wildcard meaning. Absolute paths, <code>..</code>, empty components, and <code>.</code> are invalid exclusions.</p>
+<p>Fast Verify filters excluded paths before reading and parsing source. Sense uses the selected graph and reports any loss of graph coverage; excluded source never becomes evidence that the whole repository is clean. A full check with no source candidates is <code>not_checked</code>. Recognized unsupported source remains in Fast coverage as a non-blocking warning and is never counted as covered evidence.</p>
+<p>Do not use exclusions to grandfather findings in source the repository still owns. An excluded file is outside both full and introduced checks, including new violations added later. For brownfield Fast adoption, keep the source selected and use <code>run pre-commit --comparison introduced</code> or <code>run ci --comparison introduced --base &lt;base&gt;</code>.</p>
+<p>Native tools need intact compiler inputs. Use provider <code>roots</code> to select non-overlapping packages or projects, and override those roots per workflow for monorepos. Opcore retains required ancestor configuration and dependency context. An exclusion that the selected backend cannot honor produces an explanation; it never deletes required compiler inputs or hides a compiler failure. See <a href="providers.html#work-in-a-monorepo">native target selection</a>.</p>
+<h2 id="match-configuration-to-source"><a class="doc-anchor" href="#match-configuration-to-source">§</a>Match configuration to source</h2>
+<p>Worktree checks use worktree configuration. Staged checks use the index, and committed checks use the selected commit’s file. <code>run pre-commit</code> therefore ignores an unstaged threshold change; <code>run ci --tree &lt;target&gt; --base &lt;base&gt;</code> reads target-commit settings even in a dirty checkout. <code>status --workflow ci --tree &lt;target&gt;</code> inspects that same view.</p>
+<p>Introduced comparisons use the selected effective thresholds for both source versions. A threshold change alone does not fabricate a source regression. Pre-commit and CI default to <code>--comparison all</code>, which detects existing source that exceeds a stricter limit; opt into <code>--comparison introduced</code> to grandfather unchanged Fast Verify findings while retaining coverage requirements. Native findings are subtracted only when the provider establishes a comparison-safe baseline; an unsafe baseline makes the workflow incomplete. See the <a href="providers.html#rust-native">Rust-native baseline limitation</a>. Sense always keeps its introduced-regression semantics: unchanged or reduced baseline debt does not block.</p>
+<p>The host resolves configuration once per attempt and supplies each provider’s settings explicitly. Direct Fast and ASP Fast use the same thresholds. Reports bind their effective configuration and source identities; concurrent source or configuration changes trigger a retry or an incomplete result.</p>
+<h2 id="register-documentation-ownership"><a class="doc-anchor" href="#register-documentation-ownership">§</a>Register documentation ownership</h2>
+<p>Add exact-file or directory-prefix bindings to the same <code>.opcore.json</code>.</p>
+<div class="example-wrap"><pre class="language-json"><code>{
+  &quot;schemaVersion&quot;: 1,
+  &quot;documentation&quot;: {
+    &quot;bindings&quot;: [
+      { &quot;source&quot;: &quot;src&quot;, &quot;document&quot;: &quot;docs/architecture.md&quot;, &quot;prefix&quot;: true },
+      { &quot;source&quot;: &quot;src/core.ts&quot;, &quot;document&quot;: &quot;docs/core.md&quot; }
+    ]
+  }
+}</code></pre></div>
+<p>Create the referenced documents too. Omitted <code>prefix</code> or <code>prefix: false</code> keeps the existing exact-file behavior. <code>prefix: true</code> matches descendants of the normalized source directory at path-component boundaries. For example, <code>src/core</code> covers <code>src/core/api.ts</code> but neither <code>src/core.ts</code> nor <code>src/core-other/api.ts</code>. Write directory paths without a trailing slash. No glob expansion, filesystem inspection, or ownership inference occurs.</p>
+<p>An exact-file binding wins over every prefix, then the longest matching prefix wins. Order in the array has no effect. An exact entry and a prefix entry may share a source, but duplicate entries of the same source and match kind are invalid. Paths must be normalized and repository-relative. Empty, absolute, dot, parent, repeated-separator, and backslash paths are rejected. Metacharacters remain literal Git path bytes. Source-to-self bindings and the configuration as a document remain invalid.</p>
+<p>The configuration allows at most 4,096 declarations. <code>maxBindingsPerDocument</code> counts declarations pointing to a document, with each prefix counting once, rather than expanding into matched source files. <code>maxDocumentLines</code> still applies to each registered document. Both limits default to <code>0</code> and remain introduced-only. Directory bindings survive individual descendant renames and deletions, while retained exact bindings to renamed or deleted important files still produce stale-binding findings.</p>
+<p>Use the CLI helpers to maintain the array.</p>
+<div class="example-wrap"><pre class="language-sh"><code>opcore docs bind src docs/architecture.md --prefix --repo .
+opcore docs bind src/core.ts docs/core.md --repo .
+opcore docs sync --repo .</code></pre></div>
+<p><code>docs bind</code> adds or replaces the selected source and match kind, including conflicting entries for that key. Both commands sort the array and collapse identical entries. <code>docs sync</code> rejects conflicting owners so it cannot silently choose a document. Resolve a conflict with an explicit <code>docs bind</code>. Sync never enumerates source files, expands prefixes, removes missing paths, or prunes exact overrides.</p>
+<p>These commands edit only the worktree root <code>.opcore.json</code>, even from a nested working directory. Source and document arguments are always relative to that root. Bind creates a minimal configuration when absent, while sync leaves an absent configuration or bindings section alone. Other settings and <code>$schema</code> retain their values, though JSON formatting and key order may change. Invalid settings, duplicate JSON keys, symlinks, non-regular files, oversized inputs, and detected concurrent edits fail without replacement. Writers use a repository directory lock, preserve existing permissions, revalidate bytes and file generations, and publish through a same-directory atomic replacement. Editors that do not take the lock must not write concurrently. The helpers do not stage changes or create source or document files.</p>
+<p>When an important module changes its public surface, its registered document must change in the same selected view. Stage configuration and document updates with the source change for pre-commit. Rebinding to an unchanged document does not satisfy the obligation. <a href="agent-signals.html#documentation-ownership">Documentation ownership</a> defines the exact triggers.</p>
+<h2 id="check-proposed-changes-in-memory"><a class="doc-anchor" href="#check-proposed-changes-in-memory">§</a>Check proposed changes in memory</h2>
+<p><code>sense --hypothetical</code> compares the current worktree with exact proposed writes and deletes without applying them. For example, save this as <code>proposed-changes.json</code>:</p>
+<div class="example-wrap"><pre class="language-json"><code>{
+  &quot;schemaVersion&quot;: 1,
+  &quot;changes&quot;: [
+    { &quot;action&quot;: &quot;write&quot;, &quot;path&quot;: &quot;src/counter.ts&quot;, &quot;content&quot;: &quot;export const count = 1;\n&quot; },
+    { &quot;action&quot;: &quot;delete&quot;, &quot;path&quot;: &quot;src/old-counter.ts&quot; }
+  ]
+}</code></pre></div><div class="example-wrap"><pre class="language-sh"><code>opcore sense --hypothetical proposed-changes.json --json</code></pre></div>
+<p>Use <code>--hypothetical -</code> to read stdin. Writes contain complete UTF-8 contents, including the final newline; deletes have no <code>content</code>. Each path must be unique and normalized. The request may change supported source, relevant <code>go.mod</code> files, documents, and <code>documentation.bindings</code> in the configuration. Other configuration settings must remain unchanged. This mode cannot combine with staged or committed selection; hypothetical Verify uses <a href="../asp/README.html">ASP</a>.</p>
+<p class="page-updated">Last updated <time datetime="2026-12-28">28 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="getting-started.html"><span>Previous</span>Installation and first check</a><a href="providers.html"><span>Next</span>Providers</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+<li><a href="#one-repository-file" title="One repository file">One repository file</a><ul>
+<li><a href="#c-include-search-paths" title="C include search paths">C include search paths</a><ul></ul></li></ul></li>
+<li><a href="#pre-edit-headroom-advisories" title="Pre-edit headroom advisories">Pre-edit headroom advisories</a><ul>
+<li><a href="#read-and-pre-edit-hooks" title="Read and pre-edit hooks">Read and pre-edit hooks</a><ul></ul></li></ul></li>
+<li><a href="#repository-scaled-blast-radius-budgets" title="Repository-scaled blast-radius budgets">Repository-scaled blast-radius budgets</a><ul></ul></li>
+<li><a href="#rule-severity-and-duplication-scope" title="Rule severity and duplication scope">Rule severity and duplication scope</a><ul></ul></li>
+<li><a href="#workflow-overrides" title="Workflow overrides">Workflow overrides</a><ul></ul></li>
+<li><a href="#select-targets" title="Select targets">Select targets</a><ul></ul></li>
+<li><a href="#match-configuration-to-source" title="Match configuration to source">Match configuration to source</a><ul></ul></li>
+<li><a href="#register-documentation-ownership" title="Register documentation ownership">Register documentation ownership</a><ul></ul></li>
+<li><a href="#check-proposed-changes-in-memory" title="Check proposed changes in memory">Check proposed changes in memory</a><ul></ul></li></ul></nav></aside></div>
+<footer class="site-footer"><div><a href="https://theopenengine.com/?utm_source=github&amp;utm_medium=docs&amp;utm_campaign=opcore">© The Open Engine</a>
+<ul aria-label="The Open Engine links"><li><a href="https://github.com/the-open-engine/zeroshot">Zeroshot</a></li><li><a href="https://zeroshot.sh/blog/?utm_source=github&amp;utm_medium=docs&amp;utm_campaign=opcore">Research blog</a></li><li><a href="https://theopenengine.com/discord">Discord</a></li><li><a href="https://x.com/OpenEngineHQ">X</a></li><li><a href="https://www.linkedin.com/company/the-open-engine-company/">LinkedIn</a></li><li><a href="https://www.instagram.com/theopenengine/">Instagram</a></li><li><a href="https://github.com/the-open-engine/opcore">Opcore on GitHub</a></li></ul></div></footer></body></html>
