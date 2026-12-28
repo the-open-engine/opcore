@@ -276,16 +276,32 @@ fn token_fingerprints_ignore_comments_and_spacing_but_preserve_values() {
     let formatted = original
         .replace("int total", "/* note */\nint  total")
         .replace("; ", ";\n");
-    let first = facts(original, &RuleLimits::default()).region_fingerprints;
-    let second = facts(&formatted, &RuleLimits::default()).region_fingerprints;
-    assert!(!first.anchors.is_empty());
-    assert_eq!(first.anchors, second.anchors);
-    assert_ne!(
-        first.anchors,
-        facts(&original.replace("+ 1", "+ 9"), &RuleLimits::default())
+    for path in ["module.c", "api.h"] {
+        let regions = |text: &str| {
+            analyze(
+                &source(path, text),
+                &RuleLimits::default(),
+                &CancelToken::new(),
+            )
+            .unwrap()
             .region_fingerprints
-            .anchors
-    );
+        };
+        let first = regions(original);
+        let second = regions(&formatted);
+        assert_eq!(first.status, FingerprintExtractionStatus::Complete);
+        assert_eq!(second.status, FingerprintExtractionStatus::Complete);
+        assert!(!first.anchors.is_empty());
+        assert_eq!(first.anchors, second.anchors);
+        assert_eq!(first.token_count, second.token_count);
+        assert_ne!(
+            first.anchors,
+            regions(&original.replace("+ 1", "+ 9")).anchors
+        );
+        assert_ne!(
+            first.anchors,
+            regions(&original.replace("*=", "+=")).anchors
+        );
+    }
 }
 
 #[test]
