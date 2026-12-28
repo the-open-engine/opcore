@@ -10,7 +10,9 @@ use crate::{
         MAX_CALLABLE_FINGERPRINTS_PER_FILE, MAX_CALLABLE_FINGERPRINTS_PER_REQUEST,
         MAX_OBSERVATION_PATHS, MAX_REGION_FINGERPRINTS_PER_FILE,
     },
-    model::{CallableKind, FileFacts, FingerprintExtractionStatus, SourceRange},
+    model::{
+        CallableKind, FileFacts, FingerprintExtractionStatus, Language, SourceFile, SourceRange,
+    },
     path::RepoPath,
     source::snapshot::SourceSnapshot,
 };
@@ -254,7 +256,7 @@ fn snapshot_limit_issues(inputs: SnapshotLimitInputs<'_>, views: &[SenseView]) -
         let Some((_, file_facts)) = lookup_file_fact(file, file_facts, fact_keys) else {
             continue;
         };
-        if includes_duplicate(rules, DuplicateKind::CallableBody, &file.path, continuity) {
+        if includes_callable(rules, file, continuity) {
             observe_callable_limits(&mut state, &file.path, file_facts);
         }
         if includes_duplicate(rules, DuplicateKind::TokenRegion, &file.path, continuity) {
@@ -530,6 +532,17 @@ fn fingerprint_coverage(
     callable_view(rules, snapshot, file_facts, fact_keys, &BTreeMap::new()).coverage
 }
 
+fn includes_callable(
+    rules: &RulePolicies,
+    file: &SourceFile,
+    continuity: &BTreeMap<RepoPath, RepoPath>,
+) -> bool {
+    // C advertises identical-file and token-region rules, not callable-body analysis.
+    // Its absent callable facts must not downgrade complete token-region coverage.
+    file.language != Language::C
+        && includes_duplicate(rules, DuplicateKind::CallableBody, &file.path, continuity)
+}
+
 fn callable_view(
     rules: &RulePolicies,
     snapshot: &SourceSnapshot,
@@ -540,8 +553,7 @@ fn callable_view(
     let mut groups = CallableGroups::new();
     let mut coverage = FingerprintCoverage::default();
     for file in snapshot.files() {
-        let callable =
-            includes_duplicate(rules, DuplicateKind::CallableBody, &file.path, continuity);
+        let callable = includes_callable(rules, file, continuity);
         let region = includes_duplicate(rules, DuplicateKind::TokenRegion, &file.path, continuity);
         if !callable && !region {
             continue;
@@ -1171,6 +1183,43 @@ mod tests {
         assert_eq!(issue.paths, vec![path("file-48.ts"), path("file-49.ts")]);
         assert_eq!(issue.processed, Some(MAX_CALLABLE_FINGERPRINTS_PER_REQUEST));
         assert!(!issue.paths_truncated);
+    }
+
+    #[test]
+    fn c_coverage_uses_regions_without_masking_missing_failed_or_truncated_facts() {
+        use FingerprintExtractionStatus::{Complete, ParserFailed, Truncated, Unsupported};
+
+        let file = source("module.c", "int value;", Language::C);
+        let snapshot = SourceSnapshot::new([file.clone()]);
+        let options = parser_options();
+        let keys = fact_key_lookup(&[&snapshot], &options);
+        let rules = RulePolicies::default();
+        let missing = fingerprint_coverage(&rules, &snapshot, &facts::FactMap::new(), &keys);
+        assert_eq!(missing.unsupported_files, 1);
+        for status in [Complete, Unsupported, ParserFailed, Truncated] {
+            let facts = facts::FactMap::from([(
+                facts::key(&file, &options),
+                Arc::new(FileFacts {
+                    region_fingerprints: RegionFingerprintFacts {
+                        status,
+                        ..RegionFingerprintFacts::default()
+                    },
+                    ..FileFacts::default()
+                }),
+            )]);
+            let coverage = fingerprint_coverage(&rules, &snapshot, &facts, &keys);
+            assert_eq!(coverage.files, 1);
+            assert_eq!(coverage.complete_files, usize::from(status == Complete));
+            assert_eq!(
+                coverage.unsupported_files,
+                usize::from(status == Unsupported)
+            );
+            assert_eq!(
+                coverage.parser_failed_files,
+                usize::from(status == ParserFailed)
+            );
+            assert_eq!(coverage.truncated_files, usize::from(status == Truncated));
+        }
     }
 
     #[test]
