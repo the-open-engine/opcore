@@ -39,7 +39,7 @@ opcore check --repo . --all</code></pre></div>
 <ul>
 <li><strong>Prevents god-files and bloat:</strong> Enforces file size, function size, parameter count, nesting, and cyclomatic complexity across <strong>TypeScript/JavaScript, Python, Rust, Go, C, HCL/Terraform, Shell, and Protocol Buffers</strong>, with proactive <strong>headroom warnings</strong> (<code>opcore headroom</code>) before a file hits its cap.</li>
 <li><strong>Guards repo architecture:</strong> Catches introduced runtime import cycles, cross-file duplication (with language-aware test exclusion on by default for token-region duplication), growing public interfaces, and repo-scaled dependency blast-radius (<code>maxReachableDependents</code>).</li>
-<li><strong>Keeps docs in sync with code:</strong> Bind exact files or whole directories (<code>sourcePrefix</code>) to Markdown docs in <code>.opcore.json</code>, and maintain bindings with <code>opcore docs bind</code> and <code>opcore docs sync</code>.</li>
+<li><strong>Keeps docs in sync with code:</strong> Bind exact files or whole directories (<code>"prefix": true</code>) to Markdown docs in <code>.opcore.json</code>, and maintain bindings with <code>opcore docs bind</code> and <code>opcore docs sync</code>.</li>
 <li><strong>Fits agent loops:</strong> Two-tier hooks by default: a fast edit-only <code>PostToolUse</code> check while coding, and a full <code>Stop</code> pre-handoff gate before the agent finishes so findings get repaired in the same session.</li>
 </ul>
 <p><a id="examples"></a></p>
@@ -61,7 +61,7 @@ opcore sense: Findings (1 cycle, 0 duplicates, 1 doc requirement, 84 ms)
   },
   &quot;documentation&quot;: {
     &quot;bindings&quot;: [
-      { &quot;sourcePrefix&quot;: &quot;src/billing/&quot;, &quot;document&quot;: &quot;docs/billing.md&quot; }
+      { &quot;source&quot;: &quot;src/billing&quot;, &quot;prefix&quot;: true, &quot;document&quot;: &quot;docs/billing.md&quot; }
     ]
   }
 }</code></pre></div>
@@ -89,7 +89,7 @@ opcore run ci --base &lt;base-commit&gt;             # branch diff gate in CI</c
 <summary>Uninstall</summary>
 <div class="example-wrap"><pre class="language-sh"><code>opcore uninstall
 npm uninstall -g @the-open-engine-company/opcore</code></pre></div></details>
-<p class="page-updated">Last updated <time datetime="2026-12-27">27 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="docs/getting-started.html"><span>Next</span>Installation and first check</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+<p class="page-updated">Last updated <time datetime="2026-12-28">28 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="docs/getting-started.html"><span>Next</span>Installation and first check</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#quickstart" title="Quickstart">Quickstart</a><ul></ul></li>
 <li><a href="#what-opcore-catches" title="What Opcore catches">What Opcore catches</a><ul></ul></li>
 <li><a href="#configure-everything-in-opcorejson" title="Configure everything in `.opcore.json`">Configure everything in <code>.opcore.json</code></a><ul></ul></li>
