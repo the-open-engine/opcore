@@ -51,7 +51,7 @@ After native execution, the provider revalidates the materialized root directory
 
 ## Repository And Snapshot Identity
 
-Local repository identity is a domain-separated digest of the canonical `git --git-common-dir`. Discovery resolves a relative common-directory result against the invocation directory, so commands from a normal clone's subdirectories retain the repository root, common directory, and worktree-local index. This identity scopes storage only; it never proves content freshness.
+Local repository identity is a domain-separated digest of the canonical Git common directory. Discovery asks Git for the repository root, common directory and worktree-local index in one call. It resolves relative paths against the invocation directory. If a path contains a newline, discovery repeats the queries separately to preserve path boundaries. This identity scopes storage only; it never proves content freshness.
 
 Repository discovery distinguishes a directory outside Git from Git execution or repository-infrastructure failures. The post-write hook skips the former; missing Git, corrupt repository metadata, and other discovery failures still block with a diagnostic.
 
