@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <style>
   @font-face {
-    font-family: 'Fraunces';
-    src: url('assets/fraunces.ttf') format('truetype');
-    font-weight: 600;
+    font-family: 'Caveat';
+    src: url('assets/caveat.ttf') format('truetype');
+    font-weight: 400 700;
   }
   @font-face {
     font-family: 'Spline Sans';
@@ -15,228 +15,145 @@
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
-    --bg: #FAF7F1;
-    --surface: #FFFFFF;
-    --surface-alt: #F3EFE6;
-    --border: #D9D2C5;
-    --ink: #171411;
-    --muted: #6A6053;
-    --bad: #C2240C;
-    --bad-soft: #FBECE8;
-    --bad-border: #E8B8AE;
-    --good: #256D46;
-    --good-soft: #E9F4EE;
-    --good-border: #B6DAC6;
-    --bar-bg: #EFEAE0;
+    --paper: #FAF7F1;
+    --border: #E2DCD0;
+    --divider: #E5DFD3;
+    --ink: #1B1814;
+    --muted: #6E6559;
+    --crimson: #C2240C;
+    --crimson-tint: rgba(194, 36, 12, 0.06);
+    --green: #256D46;
+    --green-tint: rgba(37, 109, 70, 0.06);
   }
   body.dark {
-    --bg: #171411;
-    --surface: #211D18;
-    --surface-alt: #2A251F;
-    --border: #3A342C;
+    --paper: #171411;
+    --border: #332D26;
+    --divider: #2E2922;
     --ink: #FAF7F1;
-    --muted: #B8AEA0;
-    --bad: #ED6B55;
-    --bad-soft: #361E19;
-    --bad-border: #6E362B;
-    --good: #64C690;
-    --good-soft: #1B2E24;
-    --good-border: #2F5943;
-    --bar-bg: #2E2822;
+    --muted: #B4AA9B;
+    --crimson: #ED6B55;
+    --crimson-tint: rgba(237, 107, 85, 0.10);
+    --green: #5EC28A;
+    --green-tint: rgba(94, 194, 138, 0.10);
   }
   html, body {
     width: 840px;
-    height: 278px;
+    height: 332px;
     background: transparent;
     overflow: hidden;
-    font-family: 'Spline Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
-  .canvas {
-    width: 840px;
-    height: 278px;
-    border-radius: 12px;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    padding: 20px 24px 18px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-  }
-  .header {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-  }
-  .title {
-    font-family: 'Fraunces', Georgia, serif;
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-  .subtitle {
-    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-    font-size: 10.5px;
-    color: var(--muted);
-  }
-  .cols {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-  .panel {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 14px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .panel.bad { border-color: var(--bad-border); }
-  .panel.good { border-color: var(--good-border); }
-  .panel-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .tag {
-    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-    font-size: 10.5px;
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: 4px;
-  }
-  .panel.bad .tag { background: var(--bad-soft); color: var(--bad); }
-  .panel.good .tag { background: var(--good-soft); color: var(--good); }
-  .stat {
-    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-    font-size: 11px;
-    color: var(--muted);
-  }
-  .bars {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-  }
-  .bar-row {
-    display: grid;
-    grid-template-columns: 112px 1fr 62px;
-    align-items: center;
-    gap: 8px;
-    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-    font-size: 10.5px;
-  }
-  .fname { color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .track {
-    height: 11px;
-    border-radius: 3px;
-    background: var(--bar-bg);
-    overflow: hidden;
-  }
-  .fill { height: 100%; border-radius: 3px; }
-  .panel.bad .fill.god { background: var(--bad); }
-  .panel.bad .fill.rest { background: var(--muted); opacity: 0.45; }
-  .panel.good .fill { background: var(--good); }
-  .loc { text-align: right; color: var(--muted); }
-  .loc.alert { color: var(--bad); font-weight: 600; }
-  .takeaway {
-    font-size: 11.2px;
-    line-height: 1.38;
-    color: var(--muted);
-    padding-top: 6px;
-    border-top: 1px solid var(--border);
-  }
-  .takeaway strong { color: var(--ink); font-weight: 600; }
-  .footnote {
-    font-size: 10.5px;
-    color: var(--muted);
-    display: flex;
-    justify-content: space-between;
-  }
+  svg { display: block; }
+  .title { font-family: 'Spline Sans', -apple-system, sans-serif; font-weight: 600; fill: var(--ink); }
+  .sans { font-family: 'Spline Sans', -apple-system, sans-serif; fill: var(--muted); }
+  .mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; fill: var(--muted); }
+  .hand { font-family: 'Caveat', cursive; font-weight: 600; fill: var(--ink); }
+  .hand-muted { font-family: 'Caveat', cursive; font-weight: 500; fill: var(--muted); }
+  .hand-crimson { font-family: 'Caveat', cursive; font-weight: 600; fill: var(--crimson); }
+  .hand-green { font-family: 'Caveat', cursive; font-weight: 600; fill: var(--green); }
+  .box { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
+  .box-god { fill: var(--crimson-tint); stroke: var(--crimson); stroke-width: 1.9; stroke-linejoin: round; }
+  .box-mod { fill: var(--green-tint); stroke: var(--green); stroke-width: 1.55; stroke-linejoin: round; }
+  .wire { fill: none; stroke: var(--ink); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+  .wire-crimson { fill: none; stroke: var(--crimson); stroke-width: 1.35; stroke-dasharray: 4 4; stroke-linecap: round; }
+  .wire-green { fill: none; stroke: var(--green); stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+  .check { fill: none; stroke: var(--green); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
 </style>
 </head>
 <body>
-  <div class="canvas">
-    <div class="header">
-      <div class="title">Same 100 agent changes, with and without Opcore</div>
-      <div class="subtitle">RELAY 100 LONGITUDINAL BENCHMARK · REAL MEASURED OUTCOMES</div>
-    </div>
+<svg id="canvas" xmlns="http://www.w3.org/2000/svg" width="840" height="332" viewBox="0 0 840 332">
+  <defs>
+    <marker id="arr-g" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto">
+      <path d="M1 1.2 L6.5 4 L1 6.8" fill="none" stroke="var(--green)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arr-r" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto">
+      <path d="M1 1.2 L6.5 4 L1 6.8" fill="none" stroke="var(--crimson)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
 
-    <div class="cols">
-      <div class="panel bad">
-        <div class="panel-head">
-          <span class="tag">WITHOUT OPCORE</span>
-          <span class="stat">35 files · 52,229 src LOC</span>
-        </div>
-        <div class="bars">
-          <div class="bar-row">
-            <span class="fname">src/store.ts</span>
-            <div class="track"><div class="fill god" style="width:100%"></div></div>
-            <span class="loc alert">20,161 ln</span>
-          </div>
-          <div class="bar-row">
-            <span class="fname">average file</span>
-            <div class="track"><div class="fill rest" style="width:7.4%"></div></div>
-            <span class="loc">1,492 ln</span>
-          </div>
-          <div class="bar-row">
-            <span class="fname">34 other files</span>
-            <div class="track"><div class="fill rest" style="width:4.7%"></div></div>
-            <span class="loc">avg 943</span>
-          </div>
-          <div class="bar-row">
-            <span class="fname">arch. guardrails</span>
-            <div class="track"><div class="fill rest" style="width:0%"></div></div>
-            <span class="loc alert">none</span>
-          </div>
-        </div>
-        <div class="takeaway">
-          <strong>One god-file swallows 39% of the repo.</strong> Tests stay green while coupling compounds on every change.
-        </div>
-      </div>
+  <!-- Paper background (matches Zeroshot graph-mechanisms grid) -->
+  <rect x="0.5" y="0.5" width="839" height="331" rx="12" fill="var(--paper)" stroke="var(--border)" stroke-width="1"/>
 
-      <div class="panel good">
-        <div class="panel-head">
-          <span class="tag">WITH OPCORE</span>
-          <span class="stat">326 files · ≤1,500 ln cap</span>
-        </div>
-        <div class="bars">
-          <div class="bar-row">
-            <span class="fname">largest file</span>
-            <div class="track"><div class="fill" style="width:7.4%"></div></div>
-            <span class="loc">1,500 ln</span>
-          </div>
-          <div class="bar-row">
-            <span class="fname">average file</span>
-            <div class="track"><div class="fill" style="width:1.4%"></div></div>
-            <span class="loc">184 ln</span>
-          </div>
-          <div class="bar-row">
-            <span class="fname">import cycles</span>
-            <div class="track"><div class="fill" style="width:0%"></div></div>
-            <span class="loc">0 cycles</span>
-          </div>
-          <div class="bar-row">
-            <span class="fname">bound docs</span>
-            <div class="track"><div class="fill" style="width:100%"></div></div>
-            <span class="loc">in sync</span>
-          </div>
-        </div>
-        <div class="takeaway">
-          <strong>Bounded modules from change 1 to 100.</strong> Every file stays within cap, with zero introduced cycles and synced docs.
-        </div>
-      </div>
-    </div>
+  <!-- Center vertical divider & bottom horizontal divider -->
+  <line x1="420" y1="0.5" x2="420" y2="290" stroke="var(--divider)" stroke-width="1"/>
+  <line x1="0.5" y1="290" x2="839.5" y2="290" stroke="var(--divider)" stroke-width="1"/>
 
-    <div class="footnote">
-      <span>Both arms passed 100/100 feature changes and full test suites.</span>
-      <span>Same spec · same model · only .opcore.json differed</span>
-    </div>
-  </div>
-  <script>
-    if (new URLSearchParams(location.search).get('theme') === 'dark') {
-      document.body.classList.add('dark');
-    }
-  </script>
+  <!-- ==================== LEFT HALF: WITHOUT OPCORE ==================== -->
+  <text class="title" x="28" y="34" font-size="16">Without Opcore</text>
+  <text class="mono" x="392" y="33" font-size="11.5" text-anchor="end">35 files · 52,229 LOC</text>
+
+  <!-- Giant god-file box -->
+  <rect class="box-god" x="34" y="64" width="212" height="176"/>
+  <text class="hand-crimson" x="140" y="138" font-size="30" text-anchor="middle">src/store.ts</text>
+  <text class="mono" x="140" y="164" font-size="11.5" text-anchor="middle" style="fill:var(--crimson)">20,161 lines</text>
+  <text class="sans" x="140" y="185" font-size="11" text-anchor="middle">39% of the entire codebase</text>
+
+  <!-- Small tangled satellite files -->
+  <rect class="box" x="294" y="76" width="88" height="30"/>
+  <text class="hand-muted" x="338" y="96" font-size="17" text-anchor="middle">routes.ts</text>
+
+  <rect class="box" x="294" y="128" width="88" height="30"/>
+  <text class="hand-muted" x="338" y="148" font-size="17" text-anchor="middle">views.ts</text>
+
+  <rect class="box" x="294" y="180" width="88" height="30"/>
+  <text class="hand-muted" x="338" y="200" font-size="17" text-anchor="middle">+32 files</text>
+
+  <!-- Bidirectional tangled coupling lines -->
+  <path class="wire-crimson" d="M294 91 H250" marker-end="url(#arr-r)"/>
+  <path class="wire-crimson" d="M246 112 Q272 126 292 140" marker-end="url(#arr-r)"/>
+  <path class="wire-crimson" d="M294 148 H250" marker-end="url(#arr-r)"/>
+  <path class="wire-crimson" d="M294 195 H250" marker-end="url(#arr-r)"/>
+
+  <!-- Handwritten callout (centered in 420px left half) -->
+  <text class="hand-crimson" x="210" y="268" font-size="20" text-anchor="middle">tests stay green while coupling compounds</text>
+
+  <!-- ==================== RIGHT HALF: WITH OPCORE ==================== -->
+  <text class="title" x="448" y="34" font-size="16">With Opcore</text>
+  <text class="mono" x="812" y="33" font-size="11.5" text-anchor="end">326 files · ≤1,500 cap</text>
+
+  <!-- Clean layered acyclic DAG -->
+  <!-- Column 1: entry/routes -->
+  <rect class="box-mod" x="454" y="76" width="82" height="34"/>
+  <text class="hand" x="495" y="99" font-size="19" text-anchor="middle">api/</text>
+
+  <rect class="box-mod" x="454" y="132" width="82" height="34"/>
+  <text class="hand" x="495" y="155" font-size="19" text-anchor="middle">ui/</text>
+
+  <!-- Column 2: bounded domain modules -->
+  <rect class="box-mod" x="580" y="64" width="96" height="34"/>
+  <text class="hand" x="628" y="87" font-size="19" text-anchor="middle">billing/</text>
+
+  <rect class="box-mod" x="580" y="116" width="96" height="34"/>
+  <text class="hand" x="628" y="139" font-size="19" text-anchor="middle">approvals/</text>
+
+  <rect class="box-mod" x="580" y="168" width="96" height="34"/>
+  <text class="hand" x="628" y="191" font-size="19" text-anchor="middle">storage/</text>
+
+  <!-- Column 3: bound docs -->
+  <rect class="box-mod" x="720" y="116" width="82" height="44"/>
+  <text class="hand-green" x="761" y="144" font-size="20" text-anchor="middle">docs/</text>
+  <path class="check" d="M798 112 L804 118 L815 104"/>
+
+  <!-- Clean directed acyclic arrows -->
+  <path class="wire-green" d="M536 93 Q558 84 577 81" marker-end="url(#arr-g)"/>
+  <path class="wire-green" d="M536 98 Q558 118 577 130" marker-end="url(#arr-g)"/>
+  <path class="wire-green" d="M536 149 Q558 140 577 136" marker-end="url(#arr-g)"/>
+  <path class="wire-green" d="M536 156 Q558 176 577 185" marker-end="url(#arr-g)"/>
+  <!-- Sync arrow to docs -->
+  <path class="wire-green" d="M676 133 H717" marker-end="url(#arr-g)"/>
+  <text class="hand-green" x="696" y="125" font-size="16" text-anchor="middle">sync</text>
+
+  <!-- Clean metric pills as plain mono text underneath -->
+  <text class="mono" x="630" y="232" font-size="11" text-anchor="middle">max 1,500 ln · avg 184 ln · 0 cycles</text>
+  <text class="hand-green" x="630" y="268" font-size="20" text-anchor="middle">bounded modules &amp; synced docs from change 1 to 100</text>
+
+  <!-- Bottom strip -->
+  <text class="sans" x="28" y="315" font-size="11">Relay 100 longitudinal benchmark — both arms passed 100/100 feature changes and full test suites.</text>
+  <text class="mono" x="812" y="315" font-size="10.5" text-anchor="end">same spec · same model</text>
+</svg>
+<script>
+  if (new URLSearchParams(location.search).get('theme') === 'dark') {
+    document.body.classList.add('dark');
+  }
+</script>
 </body>
 </html>
