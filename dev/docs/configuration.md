@@ -33,7 +33,7 @@ Post-edit permits eight parameters and excludes legacy code. Pre-commit inherits
 | Section | Settings |
 | --- | --- |
 | `verify` | `maxFileLines`, `maxLineBytes`, `maxFunctionLines`, `maxParameters`, `maxNesting`, `maxCyclomaticComplexity`. |
-| `sense` | `importantFanIn`, `importantMaxFileLines`, `maxGrowingFileLines`, `maxDirectoryFiles`, `importantMaxDependencyTargets`, `maxReachableDependents`, `reachableDependentsOverrides`, `blockStructuralCycles`, `blockDirectoryCycles`, `minimumIdenticalBytes`, `maxDependencyTargets`, `maxEdgeSelectors`, `maxModuleExports`, `maxShapeMembers`. |
+| `sense` | `cIncludePaths`, `importantFanIn`, `importantMaxFileLines`, `maxGrowingFileLines`, `maxDirectoryFiles`, `importantMaxDependencyTargets`, `maxReachableDependents`, `reachableDependentsOverrides`, `blockStructuralCycles`, `blockDirectoryCycles`, `minimumIdenticalBytes`, `maxDependencyTargets`, `maxEdgeSelectors`, `maxModuleExports`, `maxShapeMembers`. |
 | `rules` | Per-rule `severity` and literal `exclude` paths for Sense. Duplication rules also accept `excludeTests` and `testPatterns`. |
 | `documentation` | Exact-file and directory-prefix source-to-document `bindings`, plus optional `maxDocumentLines` and `maxBindingsPerDocument` caps (both `0` / disabled by default), shared by every workflow. |
 | `targets` | Literal excluded file/subtree paths (`exclude`) and per-subtree Verify threshold `overrides` (`[{ "paths": [...], "verify": {...} }]`, longest matching prefix wins). |
@@ -61,6 +61,31 @@ Add `"$schema": "./.opcore.schema.json"` to the configuration for editor complet
 
 Unknown or duplicate fields, explicit `null`, unsafe paths, unsupported schema versions, symlinks, files over 256 KiB, and settings outside hard bounds fail validation. Doctor identifies configuration errors without evaluating source. The entire file must be valid, including unselected workflows.
 
+### C include search paths
+
+`sense.cIncludePaths` defaults to `[]`. It accepts at most 256 unique literal repository-relative
+directory paths, each at most 4096 bytes. Paths cannot contain empty, dot or parent components,
+absolute paths, backslashes or NUL. The repository root is already searched, so `"."` is unnecessary
+and rejected. Non-directory and symlink components are rejected in the selected worktree, index
+or tree view and checked again before returning output. Missing directories are allowed but
+supply no targets. No host include directory is read.
+
+```json
+{
+  "schemaVersion": 1,
+  "sense": { "cIncludePaths": ["include", "vendor/public"] },
+  "workflows": { "ci": { "sense": { "cIncludePaths": [] } } }
+}
+```
+
+Quoted includes resolve relative to the including file, then the repository root, then the
+configured directories as one fallback tier. Multiple fallback matches are ambiguous. Workflow
+arrays replace the inherited list, and `[]` clears it. Settings affect resolution only, so cached
+file facts remain independent of search paths. Angle includes are external coverage boundaries;
+unmatched quoted includes remain unresolved. See [C Sense semantics](sense.md#c-includes-and-header-interfaces).
+C headers participate in dependency and export headroom using the same rules and test exclusions
+as Sense. Verify file-line advisories remain available for both `.c` and `.h` files.
+
 ## Pre-edit headroom advisories
 
 Run `opcore headroom src/requests.ts` before adding code to an existing file. The query emits one advisory line when any enabled metric reaches its configured percentage of the cap, including at or above the cap. It exits successfully for warnings and prints nothing below the threshold. Invalid configuration, unsafe paths, or unavailable capture produce an error instead of claiming spare capacity.
@@ -82,7 +107,7 @@ These are the defaults. `thresholdPercent` is an integer from 1 through 100, so 
 | --- | --- |
 | `fileLines` | `verify.maxFileLines`, including the longest matching literal `targets.overrides` entry. Counts CR, LF, and CRLF like Verify, without counting a trailing newline as an extra line. |
 | `dependencyTargets` | `sense.maxDependencyTargets`. Counts distinct confirmed local targets across runtime, type-only, and structural edges using Sense resolution. Partial resolution remains a lower bound, identified as confirmed targets in the advisory. |
-| `moduleExports` | `sense.maxModuleExports`. Counts Sense's explicit export identities only when the public surface is authoritative. Go uses the production package aggregate, and Python requires its supported explicit public surface. |
+| `moduleExports` | `sense.maxModuleExports`. Counts Sense's explicit export identities only when the public surface is authoritative. Go uses the production package aggregate, Python requires its supported explicit public surface, and C counts header exports while implementation files have empty surfaces. |
 
 Dependency-target and module-export advisories share Sense enforcement eligibility, so tests and declaration files are exempt. Pure re-export barrels are also exempt from the module-export cap, while their dependency caps still apply. Verify file-line advisories remain applicable to these files. Sense rule severity `off` and per-rule exclusions suppress the corresponding semantic advisory. Target exclusions suppress all metrics. A zero cap means no capacity for that metric, as in Verify and the two Sense interface rules. File-line advisories also use enabled `sense.maxGrowingFileLines` and applicable `sense.importantMaxFileLines` caps, respecting Sense test/declaration eligibility and rule exclusions. The tightest cap for the same measurement is reported. Hub dependency advisories use `sense.importantMaxDependencyTargets` and Sense's distinct non-type-only targets. Go Sense caps apply to the deterministic package representative, matching enforcement. Hub eligibility uses confirmed current fan-in against `sense.importantFanIn`. These opt-in Sense caps are disabled at zero, while the base Verify and interface caps retain their existing zero semantics.
 
@@ -197,7 +222,7 @@ All three duplication rules accept `excludeTests` and `testPatterns`.
 `excludeTests` defaults to `true` only for `sense.duplication.token_region`.
 The shared source classifier recognizes Node `.test.*`, `.spec.*`, `test_*.*`, and
 `*_test.*` names, Python `test_*.py` and `*_test.py` names including `.pyi`, Rust
-`test.rs`, `tests.rs`, `test_*.rs`, `*_test.rs`, and `*_tests.rs`, Go `*_test.go`, and C `test_*.c`, `*_test.c`, and `*_tests.c`.
+`test.rs`, `tests.rs`, `test_*.rs`, `*_test.rs`, and `*_tests.rs`, Go `*_test.go`, and C `test_*`, `*_test`, and `*_tests` names with `.c` or `.h` suffixes.
 Recognized source under `test`, `tests`, or `__tests__` components is also classified
 as test code. Inline Rust test modules do not exclude their surrounding production
 file. Classification does not execute tests or read framework configuration.

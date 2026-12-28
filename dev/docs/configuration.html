@@ -42,7 +42,7 @@
 <p>Post-edit permits eight parameters and excludes legacy code. Pre-commit inherits the five-parameter limit and checks the selected TypeScript project too. CI also includes generated code.</p>
 <div><table><thead><tr><th>Section</th><th>Settings</th></tr></thead><tbody>
 <tr><td><code>verify</code></td><td><code>maxFileLines</code>, <code>maxLineBytes</code>, <code>maxFunctionLines</code>, <code>maxParameters</code>, <code>maxNesting</code>, <code>maxCyclomaticComplexity</code>.</td></tr>
-<tr><td><code>sense</code></td><td><code>importantFanIn</code>, <code>importantMaxFileLines</code>, <code>maxGrowingFileLines</code>, <code>maxDirectoryFiles</code>, <code>importantMaxDependencyTargets</code>, <code>maxReachableDependents</code>, <code>reachableDependentsOverrides</code>, <code>blockStructuralCycles</code>, <code>blockDirectoryCycles</code>, <code>minimumIdenticalBytes</code>, <code>maxDependencyTargets</code>, <code>maxEdgeSelectors</code>, <code>maxModuleExports</code>, <code>maxShapeMembers</code>.</td></tr>
+<tr><td><code>sense</code></td><td><code>cIncludePaths</code>, <code>importantFanIn</code>, <code>importantMaxFileLines</code>, <code>maxGrowingFileLines</code>, <code>maxDirectoryFiles</code>, <code>importantMaxDependencyTargets</code>, <code>maxReachableDependents</code>, <code>reachableDependentsOverrides</code>, <code>blockStructuralCycles</code>, <code>blockDirectoryCycles</code>, <code>minimumIdenticalBytes</code>, <code>maxDependencyTargets</code>, <code>maxEdgeSelectors</code>, <code>maxModuleExports</code>, <code>maxShapeMembers</code>.</td></tr>
 <tr><td><code>rules</code></td><td>Per-rule <code>severity</code> and literal <code>exclude</code> paths for Sense. Duplication rules also accept <code>excludeTests</code> and <code>testPatterns</code>.</td></tr>
 <tr><td><code>documentation</code></td><td>Exact-file and directory-prefix source-to-document <code>bindings</code>, plus optional <code>maxDocumentLines</code> and <code>maxBindingsPerDocument</code> caps (both <code>0</code> / disabled by default), shared by every workflow.</td></tr>
 <tr><td><code>targets</code></td><td>Literal excluded file/subtree paths (<code>exclude</code>) and per-subtree Verify threshold <code>overrides</code> (<code>[{ "paths": [...], "verify": {...} }]</code>, longest matching prefix wins).</td></tr>
@@ -63,6 +63,25 @@ opcore status --workflow pre-commit --json
 opcore doctor --workflow pre-commit</code></pre></div>
 <p>Add <code>"$schema": "./.opcore.schema.json"</code> to the configuration for editor completion and validation. Regenerate the schema after upgrading Opcore. <code>rules</code> also contains <code>policy.defaults</code> in the configuration-file shape; the outer rule manifest is not a valid configuration file.</p>
 <p>Unknown or duplicate fields, explicit <code>null</code>, unsafe paths, unsupported schema versions, symlinks, files over 256 KiB, and settings outside hard bounds fail validation. Doctor identifies configuration errors without evaluating source. The entire file must be valid, including unselected workflows.</p>
+<h3 id="c-include-search-paths"><a class="doc-anchor" href="#c-include-search-paths">§</a>C include search paths</h3>
+<p><code>sense.cIncludePaths</code> defaults to <code>[]</code>. It accepts at most 256 unique literal repository-relative
+directory paths, each at most 4096 bytes. Paths cannot contain empty, dot or parent components,
+absolute paths, backslashes or NUL. The repository root is already searched, so <code>"."</code> is unnecessary
+and rejected. Non-directory and symlink components are rejected in the selected worktree, index
+or tree view and checked again before returning output. Missing directories are allowed but
+supply no targets. No host include directory is read.</p>
+<div class="example-wrap"><pre class="language-json"><code>{
+  &quot;schemaVersion&quot;: 1,
+  &quot;sense&quot;: { &quot;cIncludePaths&quot;: [&quot;include&quot;, &quot;vendor/public&quot;] },
+  &quot;workflows&quot;: { &quot;ci&quot;: { &quot;sense&quot;: { &quot;cIncludePaths&quot;: [] } } }
+}</code></pre></div>
+<p>Quoted includes resolve relative to the including file, then the repository root, then the
+configured directories as one fallback tier. Multiple fallback matches are ambiguous. Workflow
+arrays replace the inherited list, and <code>[]</code> clears it. Settings affect resolution only, so cached
+file facts remain independent of search paths. Angle includes are external coverage boundaries;
+unmatched quoted includes remain unresolved. See <a href="sense.html#c-includes-and-header-interfaces">C Sense semantics</a>.
+C headers participate in dependency and export headroom using the same rules and test exclusions
+as Sense. Verify file-line advisories remain available for both <code>.c</code> and <code>.h</code> files.</p>
 <h2 id="pre-edit-headroom-advisories"><a class="doc-anchor" href="#pre-edit-headroom-advisories">§</a>Pre-edit headroom advisories</h2>
 <p>Run <code>opcore headroom src/requests.ts</code> before adding code to an existing file. The query emits one advisory line when any enabled metric reaches its configured percentage of the cap, including at or above the cap. It exits successfully for warnings and prints nothing below the threshold. Invalid configuration, unsafe paths, or unavailable capture produce an error instead of claiming spare capacity.</p>
 <div class="example-wrap"><pre class="language-json"><code>{
@@ -77,7 +96,7 @@ opcore doctor --workflow pre-commit</code></pre></div>
 <div><table><thead><tr><th>Metric</th><th>Cap and measurement</th></tr></thead><tbody>
 <tr><td><code>fileLines</code></td><td><code>verify.maxFileLines</code>, including the longest matching literal <code>targets.overrides</code> entry. Counts CR, LF, and CRLF like Verify, without counting a trailing newline as an extra line.</td></tr>
 <tr><td><code>dependencyTargets</code></td><td><code>sense.maxDependencyTargets</code>. Counts distinct confirmed local targets across runtime, type-only, and structural edges using Sense resolution. Partial resolution remains a lower bound, identified as confirmed targets in the advisory.</td></tr>
-<tr><td><code>moduleExports</code></td><td><code>sense.maxModuleExports</code>. Counts Sense’s explicit export identities only when the public surface is authoritative. Go uses the production package aggregate, and Python requires its supported explicit public surface.</td></tr>
+<tr><td><code>moduleExports</code></td><td><code>sense.maxModuleExports</code>. Counts Sense’s explicit export identities only when the public surface is authoritative. Go uses the production package aggregate, Python requires its supported explicit public surface, and C counts header exports while implementation files have empty surfaces.</td></tr>
 </tbody></table>
 </div>
 <p>Dependency-target and module-export advisories share Sense enforcement eligibility, so tests and declaration files are exempt. Pure re-export barrels are also exempt from the module-export cap, while their dependency caps still apply. Verify file-line advisories remain applicable to these files. Sense rule severity <code>off</code> and per-rule exclusions suppress the corresponding semantic advisory. Target exclusions suppress all metrics. A zero cap means no capacity for that metric, as in Verify and the two Sense interface rules. File-line advisories also use enabled <code>sense.maxGrowingFileLines</code> and applicable <code>sense.importantMaxFileLines</code> caps, respecting Sense test/declaration eligibility and rule exclusions. The tightest cap for the same measurement is reported. Hub dependency advisories use <code>sense.importantMaxDependencyTargets</code> and Sense’s distinct non-type-only targets. Go Sense caps apply to the deterministic package representative, matching enforcement. Hub eligibility uses confirmed current fan-in against <code>sense.importantFanIn</code>. These opt-in Sense caps are disabled at zero, while the base Verify and interface caps retain their existing zero semantics.</p>
@@ -171,7 +190,7 @@ rename continuity to avoid fabricated growth.</p>
 <code>excludeTests</code> defaults to <code>true</code> only for <code>sense.duplication.token_region</code>.
 The shared source classifier recognizes Node <code>.test.*</code>, <code>.spec.*</code>, <code>test_*.*</code>, and
 <code>*_test.*</code> names, Python <code>test_*.py</code> and <code>*_test.py</code> names including <code>.pyi</code>, Rust
-<code>test.rs</code>, <code>tests.rs</code>, <code>test_*.rs</code>, <code>*_test.rs</code>, and <code>*_tests.rs</code>, Go <code>*_test.go</code>, and C <code>test_*.c</code>, <code>*_test.c</code>, and <code>*_tests.c</code>.
+<code>test.rs</code>, <code>tests.rs</code>, <code>test_*.rs</code>, <code>*_test.rs</code>, and <code>*_tests.rs</code>, Go <code>*_test.go</code>, and C <code>test_*</code>, <code>*_test</code>, and <code>*_tests</code> names with <code>.c</code> or <code>.h</code> suffixes.
 Recognized source under <code>test</code>, <code>tests</code>, or <code>__tests__</code> components is also classified
 as test code. Inline Rust test modules do not exclude their surrounding production
 file. Classification does not execute tests or read framework configuration.</p>
@@ -261,8 +280,9 @@ opcore docs sync --repo .</code></pre></div>
   ]
 }</code></pre></div><div class="example-wrap"><pre class="language-sh"><code>opcore sense --hypothetical proposed-changes.json --json</code></pre></div>
 <p>Use <code>--hypothetical -</code> to read stdin. Writes contain complete UTF-8 contents, including the final newline; deletes have no <code>content</code>. Each path must be unique and normalized. The request may change supported source, relevant <code>go.mod</code> files, documents, and <code>documentation.bindings</code> in the configuration. Other configuration settings must remain unchanged. This mode cannot combine with staged or committed selection; hypothetical Verify uses <a href="../asp/README.html">ASP</a>.</p>
-<p class="page-updated">Last updated <time datetime="2026-12-27">27 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="getting-started.html"><span>Previous</span>Installation and first check</a><a href="providers.html"><span>Next</span>Providers</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
-<li><a href="#one-repository-file" title="One repository file">One repository file</a><ul></ul></li>
+<p class="page-updated">Last updated <time datetime="2026-12-28">28 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="getting-started.html"><span>Previous</span>Installation and first check</a><a href="providers.html"><span>Next</span>Providers</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+<li><a href="#one-repository-file" title="One repository file">One repository file</a><ul>
+<li><a href="#c-include-search-paths" title="C include search paths">C include search paths</a><ul></ul></li></ul></li>
 <li><a href="#pre-edit-headroom-advisories" title="Pre-edit headroom advisories">Pre-edit headroom advisories</a><ul>
 <li><a href="#read-and-pre-edit-hooks" title="Read and pre-edit hooks">Read and pre-edit hooks</a><ul></ul></li></ul></li>
 <li><a href="#repository-scaled-blast-radius-budgets" title="Repository-scaled blast-radius budgets">Repository-scaled blast-radius budgets</a><ul></ul></li>
