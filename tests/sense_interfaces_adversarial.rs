@@ -17,7 +17,7 @@ fn initialize(repo: &Path, files: &[(String, String)]) {
         fs::create_dir_all(absolute.parent().unwrap()).unwrap();
         fs::write(absolute, source).unwrap();
     }
-    fs::write(repo.join(".opcore.json"), r#"{"schemaVersion":1,"rules":{"sense.interface.edge_selectors":{"severity":"error"},"sense.interface.module_exports":{"severity":"error"}}}"#).unwrap();
+    fs::write(repo.join(".opcore.json"), r#"{"schemaVersion":1,"rules":{"sense.interface.dependency_targets":{"severity":"error"},"sense.interface.edge_selectors":{"severity":"error"},"sense.interface.module_exports":{"severity":"error"},"sense.interface.shape_members":{"severity":"error"}}}"#).unwrap();
     git(repo, &["add", "."]);
     git(repo, &["commit", "-qm", "initial"]);
 }

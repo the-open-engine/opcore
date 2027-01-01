@@ -1011,7 +1011,7 @@ mod tests {
     #[tokio::test]
     async fn disposable_cache_io_failure_does_not_block_findings() {
         let after = Arc::new(SourceSnapshot::new([file(
-            "export function overloaded(a,b,c,d,e,f) { return a; }\n",
+            "export function overloaded(a,b,c,d,e,f,g,h,i) { return a; }\n",
         )]));
         let paths = [RepoPath::from_protocol("src/a.js").unwrap()]
             .into_iter()
@@ -1092,7 +1092,7 @@ mod tests {
 
     #[tokio::test]
     async fn semantic_comparison_preserves_rename_continuity_and_duplicate_counts() {
-        let bad = "export function repeated(a,b,c,d,e,f) { return a; }\n";
+        let bad = "export function repeated(a,b,c,d,e,f,g,h,i) { return a; }\n";
         let before = Arc::new(SourceSnapshot::new([file_at("src/a.js", bad)]));
         let renamed = Arc::new(SourceSnapshot::new([file_at("src/b.js", bad)]));
         let paths = ["src/a.js", "src/b.js"]

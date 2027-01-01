@@ -874,7 +874,7 @@ mod tests {
         let (changed, continuity) = change;
         let fact_keys = fact_key_lookup(&[before, after], parser_options);
         introduced_duplicates(DedupInputs {
-            rules: &RulePolicies::default(),
+            rules: &RulePolicies::all_errors(),
             before,
             after,
             file_facts: facts_by_file,
@@ -918,7 +918,7 @@ mod tests {
     ) -> Vec<SenseIssue> {
         snapshot_limit_issues(
             SnapshotLimitInputs {
-                rules: &RulePolicies::default(),
+                rules: &RulePolicies::all_errors(),
                 continuity: &BTreeMap::new(),
                 snapshot,
                 file_facts,
@@ -1193,7 +1193,7 @@ mod tests {
         let snapshot = SourceSnapshot::new([file.clone()]);
         let options = parser_options();
         let keys = fact_key_lookup(&[&snapshot], &options);
-        let rules = RulePolicies::default();
+        let rules = RulePolicies::all_errors();
         let missing = fingerprint_coverage(&rules, &snapshot, &facts::FactMap::new(), &keys);
         assert_eq!(missing.unsupported_files, 1);
         for status in [Complete, Unsupported, ParserFailed, Truncated] {

@@ -238,8 +238,14 @@ async fn graph_export_keeps_confirmed_imports_only_when_the_limit_is_unrelated()
     use opcore::api::dependency_graph;
 
     let large = format!("import './dep.js';\n{}", oversized_region_source());
-    let fixture =
-        RepositoryFixture::new(&[("large.js", &large), ("dep.js", "export const n = 1;")]);
+    let fixture = RepositoryFixture::new(&[
+        ("large.js", &large),
+        ("dep.js", "export const n = 1;"),
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"rules":{"sense.duplication.token_region":{"severity":"error"}}}"#,
+        ),
+    ]);
     let cli = opcore_json(&fixture, "sense", &["--tree", "HEAD", "--edges"]);
     assert!(!cli.status.success());
     let report = json(&cli);
@@ -274,7 +280,13 @@ async fn graph_export_keeps_confirmed_imports_only_when_the_limit_is_unrelated()
 
 #[test]
 fn duplicate_file_limit_reports_stage_limit_view_path_and_recovery() {
-    let fixture = RepositoryFixture::new(&[("baseline.js", "export const baseline = true;\n")]);
+    let fixture = RepositoryFixture::new(&[
+        ("baseline.js", "export const baseline = true;\n"),
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"rules":{"sense.duplication.token_region":{"severity":"error"}}}"#,
+        ),
+    ]);
     fixture.write("large.js", &oversized_region_source());
 
     let report = incomplete_sense_report(&fixture);
@@ -306,7 +318,13 @@ fn duplicate_file_limit_reports_stage_limit_view_path_and_recovery() {
 
 #[test]
 fn duplicate_file_limit_keeps_complete_json_paths_and_samples_human_output() {
-    let fixture = RepositoryFixture::new(&[("baseline.js", "export const baseline = true;\n")]);
+    let fixture = RepositoryFixture::new(&[
+        ("baseline.js", "export const baseline = true;\n"),
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"rules":{"sense.duplication.token_region":{"severity":"error"}}}"#,
+        ),
+    ]);
     let source = oversized_region_source();
     let expected_paths = (0..12)
         .map(|index| format!("vendor/bundle{index:02}.min.js"))

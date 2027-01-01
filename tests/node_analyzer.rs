@@ -967,6 +967,17 @@ fn typed_return_arrows_are_runtime_but_function_type_arrows_are_not() {
     }
 }
 
+fn legacy_limits() -> RuleLimits {
+    RuleLimits {
+        max_line_bytes: 512,
+        max_function_lines: 100,
+        max_parameters: 5,
+        max_nesting: 4,
+        max_cyclomatic_complexity: 10,
+        ..RuleLimits::default()
+    }
+}
+
 #[test]
 fn object_return_type_does_not_hide_method_body_metrics() {
     let facts = analyze_typescript(
@@ -976,7 +987,7 @@ fn object_return_type_does_not_hide_method_body_metrics() {
             "if (value) if (value) if (value) if (value) if (value) return { value };",
             "return { value }; } }",
         ),
-        &RuleLimits::default(),
+        &legacy_limits(),
     );
     assert_max_nesting_finding(&facts);
 }
@@ -1017,7 +1028,7 @@ fn object_return_type_keeps_the_following_function_body() {
         let fixture = format!(
             "export function overloaded(a,b,c,d,e,f): {return_type} {{ return {{ value: a }}; }}"
         );
-        let facts = analyze_typescript("src/object-return.ts", &fixture, &RuleLimits::default());
+        let facts = analyze_typescript("src/object-return.ts", &fixture, &legacy_limits());
         assert_max_parameter_finding(&facts);
     }
 }
@@ -1033,7 +1044,7 @@ fn is_named_return_types_do_not_hide_function_bodies() {
             ),
             return_type = return_type
         );
-        let facts = analyze_typescript("src/is-return.ts", &fixture, &RuleLimits::default());
+        let facts = analyze_typescript("src/is-return.ts", &fixture, &legacy_limits());
         for (rule, actual) in [
             ("complexity.max-parameters", 6),
             ("complexity.max-nesting", 5),
@@ -1167,7 +1178,7 @@ fn type_arrows_after_ambient_member_semicolons_are_not_runtime_callables() {
     let runtime = analyze_typescript(
         "src/runtime-class.ts",
         "class API { value = 1; make = (a,b,c,d,e,f) => a }",
-        &RuleLimits::default(),
+        &legacy_limits(),
     );
     assert_max_parameter_finding(&runtime);
 
@@ -1177,7 +1188,7 @@ fn type_arrows_after_ambient_member_semicolons_are_not_runtime_callables() {
             "export function outer(type: string) { ",
             "const nested = (a,b,c,d,e,f) => a; return nested; }"
         ),
-        &RuleLimits::default(),
+        &legacy_limits(),
     );
     assert_max_parameter_finding(&contextual_keyword);
 }
@@ -1235,8 +1246,7 @@ fn semicolonless_type_declarations_do_not_hide_runtime_arrows() {
             "const run = (a,b,c,d,e,f) => a; return run; } }"
         ),
     ] {
-        let facts =
-            analyze_typescript("src/runtime-after-type.ts", fixture, &RuleLimits::default());
+        let facts = analyze_typescript("src/runtime-after-type.ts", fixture, &legacy_limits());
         assert_max_parameter_finding(&facts);
     }
 }
@@ -1250,7 +1260,7 @@ fn parser_spans_bind_runtime_arrow_parameters_through_complex_return_types() {
         "T extends U ? (() => number) : ((x: string) => string)",
     ] {
         let fixture = format!("export const run = (a,b,c,d,e,f): {return_type} => a;");
-        let facts = analyze_typescript("src/typed-arrow.ts", &fixture, &RuleLimits::default());
+        let facts = analyze_typescript("src/typed-arrow.ts", &fixture, &legacy_limits());
         assert_max_parameter_finding(&facts);
     }
 
@@ -1259,7 +1269,7 @@ fn parser_spans_bind_runtime_arrow_parameters_through_complex_return_types() {
         .collect::<Vec<_>>()
         .join(" &\n");
     let fixture = format!("export const run = (a,b,c,d,e,f):\n{return_type} => a;");
-    let facts = analyze_typescript("src/long-arrow.ts", &fixture, &RuleLimits::default());
+    let facts = analyze_typescript("src/long-arrow.ts", &fixture, &legacy_limits());
     assert_max_parameter_finding(&facts);
 }
 
@@ -1286,7 +1296,7 @@ fn parser_spans_bind_method_parameters_through_long_return_types() {
         .join(" &\n");
     let fixture =
         format!("class Service {{ method(a,b,c,d,e,f):\n{return_type} {{ return a; }} }}");
-    let facts = analyze_typescript("src/long-method.ts", &fixture, &RuleLimits::default());
+    let facts = analyze_typescript("src/long-method.ts", &fixture, &legacy_limits());
     assert_max_parameter_finding(&facts);
 }
 
@@ -1296,11 +1306,7 @@ fn parser_counts_contextual_unparenthesized_arrow_parameters() {
         let fixture = format!(
             "export const run = {parameter} => {{ if ({parameter}) if ({parameter}) if ({parameter}) if ({parameter}) if ({parameter}) return 1; }};"
         );
-        let facts = analyze_typescript(
-            "src/contextual-parameter.ts",
-            &fixture,
-            &RuleLimits::default(),
-        );
+        let facts = analyze_typescript("src/contextual-parameter.ts", &fixture, &legacy_limits());
         assert_max_nesting_finding(&facts);
     }
 }
@@ -1311,7 +1317,7 @@ fn parser_handles_object_literal_accessors_as_methods() {
         "export const value = { get current() { if (1) if (1) if (1) if (1) if (1) return 1; } };",
         "export const value = { set current(input) { if (input) if (input) if (input) if (input) if (input) this.saved = input; } };",
     ] {
-        let facts = analyze_typescript("src/accessor.ts", fixture, &RuleLimits::default());
+        let facts = analyze_typescript("src/accessor.ts", fixture, &legacy_limits());
         assert_max_nesting_finding(&facts);
     }
 }
@@ -1323,8 +1329,7 @@ fn parser_counts_parameters_with_comparisons_in_defaults() {
         "export function run(a = 1 < 2,b,c,d,e,f) { return a; }",
         "class Service { run(a = 1 < 2,b,c,d,e,f) { return a; } }",
     ] {
-        let facts =
-            analyze_typescript("src/comparison-default.ts", fixture, &RuleLimits::default());
+        let facts = analyze_typescript("src/comparison-default.ts", fixture, &legacy_limits());
         assert_max_parameter_finding(&facts);
     }
 }
@@ -1340,7 +1345,7 @@ fn typed_function_metric_range_ends_at_its_own_body() {
         "  return 1;\n",
         "}\n",
     );
-    let facts = analyze_typescript("src/typed-range.ts", fixture, &RuleLimits::default());
+    let facts = analyze_typescript("src/typed-range.ts", fixture, &legacy_limits());
     let diagnostic = facts
         .diagnostics
         .iter()

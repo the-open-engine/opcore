@@ -104,7 +104,7 @@ fn semantic_counts_deduplicate_targets_include_type_edges_and_use_authoritative_
     ]);
     configure(
         &fixture,
-        &json!({"schemaVersion":1,"sense":{"maxDependencyTargets":2,"maxModuleExports":2}}),
+        &json!({"schemaVersion":1,"sense":{"maxDependencyTargets":2,"maxModuleExports":2},"headroom":{"metrics":["fileLines","dependencyTargets","moduleExports"]},"rules":{"sense.interface.dependency_targets":{"severity":"error"},"sense.interface.module_exports":{"severity":"warn"}}}),
     );
     let warning = advisory(&fixture, "a.ts");
     assert!(
@@ -114,13 +114,13 @@ fn semantic_counts_deduplicate_targets_include_type_edges_and_use_authoritative_
     assert_eq!(warning.lines().count(), 1);
     configure(
         &fixture,
-        &json!({"schemaVersion":1,"sense":{"maxDependencyTargets":2,"maxModuleExports":2},"rules":{"sense.interface.dependency_targets":{"severity":"off"},"sense.interface.module_exports":{"exclude":["a.ts"]}}}),
+        &json!({"schemaVersion":1,"sense":{"maxDependencyTargets":2,"maxModuleExports":2},"headroom":{"metrics":["fileLines","dependencyTargets","moduleExports"]},"rules":{"sense.interface.dependency_targets":{"severity":"off"},"sense.interface.module_exports":{"severity":"warn","exclude":["a.ts"]}}}),
     );
     assert!(advisory(&fixture, "a.ts").is_empty());
     fixture.write("a.py", "def one(): pass\ndef two(): pass\n");
     configure(
         &fixture,
-        &json!({"schemaVersion":1,"sense":{"maxModuleExports":1},"headroom":{"metrics":["moduleExports"]}}),
+        &json!({"schemaVersion":1,"sense":{"maxModuleExports":1},"headroom":{"metrics":["moduleExports"]},"rules":{"sense.interface.module_exports":{"severity":"warn"}}}),
     );
     assert!(advisory(&fixture, "a.py").is_empty());
     fixture.write(
@@ -137,7 +137,7 @@ fn status_exposes_defaults_and_workflow_origins() {
         serde_json::from_slice(&run(&fixture, &["status", "--json"], None).stdout).unwrap();
     assert_eq!(
         report["policy"]["effective"]["headroom"],
-        json!({"enabled":true,"thresholdPercent":85,"metrics":["fileLines","dependencyTargets","moduleExports"]})
+        json!({"enabled":true,"thresholdPercent":85,"metrics":["fileLines"]})
     );
     configure(
         &fixture,
@@ -254,7 +254,7 @@ fn rust_reachability_and_go_package_metrics_match_sense() {
     ]);
     configure(
         &rust,
-        &json!({"schemaVersion":1,"sense":{"maxDependencyTargets":2},"headroom":{"metrics":["dependencyTargets"]}}),
+        &json!({"schemaVersion":1,"sense":{"maxDependencyTargets":2},"headroom":{"metrics":["dependencyTargets"]},"rules":{"sense.interface.dependency_targets":{"severity":"error"}}}),
     );
     assert!(advisory(&rust, "src/lib.rs").contains("confirmed dependency targets 2/2"));
     let go = RepositoryFixture::new(&[
@@ -272,7 +272,7 @@ fn rust_reachability_and_go_package_metrics_match_sense() {
     ]);
     configure(
         &go,
-        &json!({"schemaVersion":1,"sense":{"maxDependencyTargets":2,"maxModuleExports":2}}),
+        &json!({"schemaVersion":1,"sense":{"maxDependencyTargets":2,"maxModuleExports":2},"headroom":{"metrics":["fileLines","dependencyTargets","moduleExports"]},"rules":{"sense.interface.dependency_targets":{"severity":"error"},"sense.interface.module_exports":{"severity":"warn"}}}),
     );
     let warning = advisory(&go, "pkg/z.go");
     assert!(
@@ -385,7 +385,7 @@ fn hub_caps_use_confirmed_runtime_fan_in_and_remain_nonblocking_in_hooks() {
         ("c.ts", "export const c = 1;\n"),
         ("caller.ts", "import './hub';\n"),
     ]);
-    let mut config = json!({"schemaVersion":1,"sense":{"importantFanIn":2,"importantMaxFileLines":100,"importantMaxDependencyTargets":2}});
+    let mut config = json!({"schemaVersion":1,"sense":{"importantFanIn":2,"importantMaxFileLines":100,"importantMaxDependencyTargets":2},"headroom":{"metrics":["fileLines","dependencyTargets"]}});
     configure(&fixture, &config);
     assert!(advisory(&fixture, "hub.ts").is_empty());
     fixture.write("other.ts", "import './hub';\n");
@@ -422,8 +422,7 @@ fn semantic_advisories_share_sense_test_and_declaration_exemptions() {
             "import './one';\nimport './two';\nexport declare const first: number;\nexport declare const second: number;\n",
         ),
     ]);
-    let mut config =
-        json!({"schemaVersion":1,"sense":{"maxDependencyTargets":2,"maxModuleExports":2}});
+    let mut config = json!({"schemaVersion":1,"sense":{"maxDependencyTargets":2,"maxModuleExports":2},"headroom":{"metrics":["fileLines","dependencyTargets","moduleExports"]},"rules":{"sense.interface.dependency_targets":{"severity":"error"},"sense.interface.module_exports":{"severity":"warn"}}});
     configure(&fixture, &config);
     assert!(
         advisory(&fixture, "api.ts")
@@ -465,7 +464,7 @@ fn pure_barrels_skip_only_export_caps_and_mixed_exports_still_warn() {
     ]);
     configure(
         &fixture,
-        &json!({"schemaVersion":1,"sense":{"maxDependencyTargets":2,"maxModuleExports":2}}),
+        &json!({"schemaVersion":1,"sense":{"maxDependencyTargets":2,"maxModuleExports":2},"headroom":{"metrics":["fileLines","dependencyTargets","moduleExports"]},"rules":{"sense.interface.dependency_targets":{"severity":"error"},"sense.interface.module_exports":{"severity":"warn"}}}),
     );
     let warning = advisory(&fixture, "barrel.ts");
     assert!(warning.contains("confirmed dependency targets 2/2"));
@@ -493,6 +492,8 @@ fn c_header_advisories_match_hook_eligibility_and_competing_caps() {
     ]);
     let mut config = json!({"schemaVersion":1,"sense":{"cIncludePaths":["include"],
         "maxModuleExports":2,"maxDependencyTargets":10,"importantFanIn":1,"importantMaxDependencyTargets":1},
+        "headroom":{"metrics":["fileLines","dependencyTargets","moduleExports"]},
+        "rules":{"sense.interface.dependency_targets":{"severity":"error"},"sense.interface.module_exports":{"severity":"warn"}},
         "verify":{"maxFileLines":3,"maxFunctionLines":1}});
     configure(&fixture, &config);
     let warning = advisory(&fixture, "include/api.h");

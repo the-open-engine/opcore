@@ -35,11 +35,7 @@ impl Default for HeadroomPolicy {
         Self {
             enabled: true,
             threshold_percent: 85,
-            metrics: vec![
-                HeadroomMetric::FileLines,
-                HeadroomMetric::DependencyTargets,
-                HeadroomMetric::ModuleExports,
-            ],
+            metrics: vec![HeadroomMetric::FileLines],
         }
     }
 }

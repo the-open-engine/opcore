@@ -32,7 +32,13 @@ fn assert_coverage(value: &Value, before: usize, after: usize) {
 
 #[test]
 fn production_c_and_header_regions_are_introduced_only_with_complete_cached_coverage() {
-    let fixture = RepositoryFixture::new(&[("src/original.c", &function("original", 1))]);
+    let fixture = RepositoryFixture::new(&[
+        ("src/original.c", &function("original", 1)),
+        (
+            ".opcore.json",
+            &json!({"schemaVersion":1,"rules":{REGION:{"severity":"error"}}}).to_string(),
+        ),
+    ]);
     // Different names and surrounding expressions isolate the shared block. Formatting and
     // comments must not alter exact token matching or the source ranges in returned evidence.
     fixture.write(
@@ -81,7 +87,13 @@ fn production_c_and_header_regions_are_introduced_only_with_complete_cached_cove
 #[test]
 fn identical_c_files_suppress_region_cascades_and_respect_rule_configuration() {
     let text = function("original", 1);
-    let fixture = RepositoryFixture::new(&[("original.c", &text)]);
+    let fixture = RepositoryFixture::new(&[
+        ("original.c", &text),
+        (
+            ".opcore.json",
+            &json!({"schemaVersion":1,"rules":{REGION:{"severity":"error"}}}).to_string(),
+        ),
+    ]);
     fixture.write("copy.h", &text);
     let value = report(&opcore_json(&fixture, "sense", &[]));
     let findings = value["introducedDuplicates"].as_array().unwrap();
@@ -93,7 +105,8 @@ fn identical_c_files_suppress_region_cascades_and_respect_rule_configuration() {
     fixture.write(
         ".opcore.json",
         &json!({"schemaVersion":1,"rules":{
-            "sense.duplication.identical_file":{"severity":"off"}
+            "sense.duplication.identical_file":{"severity":"off"},
+            REGION:{"severity":"error"}
         }})
         .to_string(),
     );
@@ -104,7 +117,13 @@ fn identical_c_files_suppress_region_cascades_and_respect_rule_configuration() {
 
 #[test]
 fn test_only_c_blocks_follow_default_custom_and_disabled_region_scopes() {
-    let fixture = RepositoryFixture::new(&[("README.md", "Test fixture\n")]);
+    let fixture = RepositoryFixture::new(&[
+        ("README.md", "Test fixture\n"),
+        (
+            ".opcore.json",
+            &json!({"schemaVersion":1,"rules":{REGION:{"severity":"error"}}}).to_string(),
+        ),
+    ]);
     fixture.write("tests/first.c", &function("first", 1));
     fixture.write("tests/second.c", &function("second", 2));
     let excluded = opcore_json(&fixture, "sense", &[]);
@@ -112,7 +131,7 @@ fn test_only_c_blocks_follow_default_custom_and_disabled_region_scopes() {
     assert_coverage(&report(&excluded), 0, 0);
 
     for rule in [
-        json!({"excludeTests":false}),
+        json!({"severity":"error","excludeTests":false}),
         json!({"excludeTests":false,"severity":"off"}),
     ] {
         fixture.write(
@@ -136,7 +155,7 @@ fn test_only_c_blocks_follow_default_custom_and_disabled_region_scopes() {
     fixture.write(
         ".opcore.json",
         &json!({"schemaVersion":1,"rules":{
-            REGION:{"testPatterns":["**/check_*.h"]}
+            REGION:{"severity":"error","testPatterns":["**/check_*.h"]}
         }})
         .to_string(),
     );
@@ -147,7 +166,13 @@ fn test_only_c_blocks_follow_default_custom_and_disabled_region_scopes() {
 
 #[test]
 fn c_parser_failures_and_other_unsupported_languages_remain_visible() {
-    let fixture = RepositoryFixture::new(&[("original.c", "int original;\n")]);
+    let fixture = RepositoryFixture::new(&[
+        ("original.c", "int original;\n"),
+        (
+            ".opcore.json",
+            &json!({"schemaVersion":1,"rules":{REGION:{"severity":"error"}}}).to_string(),
+        ),
+    ]);
     fixture.write("broken.h", "int broken( {\n");
     let failed = opcore_json(&fixture, "sense", &[]);
     assert!(!failed.status.success());

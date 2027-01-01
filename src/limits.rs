@@ -56,11 +56,11 @@ impl Default for RuleLimits {
     fn default() -> Self {
         Self {
             max_file_lines: 1_500,
-            max_line_bytes: 512,
-            max_function_lines: 100,
-            max_parameters: 5,
-            max_nesting: 4,
-            max_cyclomatic_complexity: 10,
+            max_line_bytes: 1_024,
+            max_function_lines: 200,
+            max_parameters: 8,
+            max_nesting: 6,
+            max_cyclomatic_complexity: 20,
         }
     }
 }

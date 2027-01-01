@@ -69,6 +69,7 @@ fn token_regions_exclude_language_test_files_by_default_and_can_be_enabled() {
         let production = format!("src/original.{extension}");
         let fixture = RepositoryFixture::new(&[(&production, &source(extension, "original", 1))]);
         fixture.write(path, &source(extension, "copy", 2));
+        configuration(&fixture, &json!({REGION:{"severity":"error"}}));
         let output = sense(&fixture);
         let report = report_json(&output);
         assert!(output.status.success(), "{path}: {report}");
@@ -79,7 +80,10 @@ fn token_regions_exclude_language_test_files_by_default_and_can_be_enabled() {
                 .is_empty(),
             "{path}"
         );
-        configuration(&fixture, &json!({REGION:{"excludeTests":false}}));
+        configuration(
+            &fixture,
+            &json!({REGION:{"severity":"error","excludeTests":false}}),
+        );
         let output = sense(&fixture);
         let report = report_json(&output);
         assert!(!output.status.success(), "{path}: {report}");
@@ -100,15 +104,18 @@ fn custom_patterns_path_exclusions_and_severity_preserve_exact_counts() {
     fixture.write("quality/check_copy.ts", &source("ts", "copy", 2));
     configuration(
         &fixture,
-        &json!({REGION:{"testPatterns":["**/check_*.ts"]}}),
+        &json!({REGION:{"severity":"error","testPatterns":["**/check_*.ts"]}}),
     );
     assert!(sense(&fixture).status.success());
     configuration(
         &fixture,
-        &json!({REGION:{"testPatterns":["**/check_*.ts"],"excludeTests":false}}),
+        &json!({REGION:{"severity":"error","testPatterns":["**/check_*.ts"],"excludeTests":false}}),
     );
     assert!(!sense(&fixture).status.success());
-    configuration(&fixture, &json!({REGION:{"exclude":["quality"]}}));
+    configuration(
+        &fixture,
+        &json!({REGION:{"severity":"error","exclude":["quality"]}}),
+    );
     assert!(sense(&fixture).status.success());
     fixture.write("quality-other/copy.ts", &source("ts", "third", 3));
     let output = sense(&fixture);
@@ -168,6 +175,22 @@ fn interface_defaults_warn_and_workflow_errors_block() {
     fixture.write(
         "consumer.ts",
         "import {item0,item1,item2,item3,item4,item5,item6,item7,item8} from './app';\n",
+    );
+    let output = sense(&fixture);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report = report_json(&output);
+    assert!(report["interfaceFindings"].as_array().unwrap().is_empty());
+    assert!(report.get("warnings").is_none());
+    configuration(
+        &fixture,
+        &json!({
+            "sense.interface.edge_selectors":{"severity":"warn"},
+            "sense.interface.module_exports":{"severity":"warn"}
+        }),
     );
     let output = sense(&fixture);
     assert!(
@@ -258,7 +281,10 @@ fn warning_identical_files_do_not_hide_error_callable_findings() {
     fixture.write("copy.ts", &original);
     configuration(
         &fixture,
-        &json!({"sense.duplication.identical_file":{"severity":"warn"}}),
+        &json!({
+            "sense.duplication.identical_file":{"severity":"warn"},
+            "sense.duplication.callable_body":{"severity":"error"}
+        }),
     );
     let output = sense(&fixture);
     let report = report_json(&output);
@@ -362,7 +388,10 @@ fn advisory_or_excluded_hub_rules_do_not_hide_general_errors() {
             json!({"severity":"off"}),
             json!({"exclude":["hub.ts"]}),
         ] {
-            configuration(&fixture, &json!({specific:override_rule}));
+            configuration(
+                &fixture,
+                &json!({specific:override_rule, general:{"severity":"error"}}),
+            );
             let output = sense(&fixture);
             let report = report_json(&output);
             assert!(!output.status.success(), "{report}");
@@ -376,4 +405,85 @@ fn advisory_or_excluded_hub_rules_do_not_hide_general_errors() {
             );
         }
     }
+}
+
+#[test]
+fn lean_defaults_keep_core_invariants_blocking_and_noisy_rules_quiet() {
+    let original = source("ts", "original", 1);
+    let mut files = vec![
+        ("src/original.ts".to_owned(), original),
+        (
+            "src/hub.ts".to_owned(),
+            "export const base = 1;\n".to_owned(),
+        ),
+    ];
+    for index in 0..22 {
+        files.push((
+            format!("src/dep{index}.ts"),
+            format!("export const dep{index} = {index};\n"),
+        ));
+    }
+    let refs = files
+        .iter()
+        .map(|(path, body)| (path.as_str(), body.as_str()))
+        .collect::<Vec<_>>();
+    let fixture = RepositoryFixture::new(&refs);
+
+    // Exceed dependency_targets (22 > 20), module_exports (22 > 20), shape_members (22 > 20),
+    // edge_selectors (9 > 8), token_region duplication, and newly-important missing_binding.
+    let mut hub = String::new();
+    for index in 0..22 {
+        writeln!(hub, "import {{ dep{index} }} from './dep{index}';").unwrap();
+        writeln!(hub, "export const out{index} = dep{index};").unwrap();
+    }
+    hub.push_str("export interface Wide {\n");
+    for index in 0..22 {
+        writeln!(hub, "  field{index}: number;").unwrap();
+    }
+    hub.push_str("}\n");
+    fixture.write("src/hub.ts", &hub);
+    fixture.write(
+        "src/consumer.ts",
+        "import {out0,out1,out2,out3,out4,out5,out6,out7,out8} from './hub';\nexport const sum = out0+out1+out2+out3+out4+out5+out6+out7+out8;\n",
+    );
+    fixture.write("src/copy.ts", &source("ts", "copied", 2));
+
+    let quiet = sense(&fixture);
+    assert!(quiet.status.success(), "{}", report_json(&quiet));
+    let report = report_json(&quiet);
+    assert_eq!(report["status"], "clean");
+    assert!(report.get("warnings").is_none());
+    assert!(
+        report["introducedDuplicates"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert!(report["interfaceFindings"].as_array().unwrap().is_empty());
+    assert!(
+        report["documentationRequirements"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+
+    // Core invariants still block out of the box: identical file copy and runtime cycle.
+    fixture.write("src/exact_copy.ts", &source("ts", "original", 1));
+    let dup = sense(&fixture);
+    assert!(!dup.status.success());
+    assert_eq!(
+        report_json(&dup)["introducedDuplicates"][0]["kind"],
+        "identical_file"
+    );
+    std::fs::remove_file(fixture.repo().join("src/exact_copy.ts")).unwrap();
+
+    fixture.write("src/dep0.ts", "import './hub';\nexport const dep0 = 0;\n");
+    let cycle = sense(&fixture);
+    assert!(!cycle.status.success());
+    assert!(
+        !report_json(&cycle)["introducedCycles"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
 }

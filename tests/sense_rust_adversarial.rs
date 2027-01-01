@@ -74,10 +74,16 @@ fn rust_partial_region(name: &str, prefix: &str, suffix: &str) -> String {
 
 #[test]
 fn rust_partial_region_is_detected_without_a_callable_cascade() {
-    let fixture = RepositoryFixture::new(&[(
-        "src/lib.rs",
-        &rust_partial_region("alpha", "let alpha_only = 1", "drop(alpha_only)"),
-    )]);
+    let fixture = RepositoryFixture::new(&[
+        (
+            "src/lib.rs",
+            &rust_partial_region("alpha", "let alpha_only = 1", "drop(alpha_only)"),
+        ),
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"rules":{"sense.duplication.token_region":{"severity":"error"}}}"#,
+        ),
+    ]);
     fixture.write(
         "src/copy.rs",
         &rust_partial_region(
@@ -160,6 +166,11 @@ fn rust_dependency_target_growth_enforces_the_existing_interface_limit() {
     let repo = temp.path().join("repo");
     let cache = temp.path().join("cache");
     initialize(&repo, "src/lib.rs", "mod hub;\n");
+    write(
+        &repo,
+        ".opcore.json",
+        r#"{"schemaVersion":1,"rules":{"sense.interface.dependency_targets":{"severity":"error"}}}"#,
+    );
     let mut hub = String::new();
     for index in 0..20 {
         writeln!(hub, "mod dependency_{index};").unwrap();
@@ -202,6 +213,11 @@ fn rust_structural_fan_in_triggers_exact_documentation_ownership() {
         writeln!(root, "mod caller_{index};").unwrap();
     }
     initialize(&repo, "src/lib.rs", &root);
+    write(
+        &repo,
+        ".opcore.json",
+        r#"{"schemaVersion":1,"rules":{"sense.documentation.missing_binding":{"severity":"error"}}}"#,
+    );
     write(&repo, "src/target.rs", "pub struct Target;\n");
     for index in 0..8 {
         write(
@@ -337,6 +353,16 @@ fn rust_callable_dedup_is_exact_introduced_only_advisory_and_macro_opaque() {
         &repo,
         "crates/kernel/src/engine/arithmetic.rs",
         &baseline_source(),
+    );
+    write(
+        &repo,
+        ".opcore.json",
+        r#"{"schemaVersion":1,"rules":{"sense.duplication.callable_body":{"severity":"error"}}}"#,
+    );
+    git(&repo, &["add", ".opcore.json"]);
+    git(
+        &repo,
+        &["commit", "-qm", "enable callable duplication rule"],
     );
 
     write(

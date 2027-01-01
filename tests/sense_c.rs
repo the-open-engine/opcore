@@ -126,7 +126,8 @@ fn header_interfaces_shapes_headroom_and_rule_controls_share_measurements() {
         ("api.c", "int implementation(void) { return 1; }\n"),
     ]);
     let mut config = json!({"schemaVersion":1,"sense":{"maxModuleExports":2,"maxShapeMembers":1},
-        "rules":{"sense.interface.module_exports":{"severity":"error"}}});
+        "headroom":{"metrics":["fileLines","moduleExports"]},
+        "rules":{"sense.interface.module_exports":{"severity":"error"},"sense.interface.shape_members":{"severity":"error"}}});
     configured(&fixture, &config);
     let grown = "int first(void);\nextern int value;\nstruct Item { int one, two; };\n";
     fixture.write("api.h", grown);
@@ -170,6 +171,7 @@ fn shared_header_blast_radius_and_dependency_headroom_use_configured_roots() {
     ]);
     let mut config = json!({"schemaVersion":1,"sense":{"cIncludePaths":["include"],
         "maxReachableDependents":{"percent":10,"minimum":1,"maximum":5},"maxDependencyTargets":1},
+        "headroom":{"metrics":["fileLines","dependencyTargets"]},
         "rules":{"sense.interface.dependency_targets":{"severity":"error"}}});
     configured(&fixture, &config);
     fixture.write("two.c", "#include \"shared.h\"\n#include \"extra.h\"\n");
@@ -304,7 +306,7 @@ fn enum_union_and_anonymous_typedef_shapes_grow_without_reblocking_baseline_debt
     )]);
     configured(
         &fixture,
-        &json!({"schemaVersion":1,"sense":{"maxShapeMembers":1}}),
+        &json!({"schemaVersion":1,"sense":{"maxShapeMembers":1},"rules":{"sense.interface.shape_members":{"severity":"error"}}}),
     );
     let grown = "enum E { ONE, TWO };\nunion U { int one; char two; };\ntypedef struct { int one, two; } A;\n";
     fixture.write("api.h", grown);
@@ -340,6 +342,8 @@ fn static_and_nested_tag_growth_reaches_limits_headroom_and_documentation() {
         ),
     ] {
         let config = json!({"schemaVersion":1,"sense":{"maxShapeMembers":1,"maxModuleExports":1,"importantFanIn":1},
+            "headroom":{"metrics":["fileLines","moduleExports"]},
+            "rules":{"sense.interface.shape_members":{"severity":"error"},"sense.interface.module_exports":{"severity":"warn"}},
             "documentation":{"bindings":[{"source":"api.h","document":"api.md"}]}});
         let fixture = RepositoryFixture::new(&[
             (".opcore.json", &config.to_string()),

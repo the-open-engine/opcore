@@ -238,7 +238,7 @@ fn post_write_gate_intervenes_on_disk_findings_and_skips_non_repositories() {
     assert!(gate(&repo, &cache).status.success());
     fs::write(
         repo.join("src/a.ts"),
-        "export function violation(a,b,c,d,e,f) { return a; }\n",
+        "export function violation(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     let feedback = blocking_feedback(&repo, &cache);
@@ -282,7 +282,7 @@ fn findings_keep_unsupported_coverage_path_free() {
     let (repo, cache) = initialized_repository(temp.path());
     fs::write(
         repo.join("src/a.ts"),
-        "export function violation(a,b,c,d,e,f) { return a; }\n",
+        "export function violation(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     fs::write(
@@ -306,7 +306,7 @@ fn post_tool_reads_skip_and_edits_check_only_the_named_files() {
     let (repo, cache) = initialized_repository(temp.path());
     fs::write(
         repo.join("src/b.ts"),
-        "export function report(a,b,c,d,e,f) { return a; }\n",
+        "export function report(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     for tool in ["Read", "Bash", "mcp__fs__read_file", "unknown"] {
@@ -495,7 +495,7 @@ fn post_write_gate_skips_when_post_edit_workflow_is_disabled() {
     .unwrap();
     fs::write(
         repo.join("src/a.ts"),
-        "export function violation(a,b,c,d,e,f) { return a; }\n",
+        "export function violation(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     fs::write(
@@ -622,7 +622,7 @@ fn post_write_gate_surfaces_duplicate_locations_and_interface_targets() {
     let (repo, cache) = initialized_repository(temp.path());
     fs::write(
         repo.join(".opcore.json"),
-        r#"{"schemaVersion":1,"sense":{"maxEdgeSelectors":2,"maxShapeMembers":2},"rules":{"sense.interface.edge_selectors":{"severity":"error"}}}"#,
+        r#"{"schemaVersion":1,"sense":{"maxEdgeSelectors":2,"maxShapeMembers":2},"rules":{"sense.interface.edge_selectors":{"severity":"error"},"sense.interface.shape_members":{"severity":"error"}}}"#,
     )
     .unwrap();
     fs::write(
@@ -773,7 +773,7 @@ fn post_write_gate_reports_verify_and_sense_together_including_introduced_gap_la
 
     fs::write(
         repo.join("src/a.ts"),
-        "import { missing } from './nope';\nexport function violation(a,b,c,d,e,f) { return missing + a; }\n",
+        "import { missing } from './nope';\nexport function violation(a,b,c,d,e,f,g,h,i) { return missing + a; }\n",
     )
     .unwrap();
 
@@ -894,7 +894,7 @@ fn stop_disable_and_check_selection_are_independent_of_post_edit() {
     let (repo, cache) = initialized_repository(temp.path());
     fs::write(
         repo.join("src/a.ts"),
-        "export function f(a,b,c,d,e,f) { return a; }\n",
+        "export function f(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     fs::write(
@@ -916,7 +916,7 @@ fn opt_in_read_checks_and_completed_patch_results_use_exact_paths() {
     let (repo, cache) = initialized_repository(temp.path());
     fs::write(
         repo.join("src/b.ts"),
-        "export function f(a,b,c,d,e,f) { return a; }\n",
+        "export function f(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     for response in [
@@ -949,7 +949,7 @@ fn hook_paths_resolve_payload_cwd_and_root_alias_but_reject_source_symlinks() {
     let (repo, cache) = initialized_repository(temp.path());
     fs::write(
         repo.join("src/a.ts"),
-        "export function f(a,b,c,d,e,f) { return a; }\n",
+        "export function f(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     let alias = temp.path().join("alias");
@@ -1081,7 +1081,7 @@ fn edit_exclusions_precede_source_reads_and_deleted_files_do_not_widen_scope() {
     fs::remove_file(repo.join("src/a.ts")).unwrap();
     fs::write(
         repo.join("src/b.ts"),
-        "export function f(a,b,c,d,e,f) { return a; }\n",
+        "export function f(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     let deleted = gate_with_payload(
@@ -1119,7 +1119,7 @@ fn stop_preserves_workflow_words_in_diagnostic_evidence() {
     git(&repo, &["add", "."]);
     git(&repo, &["commit", "-qm", "documented exports"]);
     fs::write(repo.join("src/post-edit.ts"), format!(
-        "{}export function added(a,b,c,d,e,f) {{ return a; }}\nexport {{ missing }} from './post-edit-missing';\n",
+        "{}export function added(a,b,c,d,e,f,g,h,i) {{ return a; }}\nexport {{ missing }} from './post-edit-missing';\n",
         "\n".repeat(11))).unwrap();
     for checks in [
         json!(["verify"]),
@@ -1181,7 +1181,7 @@ fn edit_hook_filters_oversized_data_before_capture_and_preserves_source_checks()
     assert!(gate_with_payload(&cache, &mixed).status.success());
     fs::write(
         repo.join("src/a.ts"),
-        "export function f(a,b,c,d,e,f) { return a; }\n",
+        "export function f(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     let finding = gate_with_payload(&cache, &mixed);
