@@ -81,7 +81,7 @@ opcore sense: Findings (1 cycle, 0 duplicates, 1 doc requirement, 84 ms)
 }</code></pre></div>
 <p>See <a href="docs/configuration.html">Configuration</a> for per-workflow overrides (<code>post-edit</code>, <code>stop</code>, <code>pre-commit</code>, <code>ci</code>), per-rule severities (<code>off | warn | error</code>), shared-layer overrides, and target exclusions.</p>
 <h2 id="workflows"><a class="doc-anchor" href="#workflows">§</a>Workflows</h2><div class="example-wrap"><pre class="language-sh"><code>opcore run post-edit                           # fast edit-only check (PostToolUse hook)
-opcore run stop                                # full pre-handoff gate (Stop hook)
+opcore run stop                                # worktree changes before handoff (Stop hook)
 opcore run pre-commit                          # staged changes (Git pre-commit hook)
 opcore run pre-commit --comparison introduced  # existing repos: block only new issues
 opcore run ci --base &lt;base-commit&gt;             # branch diff gate in CI</code></pre></div>
