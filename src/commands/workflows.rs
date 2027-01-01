@@ -26,7 +26,7 @@ mod freshness;
 /// Run the built-in checks with repository and workflow settings.
 #[derive(Clone, Debug, Args)]
 pub struct RunArgs {
-    /// Post-edit checks changes; Stop checks the full worktree; pre-commit checks the index; CI checks a commit.
+    /// Post-edit and Stop check worktree changes; pre-commit checks the index; CI checks a commit.
     #[arg(value_enum)]
     pub workflow: Workflow,
     /// Repository directory; nested paths resolve to the Git worktree root.
@@ -91,12 +91,10 @@ impl RunRequest<'_> {
     }
 
     const fn comparison(&self) -> CheckComparison {
-        match self.args.workflow {
-            Workflow::PostEdit => CheckComparison::Introduced,
-            Workflow::PreCommit | Workflow::Ci | Workflow::Stop => match self.comparison {
-                Some(comparison) => comparison,
-                None => CheckComparison::All,
-            },
+        match (self.args.workflow, self.comparison) {
+            (Workflow::PostEdit, _) | (Workflow::Stop, None) => CheckComparison::Introduced,
+            (_, Some(comparison)) => comparison,
+            (Workflow::PreCommit | Workflow::Ci, None) => CheckComparison::All,
         }
     }
 }

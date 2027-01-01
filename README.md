@@ -102,7 +102,7 @@ See [Configuration](docs/configuration.md) for per-workflow overrides (`post-edi
 
 ```sh
 opcore run post-edit                           # fast edit-only check (PostToolUse hook)
-opcore run stop                                # full pre-handoff gate (Stop hook)
+opcore run stop                                # worktree changes before handoff (Stop hook)
 opcore run pre-commit                          # staged changes (Git pre-commit hook)
 opcore run pre-commit --comparison introduced  # existing repos: block only new issues
 opcore run ci --base <base-commit>             # branch diff gate in CI

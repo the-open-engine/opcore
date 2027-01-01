@@ -844,10 +844,10 @@ fn stop_checks_unstaged_work_inherits_precommit_and_rechecks_after_repairs() {
     assert!(reason.contains("opcore run stop --repo . --json"));
     assert!(!reason.contains("PostToolUse"));
     let repeated = stop_gate(&repo, &cache, &json!({"stop_hook_active":true}));
-    assert_eq!(
-        serde_json::from_slice::<Value>(&repeated.stdout).unwrap()["decision"],
-        "block"
-    );
+    let repeated: Value = serde_json::from_slice(&repeated.stdout).unwrap();
+    assert!(repeated.get("decision").is_none(), "{repeated}");
+    let message = repeated["systemMessage"].as_str().unwrap();
+    assert!(message.contains("complexity.max-parameters"), "{message}");
     fs::write(repo.join("src/a.ts"), "export const repaired = true;\n").unwrap();
     assert!(
         stop_gate(&repo, &cache, &json!({"stop_hook_active":true}))
@@ -886,6 +886,44 @@ fn stop_blocks_on_sense_and_explicitly_refuses_unauthorized_native_execution() {
             .unwrap()
             .contains("--allow-unsandboxed-native")
     );
+}
+
+#[test]
+fn stop_ignores_problems_that_were_committed_before_this_work() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = initialized_repository(temp.path());
+    fs::write(
+        repo.join("src/old.ts"),
+        "import { gone } from './gone';\nexport function old(a,b,c,d,e,f,g,h,i) { return gone; }\n",
+    )
+    .unwrap();
+    symlink("old.ts", repo.join("src/link.ts")).unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-qm", "existing problems"]);
+
+    // A session that changed nothing has nothing to hand off, even where Sense cannot complete.
+    assert!(stop_gate(&repo, &cache, &json!({})).stdout.is_empty());
+
+    git(&repo, &["rm", "-q", "src/link.ts"]);
+    git(&repo, &["commit", "-qm", "drop the symlink"]);
+    fs::write(repo.join("src/new.ts"), "export const fine = 1;\n").unwrap();
+    let clean_edit = stop_gate(&repo, &cache, &json!({}));
+    assert!(
+        clean_edit.stdout.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&clean_edit.stdout)
+    );
+
+    fs::write(
+        repo.join("src/new.ts"),
+        "export function added(a,b,c,d,e,f,g,h,i) { return a; }\n",
+    )
+    .unwrap();
+    let blocked = stop_gate(&repo, &cache, &json!({}));
+    let blocked: Value = serde_json::from_slice(&blocked.stdout).unwrap();
+    let reason = blocked["reason"].as_str().unwrap();
+    assert!(reason.contains("src/new.ts"), "{reason}");
+    assert!(!reason.contains("src/old.ts"), "{reason}");
 }
 
 #[test]
@@ -1009,7 +1047,7 @@ fn large_post_tool_payload_over_64kib_succeeds() {
 }
 
 #[test]
-fn malformed_stop_payload_blocks_instead_of_claiming_a_clean_handoff() {
+fn malformed_stop_payload_warns_the_user_without_blocking_or_claiming_a_clean_handoff() {
     let temp = tempfile::tempdir().unwrap();
     let (repo, cache) = initialized_repository(temp.path());
     let output = stop_gate(
@@ -1018,8 +1056,13 @@ fn malformed_stop_payload_blocks_instead_of_claiming_a_clean_handoff() {
         &json!({"padding":"x".repeat(16 * 1024 * 1024 + 1)}),
     );
     let report: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(report["decision"], "block");
-    assert!(report["reason"].as_str().unwrap().contains("byte bound"));
+    assert!(report.get("decision").is_none(), "{report}");
+    assert!(
+        report["systemMessage"]
+            .as_str()
+            .unwrap()
+            .contains("byte bound")
+    );
     assert!(!cache.exists());
 }
 
@@ -1136,7 +1179,7 @@ fn stop_preserves_workflow_words_in_diagnostic_evidence() {
         let decision: Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(decision["decision"], "block");
         let reason = decision["reason"].as_str().unwrap();
-        assert!(reason.contains("Stop checks the full worktree before handoff."));
+        assert!(reason.contains("Stop checks worktree changes against HEAD"));
         assert!(reason.contains("opcore run stop --repo . --json"));
         assert!(!reason.contains("PostToolUse"));
         if checks.as_array().unwrap().contains(&json!("verify")) {

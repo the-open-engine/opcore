@@ -48,7 +48,7 @@ pub const MAX_POLICY_BYTES: usize = 256 * 1024;
 pub enum Workflow {
     /// Fast Verify against worktree changes, with optional Sense.
     PostEdit,
-    /// Full worktree pre-handoff checks using pre-commit settings plus stop overrides.
+    /// Pre-handoff checks on worktree changes using pre-commit settings plus stop overrides.
     Stop,
     /// Staged Verify and selected native checks, plus introduced Sense; defaults to all findings.
     PreCommit,
@@ -474,8 +474,8 @@ impl PolicySnapshot {
             PolicyState::Default
         };
         let mut configuration = configured.unwrap_or_default();
-        if workflow == Some(Workflow::PostEdit) {
-            apply_post_edit_coverage_default(&mut configuration, bytes.as_deref())?;
+        if matches!(workflow, Some(Workflow::PostEdit | Workflow::Stop)) {
+            apply_hook_coverage_default(&mut configuration, bytes.as_deref())?;
         }
         let settings = workflow.map(|workflow| configuration.workflows.selected(workflow));
         let workflow_enabled = settings
@@ -558,10 +558,8 @@ impl PolicySnapshot {
     }
 }
 
-fn apply_post_edit_coverage_default(
-    configuration: &mut Policy,
-    bytes: Option<&[u8]>,
-) -> Result<()> {
+/// Agent hooks tolerate existing coverage gaps unless the repository asks for complete coverage.
+fn apply_hook_coverage_default(configuration: &mut Policy, bytes: Option<&[u8]>) -> Result<()> {
     let explicit = bytes.map(parse_unique_json).transpose()?;
     if explicit
         .as_ref()
