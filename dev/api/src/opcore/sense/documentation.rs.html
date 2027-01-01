@@ -567,7 +567,7 @@
 <a href=#557 id=557 data-nosnippet>557</a>        docs: <span class="kw-2">&amp;</span>BTreeMap&lt;RepoPath, AuxiliaryPathState&gt;,
 <a href=#558 id=558 data-nosnippet>558</a>    ) -&gt; DocumentationResult {
 <a href=#559 id=559 data-nosnippet>559</a>        evaluate(DocumentationInputs {
-<a href=#560 id=560 data-nosnippet>560</a>            rules: <span class="kw-2">&amp;</span><span class="kw">crate</span>::policy::RulePolicies::default(),
+<a href=#560 id=560 data-nosnippet>560</a>            rules: <span class="kw-2">&amp;</span><span class="kw">crate</span>::policy::RulePolicies::all_errors(),
 <a href=#561 id=561 data-nosnippet>561</a>            nodes: <span class="kw-2">&amp;</span>[node],
 <a href=#562 id=562 data-nosnippet>562</a>            before_registry: before,
 <a href=#563 id=563 data-nosnippet>563</a>            after_registry: after,
@@ -744,7 +744,7 @@
 <a href=#734 id=734 data-nosnippet>734</a>            BTreeSet::from([path(<span class="string">"docs/arch.md"</span>)])
 <a href=#735 id=735 data-nosnippet>735</a>        );
 <a href=#736 id=736 data-nosnippet>736</a>        <span class="kw">let </span>result = evaluate(DocumentationInputs {
-<a href=#737 id=737 data-nosnippet>737</a>            rules: <span class="kw-2">&amp;</span><span class="kw">crate</span>::policy::RulePolicies::default(),
+<a href=#737 id=737 data-nosnippet>737</a>            rules: <span class="kw-2">&amp;</span><span class="kw">crate</span>::policy::RulePolicies::all_errors(),
 <a href=#738 id=738 data-nosnippet>738</a>            nodes: <span class="kw-2">&amp;</span>[],
 <a href=#739 id=739 data-nosnippet>739</a>            before_registry: <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>before_reg),
 <a href=#740 id=740 data-nosnippet>740</a>            after_registry: <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>after_reg),
@@ -779,7 +779,7 @@
 <a href=#769 id=769 data-nosnippet>769</a>        </span><span class="kw">let </span>shrunk_docs =
 <a href=#770 id=770 data-nosnippet>770</a>            documents(<span class="kw-2">&amp;</span>[(<span class="string">"docs/arch.md"</span>, <span class="prelude-val">Some</span>(<span class="string">b"1\n2\n3\n4\n"</span>), <span class="prelude-val">Some</span>(<span class="string">b"1\n2\n3\n4"</span>))]);
 <a href=#771 id=771 data-nosnippet>771</a>        <span class="kw">let </span>baseline = evaluate(DocumentationInputs {
-<a href=#772 id=772 data-nosnippet>772</a>            rules: <span class="kw-2">&amp;</span><span class="kw">crate</span>::policy::RulePolicies::default(),
+<a href=#772 id=772 data-nosnippet>772</a>            rules: <span class="kw-2">&amp;</span><span class="kw">crate</span>::policy::RulePolicies::all_errors(),
 <a href=#773 id=773 data-nosnippet>773</a>            nodes: <span class="kw-2">&amp;</span>[],
 <a href=#774 id=774 data-nosnippet>774</a>            before_registry: <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>after_reg),
 <a href=#775 id=775 data-nosnippet>775</a>            after_registry: <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>after_reg),

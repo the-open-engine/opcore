@@ -80,13 +80,13 @@ Every rule is optional and configurable in one root `.opcore.json` (generate edi
 ```json
 {
   "schemaVersion": 1,
-  "verify": { "maxFileLines": 1500, "maxCyclomaticComplexity": 10 },
+  "verify": { "maxFileLines": 1500, "maxCyclomaticComplexity": 20 },
   "headroom": { "enabled": true, "thresholdPercent": 85 },
   "sense": {
     "maxReachableDependents": { "percent": 10, "minimum": 15, "maximum": 100 }
   },
   "rules": {
-    "sense.duplication.token_region": { "severity": "warn", "excludeTests": true }
+    "sense.duplication.token_region": { "severity": "error", "excludeTests": true }
   },
   "documentation": {
     "bindings": [

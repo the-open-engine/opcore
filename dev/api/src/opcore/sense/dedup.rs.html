@@ -884,7 +884,7 @@
 <a href=#874 id=874 data-nosnippet>874</a>        <span class="kw">let </span>(changed, continuity) = change;
 <a href=#875 id=875 data-nosnippet>875</a>        <span class="kw">let </span>fact_keys = fact_key_lookup(<span class="kw-2">&amp;</span>[before, after], parser_options);
 <a href=#876 id=876 data-nosnippet>876</a>        introduced_duplicates(DedupInputs {
-<a href=#877 id=877 data-nosnippet>877</a>            rules: <span class="kw-2">&amp;</span>RulePolicies::default(),
+<a href=#877 id=877 data-nosnippet>877</a>            rules: <span class="kw-2">&amp;</span>RulePolicies::all_errors(),
 <a href=#878 id=878 data-nosnippet>878</a>            before,
 <a href=#879 id=879 data-nosnippet>879</a>            after,
 <a href=#880 id=880 data-nosnippet>880</a>            file_facts: facts_by_file,
@@ -928,7 +928,7 @@
 <a href=#918 id=918 data-nosnippet>918</a>    ) -&gt; Vec&lt;SenseIssue&gt; {
 <a href=#919 id=919 data-nosnippet>919</a>        snapshot_limit_issues(
 <a href=#920 id=920 data-nosnippet>920</a>            SnapshotLimitInputs {
-<a href=#921 id=921 data-nosnippet>921</a>                rules: <span class="kw-2">&amp;</span>RulePolicies::default(),
+<a href=#921 id=921 data-nosnippet>921</a>                rules: <span class="kw-2">&amp;</span>RulePolicies::all_errors(),
 <a href=#922 id=922 data-nosnippet>922</a>                continuity: <span class="kw-2">&amp;</span>BTreeMap::new(),
 <a href=#923 id=923 data-nosnippet>923</a>                snapshot,
 <a href=#924 id=924 data-nosnippet>924</a>                file_facts,
@@ -1203,7 +1203,7 @@
 <a href=#1193 id=1193 data-nosnippet>1193</a>        <span class="kw">let </span>snapshot = SourceSnapshot::new([file.clone()]);
 <a href=#1194 id=1194 data-nosnippet>1194</a>        <span class="kw">let </span>options = parser_options();
 <a href=#1195 id=1195 data-nosnippet>1195</a>        <span class="kw">let </span>keys = fact_key_lookup(<span class="kw-2">&amp;</span>[<span class="kw-2">&amp;</span>snapshot], <span class="kw-2">&amp;</span>options);
-<a href=#1196 id=1196 data-nosnippet>1196</a>        <span class="kw">let </span>rules = RulePolicies::default();
+<a href=#1196 id=1196 data-nosnippet>1196</a>        <span class="kw">let </span>rules = RulePolicies::all_errors();
 <a href=#1197 id=1197 data-nosnippet>1197</a>        <span class="kw">let </span>missing = fingerprint_coverage(<span class="kw-2">&amp;</span>rules, <span class="kw-2">&amp;</span>snapshot, <span class="kw-2">&amp;</span>facts::FactMap::new(), <span class="kw-2">&amp;</span>keys);
 <a href=#1198 id=1198 data-nosnippet>1198</a>        <span class="macro">assert_eq!</span>(missing.unsupported_files, <span class="number">1</span>);
 <a href=#1199 id=1199 data-nosnippet>1199</a>        <span class="kw">for </span>status <span class="kw">in </span>[Complete, Unsupported, ParserFailed, Truncated] {

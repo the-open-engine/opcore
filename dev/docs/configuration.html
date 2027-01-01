@@ -89,10 +89,10 @@ as Sense. Verify file-line advisories remain available for both <code>.c</code> 
   &quot;headroom&quot;: {
     &quot;enabled&quot;: true,
     &quot;thresholdPercent&quot;: 85,
-    &quot;metrics&quot;: [&quot;fileLines&quot;, &quot;dependencyTargets&quot;, &quot;moduleExports&quot;]
+    &quot;metrics&quot;: [&quot;fileLines&quot;]
   }
 }</code></pre></div>
-<p>These are the defaults. <code>thresholdPercent</code> is an integer from 1 through 100, so <code>85</code> represents a fraction of <code>0.85</code>. Set <code>headroom.enabled</code> to <code>false</code> or <code>headroom.metrics</code> to <code>[]</code> to disable advisories. Unknown or duplicate metrics, null values, and out-of-range thresholds are rejected. Workflow overrides merge these fields, and a workflow’s metric array replaces the inherited list. <code>opcore status --json</code> reports effective settings and origins, while human status also shows the advisory threshold and metric list.</p>
+<p>These are the defaults. <code>thresholdPercent</code> is an integer from 1 through 100, so <code>85</code> represents a fraction of <code>0.85</code>. Set <code>headroom.enabled</code> to <code>false</code> or <code>headroom.metrics</code> to <code>[]</code> to disable advisories, or add <code>"dependencyTargets"</code> and <code>"moduleExports"</code> when opting into those Sense interface rules. Unknown or duplicate metrics, null values, and out-of-range thresholds are rejected. Workflow overrides merge these fields, and a workflow’s metric array replaces the inherited list. <code>opcore status --json</code> reports effective settings and origins, while human status also shows the advisory threshold and metric list.</p>
 <div><table><thead><tr><th>Metric</th><th>Cap and measurement</th></tr></thead><tbody>
 <tr><td><code>fileLines</code></td><td><code>verify.maxFileLines</code>, including the longest matching literal <code>targets.overrides</code> entry. Counts CR, LF, and CRLF like Verify, without counting a trailing newline as an extra line.</td></tr>
 <tr><td><code>dependencyTargets</code></td><td><code>sense.maxDependencyTargets</code>. Counts distinct confirmed local targets across runtime, type-only, and structural edges using Sense resolution. Partial resolution remains a lower bound, identified as confirmed targets in the advisory.</td></tr>
@@ -155,10 +155,18 @@ with the rule code, severity, and typed evidence. Warnings alone never produce
 <code>requires_attention</code> in workflows or intervention in hooks. <code>off</code> suppresses that
 rule’s findings. Coverage and infrastructure failures remain independent of rule
 severity, so unavailable required evidence still cannot become a clean result.</p>
-<p><code>sense.interface.edge_selectors</code> and <code>sense.interface.module_exports</code> default to
-<code>warn</code>. Other Sense rules default to <code>error</code>, subject to their existing thresholds
-and opt-in switches. Fast Verify and native provider diagnostics retain their
-existing enforcement settings.</p>
+<p><code>sense.duplication.callable_body</code>, <code>sense.duplication.token_region</code>,
+<code>sense.interface.dependency_targets</code>, <code>sense.interface.edge_selectors</code>,
+<code>sense.interface.module_exports</code>, <code>sense.interface.shape_members</code>, and
+<code>sense.documentation.missing_binding</code> default to <code>off</code> so out-of-the-box runs
+avoid high-friction churn and warning-driven agent loops. Enable any of them
+explicitly with <code>"severity": "error"</code> or <code>"severity": "warn"</code>. Other Sense rules
+default to <code>error</code>, subject to their existing thresholds, explicit documentation
+bindings, and opt-in switches (<code>sense.runtime_cycle</code> and
+<code>sense.duplication.identical_file</code> block out of the box). Fast Verify defaults to
+<code>maxFileLines: 1500</code>, <code>maxLineBytes: 1024</code>, <code>maxFunctionLines: 200</code>,
+<code>maxParameters: 8</code>, <code>maxNesting: 6</code>, and <code>maxCyclomaticComplexity: 20</code>. Native
+provider diagnostics retain their existing enforcement settings.</p>
 <div class="example-wrap"><pre class="language-json"><code>{
   &quot;schemaVersion&quot;: 1,
   &quot;rules&quot;: {
@@ -280,7 +288,7 @@ opcore docs sync --repo .</code></pre></div>
   ]
 }</code></pre></div><div class="example-wrap"><pre class="language-sh"><code>opcore sense --hypothetical proposed-changes.json --json</code></pre></div>
 <p>Use <code>--hypothetical -</code> to read stdin. Writes contain complete UTF-8 contents, including the final newline; deletes have no <code>content</code>. Each path must be unique and normalized. The request may change supported source, relevant <code>go.mod</code> files, documents, and <code>documentation.bindings</code> in the configuration. Other configuration settings must remain unchanged. This mode cannot combine with staged or committed selection; hypothetical Verify uses <a href="../asp/README.html">ASP</a>.</p>
-<p class="page-updated">Last updated <time datetime="2026-12-28">28 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="getting-started.html"><span>Previous</span>Installation and first check</a><a href="providers.html"><span>Next</span>Providers</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+<p class="page-updated">Last updated <time datetime="2027-01-01">1 January 2027</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="getting-started.html"><span>Previous</span>Installation and first check</a><a href="providers.html"><span>Next</span>Providers</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#one-repository-file" title="One repository file">One repository file</a><ul>
 <li><a href="#c-include-search-paths" title="C include search paths">C include search paths</a><ul></ul></li></ul></li>
 <li><a href="#pre-edit-headroom-advisories" title="Pre-edit headroom advisories">Pre-edit headroom advisories</a><ul>

@@ -78,7 +78,7 @@ Repeated aliases/selectors are deduplicated by their external boundary name.
 Ordinary changed-module observations expose before/after public-surface authority
 and authoritative export or shape-fingerprint churn even when every displayed
 count remains unchanged. This is advisory evidence, never a new blocker.</p>
-<p>Default blocking limits are:</p>
+<p>Configured default limits (all four interface-breadth rules default to <code>off</code>; enable via <code>rules.&lt;rule-id&gt;.severity</code>) are:</p>
 <div><table><thead><tr><th>Metric</th><th style="text-align: right">Limit</th></tr></thead><tbody>
 <tr><td>confirmed local dependency targets per module</td><td style="text-align: right">20</td></tr>
 <tr><td>explicit selectors on one confirmed edge</td><td style="text-align: right">8</td></tr>
@@ -111,10 +111,12 @@ to maintain the array. The configuration is limited to 256 KiB and 4,096 declara
 Duplicate source/match-kind pairs, unknown fields, invalid paths, source-to-self bindings, registry-as-document bindings,
 unsafe files, and required-read truncation fail closed.</p>
 <p>A module is mechanically important when it has at least 10 confirmed direct
-non-type-only importers or more than 20 explicit public exports. A binding and existing
-document are required when a source-changed module newly becomes important.
-Adding an importer does not impose a documentation edit on an otherwise
-unmodified target. When an already-important module’s explicit export set or
+non-type-only importers or more than 20 explicit public exports. Automatic
+<code>sense.documentation.missing_binding</code> discovery defaults to <code>off</code>; opt in via
+<code>rules["sense.documentation.missing_binding"].severity</code> to require new bindings
+when a source-changed module newly becomes important. Explicit bindings remain
+enforced out of the box: adding an importer does not impose a documentation edit
+on an otherwise unmodified target. When an already-important bound module’s explicit export set or
 exported TypeScript or Go shape fingerprint changes, the document bound in the after
 view must itself differ from its own HEAD bytes. Rebinding to a pre-existing
 unchanged document does not satisfy the obligation. Rename and deletion handling
@@ -134,7 +136,7 @@ cache publication, deterministic output, output bounds, and dense/10k-file
 stress. Verify and Sense record latency, RSS, and scaling measurements for
 regression investigation; none of those measurements is a release threshold.
 No-trigger documentation policy must perform no referenced-document reads.</p>
-<p class="page-updated">Last updated <time datetime="2026-12-26">26 December 2026</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="sense.html"><span>Previous</span>Project Sense</a><a href="../cli.html"><span>Next</span>CLI</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+<p class="page-updated">Last updated <time datetime="2027-01-01">1 January 2027</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="sense.html"><span>Previous</span>Project Sense</a><a href="../cli.html"><span>Next</span>CLI</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#decision" title="Decision">Decision</a><ul></ul></li>
 <li><a href="#comparison" title="Comparison">Comparison</a><ul></ul></li>
 <li><a href="#exact-duplication" title="Exact Duplication">Exact Duplication</a><ul></ul></li>

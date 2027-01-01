@@ -1021,7 +1021,7 @@
 <a href=#1011 id=1011 data-nosnippet>1011</a>    <span class="attr">#[tokio::test]
 <a href=#1012 id=1012 data-nosnippet>1012</a>    </span><span class="kw">async fn </span>disposable_cache_io_failure_does_not_block_findings() {
 <a href=#1013 id=1013 data-nosnippet>1013</a>        <span class="kw">let </span>after = Arc::new(SourceSnapshot::new([file(
-<a href=#1014 id=1014 data-nosnippet>1014</a>            <span class="string">"export function overloaded(a,b,c,d,e,f) { return a; }\n"</span>,
+<a href=#1014 id=1014 data-nosnippet>1014</a>            <span class="string">"export function overloaded(a,b,c,d,e,f,g,h,i) { return a; }\n"</span>,
 <a href=#1015 id=1015 data-nosnippet>1015</a>        )]));
 <a href=#1016 id=1016 data-nosnippet>1016</a>        <span class="kw">let </span>paths = [RepoPath::from_protocol(<span class="string">"src/a.js"</span>).unwrap()]
 <a href=#1017 id=1017 data-nosnippet>1017</a>            .into_iter()
@@ -1102,7 +1102,7 @@
 <a href=#1092 id=1092 data-nosnippet>1092</a>
 <a href=#1093 id=1093 data-nosnippet>1093</a>    <span class="attr">#[tokio::test]
 <a href=#1094 id=1094 data-nosnippet>1094</a>    </span><span class="kw">async fn </span>semantic_comparison_preserves_rename_continuity_and_duplicate_counts() {
-<a href=#1095 id=1095 data-nosnippet>1095</a>        <span class="kw">let </span>bad = <span class="string">"export function repeated(a,b,c,d,e,f) { return a; }\n"</span>;
+<a href=#1095 id=1095 data-nosnippet>1095</a>        <span class="kw">let </span>bad = <span class="string">"export function repeated(a,b,c,d,e,f,g,h,i) { return a; }\n"</span>;
 <a href=#1096 id=1096 data-nosnippet>1096</a>        <span class="kw">let </span>before = Arc::new(SourceSnapshot::new([file_at(<span class="string">"src/a.js"</span>, bad)]));
 <a href=#1097 id=1097 data-nosnippet>1097</a>        <span class="kw">let </span>renamed = Arc::new(SourceSnapshot::new([file_at(<span class="string">"src/b.js"</span>, bad)]));
 <a href=#1098 id=1098 data-nosnippet>1098</a>        <span class="kw">let </span>paths = [<span class="string">"src/a.js"</span>, <span class="string">"src/b.js"</span>]
