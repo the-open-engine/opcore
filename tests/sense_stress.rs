@@ -703,10 +703,13 @@ async fn dense_graph_is_exact_deterministic_and_bounded() {
         (0..DENSE_FILES).map(|index| dense_file(index, DENSE_FILES, FAN_OUT)),
     ));
     let changed_paths = after.paths().cloned().collect::<BTreeSet<_>>();
-    let mut dense_options = SenseOptions::default();
-    dense_options.rules =
-        serde_json::from_value(json!({"sense.interface.dependency_targets":{"severity":"error"}}))
-            .unwrap();
+    let dense_options = SenseOptions {
+        rules: serde_json::from_value(
+            json!({"sense.interface.dependency_targets":{"severity":"error"}}),
+        )
+        .unwrap(),
+        ..SenseOptions::default()
+    };
     let engine = SenseEngine::new();
     let report = engine
         .evaluate(
