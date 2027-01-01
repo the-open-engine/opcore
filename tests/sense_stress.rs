@@ -703,6 +703,10 @@ async fn dense_graph_is_exact_deterministic_and_bounded() {
         (0..DENSE_FILES).map(|index| dense_file(index, DENSE_FILES, FAN_OUT)),
     ));
     let changed_paths = after.paths().cloned().collect::<BTreeSet<_>>();
+    let mut dense_options = SenseOptions::default();
+    dense_options.rules =
+        serde_json::from_value(json!({"sense.interface.dependency_targets":{"severity":"error"}}))
+            .unwrap();
     let engine = SenseEngine::new();
     let report = engine
         .evaluate(
@@ -716,7 +720,7 @@ async fn dense_graph_is_exact_deterministic_and_bounded() {
                 dependency_metadata_changed_files: 0,
                 go_modules: GoModuleViews::default(),
                 valid_as_of: "dense".into(),
-                options: SenseOptions::default(),
+                options: dense_options.clone(),
             },
             CancelToken::new(),
         )
@@ -743,7 +747,7 @@ async fn dense_graph_is_exact_deterministic_and_bounded() {
                 dependency_metadata_changed_files: 0,
                 go_modules: GoModuleViews::default(),
                 valid_as_of: "dense-repeat".into(),
-                options: SenseOptions::default(),
+                options: dense_options,
             },
             CancelToken::new(),
         )
@@ -868,6 +872,11 @@ fn region_anchor_batches_cover_large_repositories_and_cross_directory_copies() {
     let repo = repository.path();
     let cache = facts_cache.path();
     initialize_fixture(repo, 1);
+    fs::write(
+        repo.join(".opcore.json"),
+        r#"{"schemaVersion":1,"rules":{"sense.duplication.token_region":{"severity":"error"}}}"#,
+    )
+    .unwrap();
     for directory in ["early", "late"] {
         fs::create_dir_all(repo.join(directory)).unwrap();
     }
