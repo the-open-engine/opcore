@@ -71,7 +71,7 @@ Ordinary changed-module observations expose before/after public-surface authorit
 and authoritative export or shape-fingerprint churn even when every displayed
 count remains unchanged. This is advisory evidence, never a new blocker.
 
-Default blocking limits are:
+Configured default limits (all four interface-breadth rules default to `off`; enable via `rules.<rule-id>.severity`) are:
 
 | Metric | Limit |
 |---|---:|
@@ -113,10 +113,12 @@ Duplicate source/match-kind pairs, unknown fields, invalid paths, source-to-self
 unsafe files, and required-read truncation fail closed.
 
 A module is mechanically important when it has at least 10 confirmed direct
-non-type-only importers or more than 20 explicit public exports. A binding and existing
-document are required when a source-changed module newly becomes important.
-Adding an importer does not impose a documentation edit on an otherwise
-unmodified target. When an already-important module's explicit export set or
+non-type-only importers or more than 20 explicit public exports. Automatic
+`sense.documentation.missing_binding` discovery defaults to `off`; opt in via
+`rules["sense.documentation.missing_binding"].severity` to require new bindings
+when a source-changed module newly becomes important. Explicit bindings remain
+enforced out of the box: adding an importer does not impose a documentation edit
+on an otherwise unmodified target. When an already-important bound module's explicit export set or
 exported TypeScript or Go shape fingerprint changes, the document bound in the after
 view must itself differ from its own HEAD bytes. Rebinding to a pre-existing
 unchanged document does not satisfy the obligation. Rename and deletion handling

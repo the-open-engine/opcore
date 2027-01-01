@@ -96,12 +96,12 @@ Run `opcore headroom src/requests.ts` before adding code to an existing file. Th
   "headroom": {
     "enabled": true,
     "thresholdPercent": 85,
-    "metrics": ["fileLines", "dependencyTargets", "moduleExports"]
+    "metrics": ["fileLines"]
   }
 }
 ```
 
-These are the defaults. `thresholdPercent` is an integer from 1 through 100, so `85` represents a fraction of `0.85`. Set `headroom.enabled` to `false` or `headroom.metrics` to `[]` to disable advisories. Unknown or duplicate metrics, null values, and out-of-range thresholds are rejected. Workflow overrides merge these fields, and a workflow's metric array replaces the inherited list. `opcore status --json` reports effective settings and origins, while human status also shows the advisory threshold and metric list.
+These are the defaults. `thresholdPercent` is an integer from 1 through 100, so `85` represents a fraction of `0.85`. Set `headroom.enabled` to `false` or `headroom.metrics` to `[]` to disable advisories, or add `"dependencyTargets"` and `"moduleExports"` when opting into those Sense interface rules. Unknown or duplicate metrics, null values, and out-of-range thresholds are rejected. Workflow overrides merge these fields, and a workflow's metric array replaces the inherited list. `opcore status --json` reports effective settings and origins, while human status also shows the advisory threshold and metric list.
 
 | Metric | Cap and measurement |
 | --- | --- |
@@ -182,10 +182,18 @@ with the rule code, severity, and typed evidence. Warnings alone never produce
 rule's findings. Coverage and infrastructure failures remain independent of rule
 severity, so unavailable required evidence still cannot become a clean result.
 
-`sense.interface.edge_selectors` and `sense.interface.module_exports` default to
-`warn`. Other Sense rules default to `error`, subject to their existing thresholds
-and opt-in switches. Fast Verify and native provider diagnostics retain their
-existing enforcement settings.
+`sense.duplication.callable_body`, `sense.duplication.token_region`,
+`sense.interface.dependency_targets`, `sense.interface.edge_selectors`,
+`sense.interface.module_exports`, `sense.interface.shape_members`, and
+`sense.documentation.missing_binding` default to `off` so out-of-the-box runs
+avoid high-friction churn and warning-driven agent loops. Enable any of them
+explicitly with `"severity": "error"` or `"severity": "warn"`. Other Sense rules
+default to `error`, subject to their existing thresholds, explicit documentation
+bindings, and opt-in switches (`sense.runtime_cycle` and
+`sense.duplication.identical_file` block out of the box). Fast Verify defaults to
+`maxFileLines: 1500`, `maxLineBytes: 1024`, `maxFunctionLines: 200`,
+`maxParameters: 8`, `maxNesting: 6`, and `maxCyclomaticComplexity: 20`. Native
+provider diagnostics retain their existing enforcement settings.
 
 ```json
 {
@@ -285,13 +293,13 @@ The installer enrolls both `PostToolUse` (`opcore agent-gate`) and `Stop` (`opco
 
 PostToolUse filters edited paths through the shared source classifier before capture and runs Fast only on selected source files against HEAD. Unrelated data and documentation edits are skipped without reading their contents, while recognized unsupported source retains its coverage warning. Configuration and documents required by selected checks remain separate bounded inputs. Opting into Sense runs its whole-worktree comparison. `run post-edit` remains available for all worktree changes when no hook event supplies paths. Existing `workflows.post-edit.enabled: false` settings continue to skip the edit tier without disabling Stop.
 
-`opcore run stop --json` runs the pre-commit sequence against the full current worktree, including unstaged and non-ignored untracked source. It reads worktree configuration and leaves the index unchanged. Verify and native checks default to `all`, while Sense remains introduced-only against HEAD. `agent-stop` emits a bounded `{"decision":"block","reason":"..."}` response with exit zero when handoff requires repair, including infrastructure failures. A passing or disabled Stop is silent. Each Stop attempt evaluates once with the existing single freshness retry, including attempts marked `stop_hook_active`, so that flag cannot bypass unresolved findings. No session state or last-verdict cache is stored.
+`opcore run stop --json` runs the pre-commit sequence on the current worktree changes against HEAD, including unstaged and non-ignored untracked source. It reads worktree configuration and leaves the index unchanged. Verify, native checks, and Sense report introduced findings by default, so problems committed earlier do not hold up an unrelated task. Pass `--comparison all` to check the full worktree. `agent-stop` emits a bounded `{"decision":"block","reason":"..."}` response with exit zero when handoff requires repair, including infrastructure failures. It sends the agent back at most once. When the host marks the attempt `stop_hook_active`, or the payload cannot be read, unresolved problems go to the user as `{"systemMessage":"..."}` and the agent may finish. An agent that only reads, or cannot repair a problem, therefore never loops. A passing or disabled Stop, and one in a worktree without changes, is silent. Each attempt evaluates once with the existing single freshness retry. No session state or last-verdict cache is stored. Pre-commit and CI remain the enforcing gates.
 
-Installed hooks never authorize native execution. If Stop selects native providers, it blocks with an authorization explanation until the host explicitly invokes `agent-stop --allow-unsandboxed-native` in a trusted or externally isolated environment. The manual equivalent is `run stop --allow-unsandboxed-native --json`. Repository configuration cannot grant that permission. Doctor checks both receipt-owned events without claiming live activation. Generate the editor schema with `opcore rules --schema > .opcore.schema.json` to validate these settings.
+Installed hooks never authorize native execution. If Stop selects native providers, it reports an authorization explanation until the host explicitly invokes `agent-stop --allow-unsandboxed-native` in a trusted or externally isolated environment. The manual equivalent is `run stop --allow-unsandboxed-native --json`. Repository configuration cannot grant that permission. Doctor checks both receipt-owned events without claiming live activation. Generate the editor schema with `opcore rules --schema > .opcore.schema.json` to validate these settings.
 
 `status --workflow <name>` reports the effective settings and their origins. Use `check --workflow <name>` or `sense --workflow <name>` to run one evaluator with those settings; their source-selection flags retain their normal meaning. `run <name>` selects the workflow's complete sequence and Git view.
 
-Pre-commit, Stop, and CI require complete Sense coverage by default. Post-edit allows partial coverage when Sense is selected; explicit repository or workflow coverage settings override that default. Set `coverage.allowPartial` only after reviewing the reported gaps. `coverage.allowNodeBuiltins` accepts only known explicit `node:` built-ins; unknown names and unresolved packages still require attention. Neither setting accepts incomplete evaluation.
+Pre-commit and CI require complete Sense coverage by default. Stop, and post-edit when Sense is selected, allow partial coverage; explicit repository or workflow coverage settings override that default. Set `coverage.allowPartial` only after reviewing the reported gaps. `coverage.allowNodeBuiltins` accepts only known explicit `node:` built-ins; unknown names and unresolved packages still require attention. Neither setting accepts incomplete evaluation.
 
 ## Select targets
 

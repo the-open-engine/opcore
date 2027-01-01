@@ -1,0 +1,18 @@
+{
+  "contentDigest": "sha256:d9ec21d0d35db51962047ec7b10942f2668513e3a2ae4a4f74dd851ed403f0e3",
+  "docsVersion": "v0.5",
+  "productVersion": "0.5.0",
+  "publisherCommit": "6e45219e276176f342ca3793b780795db30462ca",
+  "routes": {
+    "asp": "asp/README.html",
+    "cli": "cli.html",
+    "configuration": "docs/configuration.html",
+    "install": "docs/getting-started.html",
+    "overview": "",
+    "providerProfiles": "api/opcore/api/enum.ProviderProfile.html",
+    "providers": "docs/providers.html",
+    "rustApi": "api/opcore/api/index.html"
+  },
+  "schemaVersion": 1,
+  "sourceCommit": "6e45219e276176f342ca3793b780795db30462ca"
+}

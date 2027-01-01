@@ -80,13 +80,13 @@ Every rule is optional and configurable in one root `.opcore.json` (generate edi
 ```json
 {
   "schemaVersion": 1,
-  "verify": { "maxFileLines": 1500, "maxCyclomaticComplexity": 10 },
+  "verify": { "maxFileLines": 1500, "maxCyclomaticComplexity": 20 },
   "headroom": { "enabled": true, "thresholdPercent": 85 },
   "sense": {
     "maxReachableDependents": { "percent": 10, "minimum": 15, "maximum": 100 }
   },
   "rules": {
-    "sense.duplication.token_region": { "severity": "warn", "excludeTests": true }
+    "sense.duplication.token_region": { "severity": "error", "excludeTests": true }
   },
   "documentation": {
     "bindings": [
@@ -102,7 +102,7 @@ See [Configuration](docs/configuration.md) for per-workflow overrides (`post-edi
 
 ```sh
 opcore run post-edit                           # fast edit-only check (PostToolUse hook)
-opcore run stop                                # full pre-handoff gate (Stop hook)
+opcore run stop                                # worktree changes before handoff (Stop hook)
 opcore run pre-commit                          # staged changes (Git pre-commit hook)
 opcore run pre-commit --comparison introduced  # existing repos: block only new issues
 opcore run ci --base <base-commit>             # branch diff gate in CI
