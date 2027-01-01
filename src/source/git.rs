@@ -360,6 +360,15 @@ impl GitRepository {
         self.repository_id
     }
 
+    /// Reports whether tracked or non-ignored untracked paths differ from HEAD.
+    pub fn has_worktree_changes(&self) -> Result<bool, SourceError> {
+        let status = git_at(
+            &self.root,
+            ["status", "--porcelain=v1", "-z", "--untracked-files=normal"],
+        )?;
+        Ok(!status.is_empty())
+    }
+
     pub fn with_targets(&self, targets: &crate::policy::TargetPolicy) -> Self {
         let mut repository = self.clone();
         repository.targets = targets.clone();

@@ -34,7 +34,7 @@ pub(crate) enum Command {
     Run {
         #[command(flatten)]
         args: api::RunArgs,
-        /// Select introduced or all Verify and native diagnostics; defaults to all.
+        /// Select introduced or all Verify and native diagnostics; Stop defaults to introduced, pre-commit and CI to all.
         #[arg(long, value_enum, value_name = "MODE")]
         comparison: Option<api::CheckComparison>,
     },

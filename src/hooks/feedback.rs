@@ -38,7 +38,7 @@ pub(crate) const POST_EDIT: FeedbackContext = FeedbackContext {
 };
 
 pub(crate) const STOP: FeedbackContext = FeedbackContext {
-    verdict: "Stop checks the full worktree before handoff.",
+    verdict: "Stop checks worktree changes against HEAD and sends the agent back once.",
     partial: "Project Sense coverage is partial. Run `opcore run stop --repo . --json` for details.",
     complete_required: "Stop requires complete Project Sense coverage. Run `opcore run stop --repo . --json` to review the gaps and coverage settings.",
     incomplete: "Opcore Project Sense could not complete. Run `opcore run stop --repo . --json` for full evidence.",

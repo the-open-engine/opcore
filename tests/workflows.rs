@@ -384,7 +384,7 @@ fn native_selection_requires_explicit_host_execution_authorization() {
     assert_eq!(introduced["comparison"], "introduced");
     assert_eq!(introduced["native"]["comparison"], "introduced");
     let stop = run(&fixture, "stop", &["--allow-unsandboxed-native"], false);
-    assert_eq!(stop["native"]["comparison"], "all");
+    assert_eq!(stop["native"]["comparison"], "introduced");
     assert_eq!(stop["configuration"]["view"]["kind"], "worktree");
     assert_eq!(
         stop["configuration"]["origins"]["/native"],

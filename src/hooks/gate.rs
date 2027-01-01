@@ -36,20 +36,40 @@ pub async fn agent_gate() -> bool {
     }
 }
 
-/// Runs the pre-handoff worktree workflow and emits the host's structured Stop decision.
-/// Repository settings never grant permission to execute native providers.
+/// Runs the pre-handoff worktree workflow and emits the host's structured Stop response.
+///
+/// A failing attempt sends the agent back only once. When the host reports that a Stop hook
+/// already did so, or its payload cannot say, the problems go to the user instead: an agent that
+/// cannot or may not repair them would otherwise never finish. Repository settings never grant
+/// permission to execute native providers.
 pub async fn agent_stop(allow_unsandboxed_native: bool) {
-    let reason = match stop(allow_unsandboxed_native).await {
-        Ok(reason) => reason,
-        Err(error) => Some(format!(
-            "Opcore Stop checks could not complete: {error:#}. Run `opcore run stop --repo . --json` for evidence and repair before handoff."
-        )),
+    let payload = payload();
+    let may_send_back = payload.as_ref().is_ok_and(|payload| {
+        payload.get("stop_hook_active").and_then(Value::as_bool) != Some(true)
+    });
+    let outcome = match payload {
+        Ok(payload) => stop(&payload, allow_unsandboxed_native).await,
+        Err(error) => Err(error),
     };
-    if let Some(reason) = reason {
-        println!(
-            "{}",
-            json!({"decision":"block", "reason":feedback::truncate_feedback(reason)})
-        );
+    let problems = match outcome {
+        Ok(None) => return,
+        Ok(Some(problems)) => problems,
+        Err(error) => format!(
+            "Opcore Stop checks could not complete: {error:#}. Run `opcore run stop --repo . --json` for evidence."
+        ),
+    };
+    println!("{}", stop_response(&problems, may_send_back));
+}
+
+fn stop_response(problems: &str, may_send_back: bool) -> Value {
+    if may_send_back {
+        json!({"decision":"block", "reason":feedback::truncate_feedback(format!(
+            "{problems}\nRepair what this task changed. If a problem is not from this task, or you may not edit files, say so and finish."
+        ))})
+    } else {
+        json!({"systemMessage":feedback::truncate_feedback(format!(
+            "The agent finished with unresolved Opcore problems. {problems}"
+        ))})
     }
 }
 
@@ -131,11 +151,13 @@ fn emit_edit_result(result: Option<&workflows::WorkflowEvaluation>) -> bool {
     outcome.blocking
 }
 
-async fn stop(allow_unsandboxed_native: bool) -> Result<Option<String>> {
-    let payload = payload()?;
-    let Some(repository) = repository(&payload)? else {
+async fn stop(payload: &Value, allow_unsandboxed_native: bool) -> Result<Option<String>> {
+    let Some(repository) = repository(payload)? else {
         return Ok(None);
     };
+    if !repository.has_worktree_changes()? {
+        return Ok(None);
+    }
     let mut args = args(&repository, Workflow::Stop);
     args.allow_unsandboxed_native = allow_unsandboxed_native;
     let result = workflows::evaluate(&args, &repository).await?;
@@ -153,7 +175,7 @@ async fn stop(allow_unsandboxed_native: bool) -> Result<Option<String>> {
     );
     let details = outcome.messages.join("\n");
     Ok(Some(format!(
-        "Opcore pre-handoff checks require repair. {error:#}\n{details}\nRun `opcore run stop --repo . --json` for full evidence before attempting handoff again."
+        "Opcore pre-handoff checks require repair. {error:#}\n{details}"
     )))
 }
 
