@@ -1379,7 +1379,7 @@ mod tests {
 
     #[test]
     fn decorators_count_toward_size_but_defaults_do_not_count_toward_body_complexity() {
-        let mut decorated = "@deco\n".repeat(101);
+        let mut decorated = "@deco\n".repeat(201);
         decorated.push_str("def decorated():\n    return 1\n");
         let decorated = facts(&decorated, &RuleLimits::default());
         assert!(
@@ -1394,7 +1394,13 @@ mod tests {
             "if e else 6 if f else 7 if g else 8 if h else 9 if i else 10 if j else 11)):\n",
             "    return value\n",
         );
-        let defaults = facts(defaults_source, &RuleLimits::default());
+        let defaults = facts(
+            defaults_source,
+            &RuleLimits {
+                max_cyclomatic_complexity: 10,
+                ..RuleLimits::default()
+            },
+        );
         assert!(
             defaults
                 .diagnostics

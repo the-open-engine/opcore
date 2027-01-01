@@ -369,7 +369,16 @@ fn exact_callable_copy_is_blocking_introduced_only_and_reports_ranges() {
     let cache = temp.path().join("cache");
     let alpha = callable_source("alpha");
     let beta = callable_source("beta");
-    initialize(&repo, &[("src/alpha.ts", &alpha)]);
+    initialize(
+        &repo,
+        &[
+            ("src/alpha.ts", &alpha),
+            (
+                ".opcore.json",
+                r#"{"schemaVersion":1,"rules":{"sense.duplication.callable_body":{"severity":"error"}}}"#,
+            ),
+        ],
+    );
 
     fs::write(repo.join("src/beta.ts"), beta).unwrap();
     let report = blocking_sense(&repo, &cache);
@@ -429,10 +438,16 @@ fn partial_block_source(name: &str, prefix: &str, suffix: &str) -> String {
 
 #[test]
 fn partial_token_region_is_one_blocking_introduced_only_finding() {
-    let fixture = RepositoryFixture::new(&[(
-        "src/alpha.ts",
-        &partial_block_source("alpha", "const alphaOnly = 1", "void alphaOnly"),
-    )]);
+    let fixture = RepositoryFixture::new(&[
+        (
+            "src/alpha.ts",
+            &partial_block_source("alpha", "const alphaOnly = 1", "void alphaOnly"),
+        ),
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"rules":{"sense.duplication.token_region":{"severity":"error"}}}"#,
+        ),
+    ]);
     let repo = fixture.repo();
     let cache = fixture.cache();
 
@@ -798,7 +813,16 @@ fn high_fan_in_is_a_confirmed_bounded_agent_observation() {
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
     let cache = temp.path().join("cache");
-    initialize(&repo, &[("src/core.ts", "export const core = 1;\n")]);
+    initialize(
+        &repo,
+        &[
+            ("src/core.ts", "export const core = 1;\n"),
+            (
+                ".opcore.json",
+                r#"{"schemaVersion":1,"rules":{"sense.documentation.missing_binding":{"severity":"error"}}}"#,
+            ),
+        ],
+    );
     for index in 0..11 {
         fs::write(
             repo.join(format!("src/importer-{index}.ts")),
@@ -838,12 +862,17 @@ fn high_fan_in_is_a_confirmed_bounded_agent_observation() {
     assert_eq!(report["documentationCoverage"]["evaluated"], false);
 }
 
-#[test]
-fn documentation_ownership_is_lazy_exact_and_introduced_only() {
-    let temp = tempfile::tempdir().unwrap();
-    let repo = temp.path().join("repo");
-    let cache = temp.path().join("cache");
-    initialize(&repo, &[("src/core.ts", "export const core = 1;\n")]);
+fn init_nine_importers(repo: &Path) {
+    initialize(
+        repo,
+        &[
+            ("src/core.ts", "export const core = 1;\n"),
+            (
+                ".opcore.json",
+                r#"{"schemaVersion":1,"rules":{"sense.documentation.missing_binding":{"severity":"error"}}}"#,
+            ),
+        ],
+    );
     for index in 0..9 {
         fs::write(
             repo.join(format!("src/importer-{index}.ts")),
@@ -851,8 +880,15 @@ fn documentation_ownership_is_lazy_exact_and_introduced_only() {
         )
         .unwrap();
     }
-    git(&repo, &["add", "."]);
-    git(&repo, &["commit", "-qm", "nine importers"]);
+    git(repo, &["add", "."]);
+    git(repo, &["commit", "-qm", "nine importers"]);
+}
+
+#[test]
+fn documentation_ownership_is_lazy_exact_and_introduced_only() {
+    let temp = tempfile::tempdir().unwrap();
+    let (repo, cache) = (temp.path().join("repo"), temp.path().join("cache"));
+    init_nine_importers(&repo);
     fs::write(
         repo.join("src/importer-9.ts"),
         "import './core';\nexport const importer = true;\n",
@@ -1071,7 +1107,16 @@ fn fan_in_transition_does_not_require_docs_for_an_unmodified_target() {
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
     let cache = temp.path().join("cache");
-    initialize(&repo, &[("src/core.ts", "export const core = 1;\n")]);
+    initialize(
+        &repo,
+        &[
+            ("src/core.ts", "export const core = 1;\n"),
+            (
+                ".opcore.json",
+                r#"{"schemaVersion":1,"rules":{"sense.documentation.missing_binding":{"severity":"error"}}}"#,
+            ),
+        ],
+    );
     for index in 0..9 {
         fs::write(
             repo.join(format!("src/importer-{index}.ts")),

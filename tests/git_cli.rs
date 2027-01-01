@@ -77,7 +77,7 @@ fn disk_backed_gate_observes_an_edit_only_after_the_write() {
 
     fs::write(
         repo.join("src/a.ts"),
-        "export function overloaded(a,b,c,d,e,f) { return a; }\n",
+        "export function overloaded(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     let after_write = check(&repo, &cache, &["--changed"]);
@@ -92,7 +92,7 @@ fn nested_clone_directories_share_repository_and_staged_capture() {
     let cache = fixture.cache();
     fs::write(
         repo.join("src/a.ts"),
-        "export function overloaded(a,b,c,d,e,f) { return a; }\n",
+        "export function overloaded(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     git(repo, &["add", "src/a.ts"]);
@@ -239,7 +239,7 @@ fn changed_staged_untracked_and_worktree_views_are_exact() {
 
     fs::write(
         repo.join("src/a.ts"),
-        "export function overloaded(a,b,c,d,e,f) { return a; }\n",
+        "export function overloaded(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     let first_output = check(&repo, &cache, &["--changed"]);
@@ -273,7 +273,7 @@ fn changed_staged_untracked_and_worktree_views_are_exact() {
     assert_eq!(staged["status"], "findings");
     fs::write(
         repo.join("src/new.py"),
-        "def too_many(a,b,c,d,e,f):\n    return a\n",
+        "def too_many(a,b,c,d,e,f,g,h,i):\n    return a\n",
     )
     .unwrap();
     let untracked = json(&check(&repo, &cache, &["--changed"]));
@@ -315,7 +315,7 @@ fn linked_worktrees_share_only_content_facts_under_concurrency() {
             linked.to_str().unwrap(),
         ],
     );
-    let finding = "export function overloaded(a,b,c,d,e,f) { return a; }\n";
+    let finding = "export function overloaded(a,b,c,d,e,f,g,h,i) { return a; }\n";
     fs::write(main.join("src/a.ts"), finding).unwrap();
     fs::write(linked.join("src/a.ts"), finding).unwrap();
 
@@ -367,7 +367,7 @@ fn committed_scope_is_exact_and_ignores_index_and_worktree_overlays() {
 
     fs::write(
         repo.join("src/a.ts"),
-        "export function dirty(a,b,c,d,e,f) { return a; }\n",
+        "export function dirty(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     git(&repo, &["add", "src/a.ts"]);
@@ -408,7 +408,7 @@ fn arbitrary_bases_and_trees_are_exact_and_ref_bound() {
 
     fs::write(
         repo.join("src/a.ts"),
-        "export function introduced(a,b,c,d,e,f) { return a; }\n",
+        "export function introduced(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     git(&repo, &["add", "src/a.ts"]);
@@ -484,7 +484,7 @@ fn all_scope_reads_only_current_state_and_sparse_worktrees_use_the_index() {
 
     fs::write(
         repo.join("src/a.ts"),
-        "export function staged(a,b,c,d,e,f) { return a; }\n",
+        "export function staged(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     git(&repo, &["add", "src/a.ts"]);
@@ -562,7 +562,7 @@ fn rename_and_hard_source_bounds_are_explicit() {
 
     fs::write(
         repo.join("src/a.ts"),
-        "export function existing(a,b,c,d,e,f) { return a; }\n",
+        "export function existing(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     git(&repo, &["add", "src/a.ts"]);
@@ -669,7 +669,7 @@ fn staged_scope_checks_an_unborn_repository_against_the_empty_tree() {
     git(&repo, &["init", "-q", "--template="]);
     fs::write(
         repo.join("src/a.ts"),
-        "export function first_commit(a,b,c,d,e,f) { return a; }\n",
+        "export function first_commit(a,b,c,d,e,f,g,h,i) { return a; }\n",
     )
     .unwrap();
     git(&repo, &["add", "src/a.ts"]);

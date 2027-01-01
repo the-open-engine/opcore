@@ -557,7 +557,7 @@ mod tests {
         docs: &BTreeMap<RepoPath, AuxiliaryPathState>,
     ) -> DocumentationResult {
         evaluate(DocumentationInputs {
-            rules: &crate::policy::RulePolicies::default(),
+            rules: &crate::policy::RulePolicies::all_errors(),
             nodes: &[node],
             before_registry: before,
             after_registry: after,
@@ -734,7 +734,7 @@ mod tests {
             BTreeSet::from([path("docs/arch.md")])
         );
         let result = evaluate(DocumentationInputs {
-            rules: &crate::policy::RulePolicies::default(),
+            rules: &crate::policy::RulePolicies::all_errors(),
             nodes: &[],
             before_registry: Some(&before_reg),
             after_registry: Some(&after_reg),
@@ -769,7 +769,7 @@ mod tests {
         let shrunk_docs =
             documents(&[("docs/arch.md", Some(b"1\n2\n3\n4\n"), Some(b"1\n2\n3\n4"))]);
         let baseline = evaluate(DocumentationInputs {
-            rules: &crate::policy::RulePolicies::default(),
+            rules: &crate::policy::RulePolicies::all_errors(),
             nodes: &[],
             before_registry: Some(&after_reg),
             after_registry: Some(&after_reg),

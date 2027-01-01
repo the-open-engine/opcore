@@ -275,8 +275,8 @@ grep -F 'Nothing checked (0 supported files)' "$fixture/empty-output" >/dev/null
 grep -F 'check --repo . --all' "$fixture/empty-output" >/dev/null
 
 printf '%s\n' \
-  'export function crowded(a: number, b: number, c: number, d: number, e: number, f: number): number {' \
-  '  return a + b + c + d + e + f;' \
+  'export function crowded(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number): number {' \
+  '  return a + b + c + d + e + f + g + h + i;' \
   '}' > "$project/src/main.ts"
 if "$installed" check --repo "$project" >"$fixture/finding-output" 2>&1; then
   printf 'user journey: parameter finding unexpectedly passed\n' >&2

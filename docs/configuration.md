@@ -96,12 +96,12 @@ Run `opcore headroom src/requests.ts` before adding code to an existing file. Th
   "headroom": {
     "enabled": true,
     "thresholdPercent": 85,
-    "metrics": ["fileLines", "dependencyTargets", "moduleExports"]
+    "metrics": ["fileLines"]
   }
 }
 ```
 
-These are the defaults. `thresholdPercent` is an integer from 1 through 100, so `85` represents a fraction of `0.85`. Set `headroom.enabled` to `false` or `headroom.metrics` to `[]` to disable advisories. Unknown or duplicate metrics, null values, and out-of-range thresholds are rejected. Workflow overrides merge these fields, and a workflow's metric array replaces the inherited list. `opcore status --json` reports effective settings and origins, while human status also shows the advisory threshold and metric list.
+These are the defaults. `thresholdPercent` is an integer from 1 through 100, so `85` represents a fraction of `0.85`. Set `headroom.enabled` to `false` or `headroom.metrics` to `[]` to disable advisories, or add `"dependencyTargets"` and `"moduleExports"` when opting into those Sense interface rules. Unknown or duplicate metrics, null values, and out-of-range thresholds are rejected. Workflow overrides merge these fields, and a workflow's metric array replaces the inherited list. `opcore status --json` reports effective settings and origins, while human status also shows the advisory threshold and metric list.
 
 | Metric | Cap and measurement |
 | --- | --- |
@@ -182,10 +182,18 @@ with the rule code, severity, and typed evidence. Warnings alone never produce
 rule's findings. Coverage and infrastructure failures remain independent of rule
 severity, so unavailable required evidence still cannot become a clean result.
 
-`sense.interface.edge_selectors` and `sense.interface.module_exports` default to
-`warn`. Other Sense rules default to `error`, subject to their existing thresholds
-and opt-in switches. Fast Verify and native provider diagnostics retain their
-existing enforcement settings.
+`sense.duplication.callable_body`, `sense.duplication.token_region`,
+`sense.interface.dependency_targets`, `sense.interface.edge_selectors`,
+`sense.interface.module_exports`, `sense.interface.shape_members`, and
+`sense.documentation.missing_binding` default to `off` so out-of-the-box runs
+avoid high-friction churn and warning-driven agent loops. Enable any of them
+explicitly with `"severity": "error"` or `"severity": "warn"`. Other Sense rules
+default to `error`, subject to their existing thresholds, explicit documentation
+bindings, and opt-in switches (`sense.runtime_cycle` and
+`sense.duplication.identical_file` block out of the box). Fast Verify defaults to
+`maxFileLines: 1500`, `maxLineBytes: 1024`, `maxFunctionLines: 200`,
+`maxParameters: 8`, `maxNesting: 6`, and `maxCyclomaticComplexity: 20`. Native
+provider diagnostics retain their existing enforcement settings.
 
 ```json
 {

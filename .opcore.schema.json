@@ -84,9 +84,7 @@
         },
         "metrics": {
           "default": [
-            "fileLines",
-            "dependencyTargets",
-            "moduleExports"
+            "fileLines"
           ],
           "items": {
             "enum": [
@@ -410,7 +408,7 @@
               "default": false
             },
             "severity": {
-              "default": "error",
+              "default": "off",
               "enum": [
                 "off",
                 "warn",
@@ -515,7 +513,7 @@
               "type": "boolean"
             },
             "severity": {
-              "default": "error",
+              "default": "off",
               "enum": [
                 "off",
                 "warn",
@@ -601,7 +599,7 @@
               "type": "boolean"
             },
             "severity": {
-              "default": "error",
+              "default": "off",
               "enum": [
                 "off",
                 "warn",
@@ -644,7 +642,7 @@
               "default": false
             },
             "severity": {
-              "default": "error",
+              "default": "off",
               "enum": [
                 "off",
                 "warn",
@@ -714,7 +712,7 @@
               "default": false
             },
             "severity": {
-              "default": "warn",
+              "default": "off",
               "enum": [
                 "off",
                 "warn",
@@ -854,7 +852,7 @@
               "default": false
             },
             "severity": {
-              "default": "warn",
+              "default": "off",
               "enum": [
                 "off",
                 "warn",
@@ -924,7 +922,7 @@
               "default": false
             },
             "severity": {
-              "default": "error",
+              "default": "off",
               "enum": [
                 "off",
                 "warn",
@@ -1275,7 +1273,7 @@
       "additionalProperties": false,
       "properties": {
         "maxCyclomaticComplexity": {
-          "default": 10,
+          "default": 20,
           "maximum": 4194304,
           "minimum": 0,
           "type": "integer"
@@ -1287,25 +1285,25 @@
           "type": "integer"
         },
         "maxFunctionLines": {
-          "default": 100,
+          "default": 200,
           "maximum": 4194304,
           "minimum": 0,
           "type": "integer"
         },
         "maxLineBytes": {
-          "default": 512,
+          "default": 1024,
           "maximum": 1048576,
           "minimum": 0,
           "type": "integer"
         },
         "maxNesting": {
-          "default": 4,
+          "default": 6,
           "maximum": 256,
           "minimum": 0,
           "type": "integer"
         },
         "maxParameters": {
-          "default": 5,
+          "default": 8,
           "maximum": 4096,
           "minimum": 0,
           "type": "integer"

@@ -77,9 +77,15 @@ impl Default for RulePolicies {
                 .map(|code| {
                     let severity = if matches!(
                         *code,
-                        "sense.interface.edge_selectors" | "sense.interface.module_exports"
+                        "sense.duplication.callable_body"
+                            | "sense.duplication.token_region"
+                            | "sense.interface.dependency_targets"
+                            | "sense.interface.edge_selectors"
+                            | "sense.interface.module_exports"
+                            | "sense.interface.shape_members"
+                            | "sense.documentation.missing_binding"
                     ) {
-                        RuleSeverity::Warn
+                        RuleSeverity::Off
                     } else {
                         RuleSeverity::Error
                     };
@@ -107,6 +113,25 @@ impl<'de> Deserialize<'de> for RulePolicies {
 }
 
 impl RulePolicies {
+    #[cfg(test)]
+    pub(crate) fn all_errors() -> Self {
+        Self(
+            RULE_CODES
+                .iter()
+                .map(|code| {
+                    (
+                        (*code).into(),
+                        RuleConfig {
+                            severity: RuleSeverity::Error,
+                            exclude_tests: *code == TOKEN_REGION,
+                            ..RuleConfig::default()
+                        },
+                    )
+                })
+                .collect(),
+        )
+    }
+
     pub fn apply(&mut self, overrides: &RuleOverrides) {
         for (code, entry) in overrides {
             let target = self.0.entry(code.clone()).or_default();
@@ -258,7 +283,7 @@ mod tests {
             "workflows":{"ci":{"rules":{"sense.duplication.token_region":{"severity":"error","exclude":[]}}}}}"#).unwrap();
         assert_eq!(
             policy.rules.severity("sense.interface.module_exports"),
-            RuleSeverity::Warn
+            RuleSeverity::Off
         );
         let resolved = policy.resolve(Some(Workflow::Ci)).unwrap();
         let region = &resolved.rules.0[TOKEN_REGION];
@@ -280,6 +305,21 @@ mod tests {
             defaults.severity("sense.runtime_cycle"),
             RuleSeverity::Error
         );
+        assert_eq!(
+            defaults.severity("sense.duplication.identical_file"),
+            RuleSeverity::Error
+        );
+        for off_code in [
+            "sense.duplication.callable_body",
+            "sense.duplication.token_region",
+            "sense.interface.dependency_targets",
+            "sense.interface.edge_selectors",
+            "sense.interface.module_exports",
+            "sense.interface.shape_members",
+            "sense.documentation.missing_binding",
+        ] {
+            assert_eq!(defaults.severity(off_code), RuleSeverity::Off, "{off_code}");
+        }
     }
 
     #[test]
@@ -334,7 +374,7 @@ mod tests {
                 "{pattern} {path}"
             );
         }
-        let policy = parse_policy(br#"{"schemaVersion":1,"rules":{"sense.duplication.token_region":{"exclude":["generated"]}}}"#).unwrap();
+        let policy = parse_policy(br#"{"schemaVersion":1,"rules":{"sense.duplication.token_region":{"severity":"error","exclude":["generated"]}}}"#).unwrap();
         assert!(!policy.rules.includes(
             TOKEN_REGION,
             &RepoPath::from_protocol("generated/a.ts").unwrap()

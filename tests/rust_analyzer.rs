@@ -519,7 +519,7 @@ fn else_if_is_flat_nesting_and_cr_is_a_physical_line_ending() {
     );
 
     let mut cr = String::from("pub fn long() {");
-    for value in 0..100 {
+    for value in 0..200 {
         std::fmt::Write::write_fmt(&mut cr, format_args!("\r    let _v{value} = {value};"))
             .unwrap();
     }

@@ -221,7 +221,7 @@ fn ci_checks_committed_source_and_configuration_and_requires_its_base() {
 fn full_commit_gate_reports_existing_findings_and_marks_an_empty_target_not_checked() {
     let fixture = RepositoryFixture::new(&[(
         "src/a.ts",
-        "export function debt(a,b,c,d,e,f) { return a+b+c+d+e+f; }\n",
+        "export function debt(a,b,c,d,e,f,g,h,i) { return a+b+c+d+e+f+g+h+i; }\n",
     )]);
     let staged = run(&fixture, "pre-commit", &[], false);
     assert_eq!(staged["verify"]["status"], "findings");
@@ -238,7 +238,7 @@ fn full_commit_gate_reports_existing_findings_and_marks_an_empty_target_not_chec
 fn introduced_pre_commit_grandfathers_existing_findings_but_checks_changed_files() {
     let fixture = RepositoryFixture::new(&[(
         "legacy.ts",
-        "export function legacy(a,b,c,d,e,f) { return a+b+c+d+e+f; }\n",
+        "export function legacy(a,b,c,d,e,f,g,h,i) { return a+b+c+d+e+f+g+h+i; }\n",
     )]);
     fixture.write("clean.ts", "export const clean = true;\n");
     git(fixture.repo(), &["add", "clean.ts"]);
@@ -259,8 +259,8 @@ fn introduced_pre_commit_grandfathers_existing_findings_but_checks_changed_files
     fixture.write(
         "legacy.ts",
         concat!(
-            "export function legacy(a,b,c,d,e,f) { return a+b+c+d+e+f; }\n",
-            "export function added(a,b,c,d,e,f) { return a+b+c+d+e+f; }\n"
+            "export function legacy(a,b,c,d,e,f,g,h,i) { return a+b+c+d+e+f+g+h+i; }\n",
+            "export function added(a,b,c,d,e,f,g,h,i) { return a+b+c+d+e+f+g+h+i; }\n"
         ),
     );
     git(fixture.repo(), &["add", "legacy.ts"]);
@@ -284,7 +284,7 @@ fn introduced_pre_commit_grandfathers_existing_findings_but_checks_changed_files
 fn introduced_ci_compares_the_target_with_the_explicit_base() {
     let fixture = RepositoryFixture::new(&[(
         "legacy.ts",
-        "export function legacy(a,b,c,d,e,f) { return a+b+c+d+e+f; }\n",
+        "export function legacy(a,b,c,d,e,f,g,h,i) { return a+b+c+d+e+f+g+h+i; }\n",
     )]);
     let base = head(&fixture);
     fixture.write("clean.ts", "export const clean = true;\n");
@@ -448,7 +448,7 @@ fn disabled_post_edit_workflow_skips_checks_without_affecting_pre_commit_or_ci()
     );
     fixture.write(
         "src/a.ts",
-        "export function violation(a,b,c,d,e,f) { return a+b+c+d+e+f; }\n",
+        "export function violation(a,b,c,d,e,f,g,h,i) { return a+b+c+d+e+f+g+h+i; }\n",
     );
 
     let post_json = run(&fixture, "post-edit", &[], true);

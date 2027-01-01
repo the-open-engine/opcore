@@ -51,7 +51,7 @@ fn canonical_lifecycle_callbacks_and_assessment() {
     let (child, mut stdin, mut stdout) = start_provider(true);
     let baseline = json!({ "rev": "git:tree:test" });
     initialize_provider(&mut stdin, &mut stdout, &baseline);
-    let source = b"def overloaded(a, b, c, d, e, f):\n    return a\n";
+    let source = b"def overloaded(a, b, c, d, e, f, g, h, i):\n    return a\n";
     let (evaluation, after) = evaluate_source(&mut stdin, &mut stdout, &baseline, source);
     assert_assessment(&evaluation, &baseline, &after);
     assert_eq!(

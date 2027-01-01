@@ -44,10 +44,16 @@ fn python_partial_region(name: &str, prefix: &str, suffix: &str) -> String {
 
 #[test]
 fn python_partial_region_is_detected_without_a_callable_cascade() {
-    let fixture = RepositoryFixture::new(&[(
-        "src/alpha.py",
-        &python_partial_region("alpha", "alpha_only = 1", "del alpha_only"),
-    )]);
+    let fixture = RepositoryFixture::new(&[
+        (
+            "src/alpha.py",
+            &python_partial_region("alpha", "alpha_only = 1", "del alpha_only"),
+        ),
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"rules":{"sense.duplication.token_region":{"severity":"error"}}}"#,
+        ),
+    ]);
     fixture.write(
         "src/beta.py",
         &python_partial_region("beta", "beta_only = values[0] * 2", "print(beta_only)"),
@@ -64,10 +70,16 @@ fn python_callable_copy_is_exact_introduced_only_and_advisory() {
     let cache = temp.path().join("cache");
     initialize(
         &repo,
-        &[(
-            "src/ledger/alpha.py",
-            &python_callable("alpha", "calculate_alpha", false),
-        )],
+        &[
+            (
+                "src/ledger/alpha.py",
+                &python_callable("alpha", "calculate_alpha", false),
+            ),
+            (
+                ".opcore.json",
+                r#"{"schemaVersion":1,"rules":{"sense.duplication.callable_body":{"severity":"error"}}}"#,
+            ),
+        ],
     );
 
     fs::write(
