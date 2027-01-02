@@ -548,6 +548,30 @@ test('bundle installer forwards agent integration without hook enrollment', (t) 
     ['--no-hooks', '--bin-dir', binDir]);
 });
 
+test('bundle installer receives the Claude Code version that the user has', (t) => {
+  const root = temporary(t);
+  const bundleRoot = path.join(root, 'bundle');
+  const tools = path.join(root, 'tools');
+  const output = path.join(root, 'version');
+  fs.mkdirSync(bundleRoot);
+  fs.mkdirSync(tools);
+  fs.writeFileSync(path.join(bundleRoot, 'install.sh'),
+    `#!/usr/bin/env bash\nprintf '%s' "\${OPCORE_CLAUDE_VERSION-unset}" > ${JSON.stringify(output)}\n`,
+    { mode: 0o755 });
+  const received = (agent, script) => {
+    fs.writeFileSync(path.join(tools, 'claude'), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+    runBundleInstaller({
+      bundleRoot, agent, agentRoot: path.join(root, `.${agent}`), home: root,
+      skillRoot: path.join(root, 'skills'), binDir: path.join(root, 'bin'),
+      environment: { PATH: tools, OPCORE_CLAUDE_VERSION: '9.9.9' },
+    });
+    return fs.readFileSync(output, 'utf8');
+  };
+  assert.equal(received('claude', "echo '2.1.358 (Claude Code)'"), '2.1.358');
+  assert.equal(received('claude', "echo '2.1.358 (Claude Code)'; exit 1"), '');
+  assert.equal(received('codex', "echo '2.1.358 (Claude Code)'"), '');
+});
+
 test('explicit uninstall verifies receipts before trusted cleanup and gives the npm command', async (t) => {
   const { root, packageRoot, home, agentRoot } = codexPackage(t);
   const state = await installCodexFixture(root, packageRoot, home, agentRoot);

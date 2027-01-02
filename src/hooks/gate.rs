@@ -114,9 +114,15 @@ fn args(repository: &GitRepository, workflow: Workflow) -> RunArgs {
 
 async fn post_edit() -> Result<bool> {
     let payload = payload()?;
-    if let Err(error) = record(&payload) {
+    let failed =
+        payload.get("hook_event_name").and_then(Value::as_str) == Some(super::FAILED_CALL_EVENT);
+    if let Err(error) = record(&payload, failed) {
         // The edit itself is fine, so a log failure must not read as a problem with it.
         eprintln!("Opcore could not record this call for the Stop hook: {error:#}");
+    }
+    if failed {
+        // The agent already has an error to handle. Stop covers what the call changed before it.
+        return Ok(false);
     }
     let Some(repository) = repository(&payload)? else {
         return Ok(false);
@@ -130,10 +136,14 @@ async fn post_edit() -> Result<bool> {
 }
 
 /// Logs what the session changed. This precedes repository discovery because a call can change files
-/// outside its working directory.
-fn record(payload: &Value) -> Result<()> {
+/// outside its working directory. A failed shell call may have changed files before it failed, while
+/// a failed edit changed nothing.
+fn record(payload: &Value, failed: bool) -> Result<()> {
     let tool = tool_name(payload);
     let direct = is_direct_edit(tool);
+    if direct && failed {
+        return Ok(());
+    }
     if !direct && tool != "Bash" && !tool.starts_with("mcp__") {
         return Ok(());
     }
