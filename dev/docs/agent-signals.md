@@ -17,11 +17,14 @@ project execution, topology cache, mutable graph, database, daemon, or watcher.
 
 ## Comparison
 
-Policy compares the same path first. A removed and added path are continuous
-only when one-to-one exact-content matching proves a pure rename. An edited move
-is new because no stronger identity exists. A finding is introduced only when
-the after value exceeds its limit and grew relative to the continuous before
-value. Existing debt that is unchanged or reduced does not block.
+Policy compares the same path first. For removed and added paths with matching
+language and mode, local Git comparisons accept one-to-one Git-detected renames
+(`git diff -M`, request-local only) and fall back to exact-content matching
+with unique-basename disambiguation when multiple moved files share identical
+content. An added copy whose original path remains present is always new. A
+finding is introduced only when the after value exceeds its limit and grew
+relative to the continuous before value. Existing debt that is unchanged or
+reduced does not block.
 An unknown or partial baseline public surface never counts as a confirmed
 zero-width surface for a newly-important documentation transition.
 
