@@ -237,6 +237,10 @@ fn a_failed_command_can_still_have_changed_files_but_a_failed_edit_cannot() {
             .unwrap()
             .contains("src/bad.ts")
     );
+
+    // The failed call also shows that another session's long call did not make the change.
+    checkout.claude_shell("long test run", Duration::from_mins(5));
+    assert_eq!(checkout.stop("long test run"), None);
 }
 
 #[test]
