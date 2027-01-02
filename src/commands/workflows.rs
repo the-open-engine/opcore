@@ -17,8 +17,9 @@ use crate::{
     sense::{
         cli as sense_cli,
         model::{SenseReport, SenseStatus},
+        scope::ChangeScope,
     },
-    source::git::GitRepository,
+    source::git::{GitRepository, is_source_candidate},
 };
 
 mod freshness;
@@ -60,6 +61,7 @@ struct RunRequest<'a> {
     args: &'a RunArgs,
     comparison: Option<CheckComparison>,
     files: Option<&'a [String]>,
+    scope: Option<&'a ChangeScope>,
 }
 
 impl Deref for RunRequest<'_> {
@@ -233,6 +235,7 @@ pub async fn run(args: RunArgs) -> Result<()> {
         args: &args,
         comparison: None,
         files: None,
+        scope: None,
     })
     .await
 }
@@ -247,6 +250,7 @@ pub async fn run_with_comparison(args: RunArgs, comparison: CheckComparison) -> 
         args: &args,
         comparison: Some(comparison),
         files: None,
+        scope: None,
     })
     .await
 }
@@ -280,14 +284,18 @@ async fn run_inner(args: &RunRequest<'_>) -> Result<WorkflowEvaluation> {
     evaluate_request(args, &repository).await
 }
 
+/// Evaluates a workflow. With a scope, Verify and Sense report only what concerns its owned files.
+/// Native checks build whole projects, so they keep their own selection.
 pub(crate) async fn evaluate(
     args: &RunArgs,
     repository: &GitRepository,
+    scope: Option<&ChangeScope>,
 ) -> Result<WorkflowEvaluation> {
     let request = RunRequest {
         args,
         comparison: None,
         files: None,
+        scope,
     };
     evaluate_request(&request, repository).await
 }
@@ -303,6 +311,7 @@ pub(crate) async fn evaluate_hook(
             args,
             comparison: None,
             files: Some(files),
+            scope: None,
         },
         repository,
     )
@@ -370,27 +379,18 @@ async fn evaluate_once(
         check.files = files.to_vec();
         check.changed = false;
     }
-    let verify = if configuration
-        .workflow_checks
-        .contains(&WorkflowCheck::Verify)
-    {
-        Some(
-            cli::assess_with_policy(&check, repository, &configuration)
-                .await
-                .context("Verify could not complete")?,
-        )
-    } else {
-        None
-    };
+    let verify = evaluate_verify(args.scope, &check, repository, &configuration).await?;
     let sense = if configuration
         .workflow_checks
         .contains(&WorkflowCheck::Sense)
     {
-        Some(
-            sense_cli::assess(&sense_args(args), repository, &configuration)
-                .await
-                .context("Sense could not complete")?,
-        )
+        let mut report = sense_cli::assess(&sense_args(args), repository, &configuration)
+            .await
+            .context("Sense could not complete")?;
+        if let Some(scope) = args.scope {
+            scope.retain(&mut report);
+        }
+        Some(report)
     } else {
         None
     };
@@ -419,6 +419,37 @@ async fn evaluate_once(
         comparison: args.comparison(),
         rendered: String::new(),
     })
+}
+
+async fn evaluate_verify(
+    scope: Option<&ChangeScope>,
+    check: &CheckArgs,
+    repository: &GitRepository,
+    configuration: &PolicySnapshot,
+) -> Result<Option<Assessment>> {
+    if !configuration
+        .workflow_checks
+        .contains(&WorkflowCheck::Verify)
+    {
+        return Ok(None);
+    }
+    let mut check = check.clone();
+    if let Some(scope) = scope {
+        check.files = scope
+            .owned
+            .iter()
+            .filter(|path| is_source_candidate(path))
+            .map(ToString::to_string)
+            .collect();
+        // An empty selection would widen to every change.
+        if check.files.is_empty() {
+            return Ok(None);
+        }
+    }
+    cli::assess_with_policy(&check, repository, configuration)
+        .await
+        .context("Verify could not complete")
+        .map(Some)
 }
 
 fn check_args(args: &RunRequest<'_>) -> CheckArgs {

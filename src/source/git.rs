@@ -46,8 +46,8 @@ use objects::{
     reject_unmerged, resolve_tree, tree_entries,
 };
 use paths::{
-    native_index_paths, native_tree_paths, native_worktree_paths, raw_scope_paths,
-    special_index_paths,
+    changed_paths_filtered, native_index_paths, native_tree_paths, native_worktree_paths,
+    raw_scope_paths, special_index_paths,
 };
 use state::{
     captured_worktree_state, current_exact_worktree_state, current_native_worktree_state,
@@ -360,13 +360,9 @@ impl GitRepository {
         self.repository_id
     }
 
-    /// Reports whether tracked or non-ignored untracked paths differ from HEAD.
-    pub fn has_worktree_changes(&self) -> Result<bool, SourceError> {
-        let status = git_at(
-            &self.root,
-            ["status", "--porcelain=v1", "-z", "--untracked-files=normal"],
-        )?;
-        Ok(!status.is_empty())
+    /// Lists the tracked and non-ignored untracked paths that differ from HEAD.
+    pub(crate) fn changed_paths(&self) -> Result<BTreeSet<RepoPath>, SourceError> {
+        changed_paths_filtered(&self.root, &head_tree_or_empty(&self.root)?, &|_| true)
     }
 
     pub fn with_targets(&self, targets: &crate::policy::TargetPolicy) -> Self {

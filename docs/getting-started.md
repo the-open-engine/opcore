@@ -141,7 +141,7 @@ export function total(a: number, b: number, c: number, d: number, e: number, f: 
 
 The session should receive `complexity.max-parameters` with `function parameters: 6; configured maximum is 5`. Ask it to reduce the function to five parameters, then confirm the next check has no finding. If you only see output after manually running `opcore check --repo .`, the CLI works but automatic activation remains unverified.
 
-PostToolUse checks exact paths from supported edits and skips reads by default. Stop checks the worktree changes when the agent attempts handoff and sends it back at most once. To confirm Stop activation, leave an uncommitted finding in the disposable project and ask the agent to finish, then verify that it receives a repair message. Each tier can be disabled independently in `.opcore.json`. Run `opcore run stop --json` before handoff when automatic Stop activation is unverified, and retain pre-commit and CI checks.
+PostToolUse checks exact paths from supported edits and skips reads by default. Stop checks the session's uncommitted changes when the agent attempts handoff and sends it back at most once. To confirm Stop activation, ask the agent to write a finding into the disposable project with a shell command and finish, then verify that it receives a repair message. Each tier can be disabled independently in `.opcore.json`. Run `opcore run stop --json` before handoff when automatic Stop activation is unverified, and retain pre-commit and CI checks.
 
 ## Add pre-commit and CI checks
 
@@ -150,7 +150,7 @@ Use the built-in workflows alongside the repository's tests, linters, and existi
 | Workflow | Selected view and checks |
 | --- | --- |
 | `post-edit` | Verify on worktree changes against HEAD, with optional Sense. The hook scopes Verify to edited paths. |
-| `stop` | Verify, configured native checks, Sense, and documentation checks on worktree changes against HEAD. Uses pre-commit settings followed by stop overrides. |
+| `stop` | Verify, configured native checks, Sense, and documentation checks on worktree changes against HEAD. The hook covers only what its session changed. Uses pre-commit settings followed by stop overrides. |
 | `pre-commit` | Staged Verify and configured native checks; introduced Sense against HEAD. Verify/native default to all findings. |
 | `ci` | Target-commit Verify and configured native checks; introduced Sense against an explicit base commit. Verify/native default to all findings. |
 

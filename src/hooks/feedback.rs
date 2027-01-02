@@ -46,6 +46,16 @@ pub(crate) const STOP: FeedbackContext = FeedbackContext {
     details: "Run `opcore run stop --repo . --json` for details.",
 };
 
+/// Stop limited to the files one session changed.
+pub(crate) const SESSION_STOP: FeedbackContext = FeedbackContext {
+    verdict: "Stop checks this session's uncommitted changes against HEAD and sends the agent back once.",
+    partial: STOP.partial,
+    complete_required: STOP.complete_required,
+    incomplete: STOP.incomplete,
+    evidence: "Run `opcore run stop --repo . --json` for full evidence on all uncommitted changes.",
+    details: STOP.details,
+};
+
 pub(crate) struct GateOutcome {
     pub(crate) blocking: bool,
     pub(crate) messages: Vec<String>,

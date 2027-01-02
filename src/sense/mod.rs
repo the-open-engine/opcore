@@ -14,5 +14,6 @@ pub mod library;
 mod metrics;
 mod resolver;
 mod rules;
+pub(crate) mod scope;
 
 pub use engine::{GoModuleViews, SenseEngine, SenseOptions, SenseRequest};

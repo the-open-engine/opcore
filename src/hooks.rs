@@ -17,6 +17,7 @@ use crate::json::parse_unique_json;
 mod diagnostics;
 mod feedback;
 pub(crate) mod remediation;
+mod session;
 
 pub(crate) use diagnostics::diagnose;
 
