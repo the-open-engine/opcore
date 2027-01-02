@@ -26,6 +26,7 @@ const MAX_RECEIPT_BYTES = 64 * 1024;
 const MAX_UNINSTALLER_BYTES = 2 * 1024 * 1024;
 const MAX_BINARY_BYTES = 128 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 30_000;
+const CLAUDE_VERSION_TIMEOUT_MS = 5_000;
 const INSTALLER_PATH = '/usr/bin:/bin:/usr/sbin:/sbin';
 const OWNER_ABSENT = Buffer.from('opcore.owner.absent.v1\n');
 const MINIMUM_GLIBC = '2.39';
@@ -781,6 +782,20 @@ function installerAgentArgs(agent, contexts, enrollHooks) {
   return [...(contexts ? [] : ['--agent', agent]), ...(enrollHooks ? [] : ['--no-hooks'])];
 }
 
+// The installer cannot see the user's PATH, so it gets the version instead. An empty one means unknown.
+function claudeVersion(agents, environment) {
+  if (!agents.includes('claude')) return '';
+  const result = spawnSync('claude', ['--version'], {
+    env: environment,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024,
+    stdio: ['ignore', 'pipe', 'ignore'],
+    timeout: CLAUDE_VERSION_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+  });
+  return result.status === 0 ? result.stdout.trim().split(/\s/u)[0] : '';
+}
+
 function runBundleInstaller({
   bundleRoot,
   agent,
@@ -801,7 +816,9 @@ function runBundleInstaller({
       env: installerEnvironment(
         environment,
         { ...(contexts ? {} : boundAgentEnvironment({ agent, agentRoot, home, skillRoot })),
-          OPCORE_NPM_WRAPPER: '1' }
+          OPCORE_NPM_WRAPPER: '1',
+          OPCORE_CLAUDE_VERSION: claudeVersion(
+            contexts ? contexts.map((context) => context.agent) : [agent], environment) }
       ),
       stdio: 'inherit',
     }
