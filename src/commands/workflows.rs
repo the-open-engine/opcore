@@ -113,6 +113,7 @@ pub(crate) enum WorkflowOutcome {
 pub(crate) struct WorkflowEvaluation {
     pub(crate) outcome: WorkflowOutcome,
     pub(crate) configuration: PolicySnapshot,
+    comparison: CheckComparison,
     rendered: String,
 }
 
@@ -126,9 +127,9 @@ impl WorkflowEvaluation {
         }
         if let Some(sense) = &evaluated.sense {
             let coverage = &self.configuration.policy.coverage;
-            let sense_result = sense_cli::enforce_report(
+            let sense_result = sense_cli::enforce_workflow_report(
                 sense,
-                false,
+                self.comparison,
                 coverage.allow_partial,
                 coverage.allow_node_builtins,
             );
@@ -159,9 +160,9 @@ impl WorkflowEvaluation {
             return false;
         };
         let coverage = &self.configuration.policy.coverage;
-        sense_cli::enforce_report(
+        sense_cli::enforce_workflow_report(
             sense,
-            false,
+            self.comparison,
             coverage.allow_partial,
             coverage.allow_node_builtins,
         )
@@ -352,6 +353,7 @@ fn evaluate_disabled(
     let mut result = WorkflowEvaluation {
         outcome: WorkflowOutcome::Disabled,
         configuration,
+        comparison: args.comparison(),
         rendered: String::new(),
     };
     result.rendered = result.render(args)?;
@@ -414,6 +416,7 @@ async fn evaluate_once(
             native,
         })),
         configuration,
+        comparison: args.comparison(),
         rendered: String::new(),
     })
 }

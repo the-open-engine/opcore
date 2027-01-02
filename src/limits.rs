@@ -60,7 +60,7 @@ impl Default for RuleLimits {
             max_function_lines: 200,
             max_parameters: 8,
             max_nesting: 6,
-            max_cyclomatic_complexity: 20,
+            max_cyclomatic_complexity: 40,
         }
     }
 }

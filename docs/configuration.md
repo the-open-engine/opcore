@@ -192,7 +192,12 @@ default to `error`, subject to their existing thresholds, explicit documentation
 bindings, and opt-in switches (`sense.runtime_cycle` and
 `sense.duplication.identical_file` block out of the box). Fast Verify defaults to
 `maxFileLines: 1500`, `maxLineBytes: 1024`, `maxFunctionLines: 200`,
-`maxParameters: 8`, `maxNesting: 6`, and `maxCyclomaticComplexity: 20`. Native
+`maxParameters: 8`, `maxNesting: 6`, and `maxCyclomaticComplexity: 40`. Native
+provider diagnostics retain their existing enforcement settings. Workflow runs
+keep `sense.status` honest while skipping partial-coverage blocks when only
+disabled interface rules lack full coverage, and `--comparison introduced`
+workflow runs block on partial coverage only when the change introduces a new
+coverage gap.
 provider diagnostics retain their existing enforcement settings.
 
 ```json
