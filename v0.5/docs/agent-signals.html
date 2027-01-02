@@ -31,11 +31,14 @@ targets, reverse impact, thresholds, comparisons, findings, documentation
 bindings, and dirty views remain request-local. There is no second parser,
 project execution, topology cache, mutable graph, database, daemon, or watcher.</p>
 <h2 id="comparison"><a class="doc-anchor" href="#comparison">§</a>Comparison</h2>
-<p>Policy compares the same path first. A removed and added path are continuous
-only when one-to-one exact-content matching proves a pure rename. An edited move
-is new because no stronger identity exists. A finding is introduced only when
-the after value exceeds its limit and grew relative to the continuous before
-value. Existing debt that is unchanged or reduced does not block.
+<p>Policy compares the same path first. For removed and added paths with matching
+language and mode, local Git comparisons accept one-to-one Git-detected renames
+(<code>git diff -M</code>, request-local only) and fall back to exact-content matching
+with unique-basename disambiguation when multiple moved files share identical
+content. An added copy whose original path remains present is always new. A
+finding is introduced only when the after value exceeds its limit and grew
+relative to the continuous before value. Existing debt that is unchanged or
+reduced does not block.
 An unknown or partial baseline public surface never counts as a confirmed
 zero-width surface for a newly-important documentation transition.</p>
 <h2 id="exact-duplication"><a class="doc-anchor" href="#exact-duplication">§</a>Exact Duplication</h2>
@@ -136,7 +139,7 @@ cache publication, deterministic output, output bounds, and dense/10k-file
 stress. Verify and Sense record latency, RSS, and scaling measurements for
 regression investigation; none of those measurements is a release threshold.
 No-trigger documentation policy must perform no referenced-document reads.</p>
-<p class="page-updated">Last updated <time datetime="2027-01-01">1 January 2027</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="sense.html"><span>Previous</span>Project Sense</a><a href="../cli.html"><span>Next</span>CLI</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+<p class="page-updated">Last updated <time datetime="2027-01-02">2 January 2027</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="sense.html"><span>Previous</span>Project Sense</a><a href="../cli.html"><span>Next</span>CLI</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#decision" title="Decision">Decision</a><ul></ul></li>
 <li><a href="#comparison" title="Comparison">Comparison</a><ul></ul></li>
 <li><a href="#exact-duplication" title="Exact Duplication">Exact Duplication</a><ul></ul></li>
