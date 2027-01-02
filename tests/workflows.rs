@@ -584,3 +584,100 @@ fn target_verify_overrides_apply_longest_matching_prefix_to_check_and_workflows(
     assert_eq!(diags.len(), 1, "{provider_json:#}");
     assert_eq!(diags[0]["location"]["path"], "tests/strict/case.ts");
 }
+
+#[test]
+fn unconfigured_python_repo_passes_pre_commit_while_keeping_sense_status_honest() {
+    let temp = tempfile::tempdir().unwrap();
+    let repo = temp.path().join("repo");
+    let cache = temp.path().join("cache");
+    fs::create_dir_all(&repo).unwrap();
+    git(&repo, &["init", "-q", "--template="]);
+    fs::write(repo.join("alpha.py"), "value = 1\n").unwrap();
+    git(&repo, &["add", "alpha.py"]);
+
+    for extra in [&[][..], &["--comparison", "introduced"][..]] {
+        let mut args = vec!["pre-commit", "--json"];
+        args.extend_from_slice(extra);
+        let output = opcore(&repo, &cache, "run", &args);
+        assert!(
+            output.status.success(),
+            "stderr: {}\nstdout: {}",
+            String::from_utf8_lossy(&output.stderr),
+            String::from_utf8_lossy(&output.stdout)
+        );
+        let body = report(&output);
+        assert_eq!(body["status"], "accepted", "{body:#}");
+        assert_eq!(body["sense"]["status"], "partial", "{body:#}");
+        assert_eq!(
+            body["sense"]["after"]["interfaceCoverage"]["unsupportedPublicSurfaces"], 1,
+            "{body:#}"
+        );
+    }
+
+    // Enabling an interface rule that requires public surfaces restores the partial block.
+    fs::write(
+        repo.join(".opcore.json"),
+        serde_json::to_string(&json!({
+            "schemaVersion": 1,
+            "rules": {
+                "sense.interface.module_exports": { "severity": "error" }
+            }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    git(&repo, &["add", ".opcore.json"]);
+    let enabled = opcore(
+        &repo,
+        &cache,
+        "run",
+        &["pre-commit", "--comparison", "introduced", "--json"],
+    );
+    assert!(!enabled.status.success());
+    let enabled_body = report(&enabled);
+    assert_eq!(enabled_body["status"], "requires_attention");
+    assert_eq!(enabled_body["sense"]["status"], "partial");
+}
+
+#[test]
+fn pre_commit_introduced_allows_unchanged_partial_coverage_and_blocks_new_gaps() {
+    let fixture = RepositoryFixture::new(&[
+        ("legacy.cpp", "int main() { return 0; }\n"),
+        ("alpha.py", "value = 1\n"),
+    ]);
+    fixture.write("alpha.py", "value = 2\n");
+    git(fixture.repo(), &["add", "alpha.py"]);
+
+    let unchanged = run(
+        &fixture,
+        "pre-commit",
+        &["--comparison", "introduced"],
+        true,
+    );
+    assert_eq!(unchanged["status"], "accepted");
+    assert_eq!(unchanged["sense"]["status"], "partial");
+    assert_eq!(
+        unchanged["sense"]["before"]["coverage"]["unsupportedFiles"],
+        1
+    );
+    assert_eq!(
+        unchanged["sense"]["after"]["coverage"]["unsupportedFiles"],
+        1
+    );
+
+    // Adding a new unsupported file introduces a coverage gap and still blocks.
+    fixture.write("extra.cpp", "int helper() { return 1; }\n");
+    git(fixture.repo(), &["add", "extra.cpp"]);
+    let regressed = run(
+        &fixture,
+        "pre-commit",
+        &["--comparison", "introduced"],
+        false,
+    );
+    assert_eq!(regressed["status"], "requires_attention");
+    assert_eq!(regressed["sense"]["status"], "partial");
+    assert_eq!(
+        regressed["sense"]["after"]["coverage"]["unsupportedFiles"],
+        2
+    );
+}

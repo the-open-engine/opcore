@@ -1080,6 +1080,34 @@ fn emit_prepared(output: &str) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn enforce_workflow_report(
+    report: &SenseReport,
+    comparison: crate::protocol::cli::CheckComparison,
+    allow_partial: bool,
+    allow_node_builtins: bool,
+) -> Result<()> {
+    if report.status == SenseStatus::Incomplete {
+        anyhow::bail!("sense did not complete");
+    }
+    if workflow_partial_coverage_blocks(report, comparison, allow_partial, allow_node_builtins) {
+        if partial_only_for_node_builtins(report) {
+            anyhow::bail!(concat!(
+                "sense coverage is partial because Node built-in implementations were not ",
+                "checked; inspect the report and pass --allow-node-builtins to acknowledge only ",
+                "these boundaries"
+            ));
+        }
+        anyhow::bail!(concat!(
+            "sense coverage is partial; inspect the report and pass --allow-partial only ",
+            "if the stated gaps are acceptable"
+        ));
+    }
+    if has_sense_findings(report) {
+        anyhow::bail!("sense requires intervention");
+    }
+    Ok(())
+}
+
 pub(crate) fn enforce_report(
     report: &SenseReport,
     advisory: bool,
@@ -1117,6 +1145,119 @@ fn partial_coverage_blocks(
         && report.changed_files > 0
         && !allow_partial
         && !(allow_node_builtins && partial_only_for_node_builtins(report))
+}
+
+fn workflow_partial_coverage_blocks(
+    report: &SenseReport,
+    comparison: crate::protocol::cli::CheckComparison,
+    allow_partial: bool,
+    allow_node_builtins: bool,
+) -> bool {
+    if report.status != SenseStatus::Partial || report.changed_files == 0 || allow_partial {
+        return false;
+    }
+    match comparison {
+        crate::protocol::cli::CheckComparison::Introduced => {
+            partial_coverage_introduced(report, allow_node_builtins)
+        }
+        crate::protocol::cli::CheckComparison::All => {
+            !(partial_only_for_disabled_interfaces(report, allow_node_builtins)
+                || (allow_node_builtins && partial_only_for_node_builtins(report)))
+        }
+    }
+}
+
+fn has_active_interface_rule(report: &SenseReport) -> bool {
+    const INTERFACE_RULES: [&str; 4] = [
+        "sense.interface.dependency_targets",
+        "sense.interface.edge_selectors",
+        "sense.interface.module_exports",
+        "sense.interface.shape_members",
+    ];
+    INTERFACE_RULES.iter().any(|code| {
+        report.effective_policy.rules.severity(code) != crate::policy::RuleSeverity::Off
+    })
+}
+
+fn partial_only_for_disabled_interfaces(report: &SenseReport, allow_node_builtins: bool) -> bool {
+    if has_active_interface_rule(report)
+        || report.observations.impact_truncated
+        || has_partial_dedup_gap(report)
+        || report.documentation_coverage.unavailable_public_surfaces > 0
+    {
+        return false;
+    }
+    [&report.before, &report.after]
+        .iter()
+        .all(|view| !has_resolution_gap_for_policy(&view.coverage, allow_node_builtins))
+}
+
+fn partial_coverage_introduced(report: &SenseReport, allow_node_builtins: bool) -> bool {
+    report.observations.impact_truncated
+        || !report.introduced_resolution_gaps.is_empty()
+        || report.documentation_coverage.unavailable_public_surfaces > 0
+        || resolution_gap_increased(
+            &report.before.coverage,
+            &report.after.coverage,
+            allow_node_builtins,
+        )
+        || dedup_gap_increased(&report.dedup_coverage)
+        || (has_active_interface_rule(report)
+            && interface_gap_increased(
+                &report.before.interface_coverage,
+                &report.after.interface_coverage,
+            ))
+}
+
+fn has_resolution_gap_for_policy(coverage: &ResolutionCoverage, allow_node_builtins: bool) -> bool {
+    if allow_node_builtins {
+        has_non_builtin_resolution_gap(coverage)
+    } else {
+        has_non_builtin_resolution_gap(coverage) || coverage.node_builtin_references > 0
+    }
+}
+
+fn effective_external_references(
+    coverage: &ResolutionCoverage,
+    allow_node_builtins: bool,
+) -> usize {
+    if allow_node_builtins {
+        coverage
+            .external_references
+            .saturating_sub(coverage.node_builtin_references)
+    } else {
+        coverage.external_references
+    }
+}
+
+fn resolution_gap_increased(
+    before: &ResolutionCoverage,
+    after: &ResolutionCoverage,
+    allow_node_builtins: bool,
+) -> bool {
+    after.unsupported_files > before.unsupported_files
+        || after.parser_failed_files > before.parser_failed_files
+        || after.ambiguous_references > before.ambiguous_references
+        || after.unresolved_references > before.unresolved_references
+        || after.unsupported_dynamic_references > before.unsupported_dynamic_references
+        || effective_external_references(after, allow_node_builtins)
+            > effective_external_references(before, allow_node_builtins)
+}
+
+fn dedup_gap_increased(coverage: &DedupCoverage) -> bool {
+    coverage.after.unsupported_files > coverage.before.unsupported_files
+        || coverage.after.parser_failed_files > coverage.before.parser_failed_files
+}
+
+fn interface_gap_increased(
+    before: &super::model::InterfaceCoverage,
+    after: &super::model::InterfaceCoverage,
+) -> bool {
+    after.partial_files > before.partial_files
+        || after.unsupported_files > before.unsupported_files
+        || after.parser_failed_files > before.parser_failed_files
+        || after.partial_public_surfaces > before.partial_public_surfaces
+        || after.unsupported_public_surfaces > before.unsupported_public_surfaces
 }
 
 fn has_sense_findings(report: &SenseReport) -> bool {

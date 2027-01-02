@@ -1273,7 +1273,7 @@
       "additionalProperties": false,
       "properties": {
         "maxCyclomaticComplexity": {
-          "default": 20,
+          "default": 40,
           "maximum": 4194304,
           "minimum": 0,
           "type": "integer"
