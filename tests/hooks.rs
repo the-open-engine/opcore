@@ -2,7 +2,7 @@
 
 use std::{
     fs,
-    os::unix::fs::symlink,
+    os::unix::fs::{PermissionsExt, symlink},
     path::Path,
     process::{Command, Output, Stdio},
 };
@@ -1100,6 +1100,104 @@ fn v1_owned_entries_upgrade_to_both_events_and_preserve_modified_stop_commands()
     let remaining: Value = serde_json::from_slice(&fs::read(&config).unwrap()).unwrap();
     assert!(remaining["hooks"].get("PostToolUse").is_none());
     assert_eq!(remaining["hooks"]["Stop"], installed["hooks"]["Stop"]);
+}
+
+/// Installs, or with no version removes, the Claude Code hooks. `path` is where `claude` may be found.
+fn configure_claude(directory: &Path, version: Option<&str>, path: Option<&Path>) -> Value {
+    let mut command = Command::new(binary());
+    command
+        .args(["configure-hook", "--agent", "claude", "--config"])
+        .arg(directory.join("settings.json"))
+        .arg("--receipt")
+        .arg(directory.join("receipt.json"))
+        .arg("--binary")
+        .arg(binary())
+        .env_remove("OPCORE_CLAUDE_VERSION");
+    match (version, path) {
+        (Some(version), _) => {
+            command.env("OPCORE_CLAUDE_VERSION", version);
+        }
+        (None, Some(path)) => {
+            command.env("PATH", path);
+        }
+        (None, None) => {
+            command.arg("--remove");
+        }
+    }
+    let output = command.output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(&fs::read(directory.join("settings.json")).unwrap()).unwrap()
+}
+
+#[test]
+fn only_claude_versions_that_know_the_failed_call_event_get_its_hook() {
+    let temp = tempfile::tempdir().unwrap();
+    let directory = temp.path();
+    let schema = || {
+        let receipt = fs::read(directory.join("receipt.json")).unwrap();
+        serde_json::from_slice::<Value>(&receipt).unwrap()["schema"].clone()
+    };
+    let users = json!({"model":"opus", "hooks":{"PostToolUseFailure":[
+        {"matcher":"Bash|mcp__.*", "hooks":[{"type":"command", "command":"user-hook"}]}]}});
+    fs::write(directory.join("settings.json"), users.to_string()).unwrap();
+
+    // One unknown event makes an earlier version ignore every setting of the user.
+    for version in ["2.0.55", ""] {
+        let settings = configure_claude(directory, Some(version), None);
+        assert_eq!(
+            settings["hooks"]["PostToolUseFailure"],
+            users["hooks"]["PostToolUseFailure"]
+        );
+        assert_eq!(hook_count(&settings), 1);
+        assert_eq!(schema(), "opcore.hook-install.v2");
+    }
+    for _ in 0..2 {
+        let settings = configure_claude(directory, Some("2.0.56"), None);
+        let hooks = &settings["hooks"]["PostToolUseFailure"][0]["hooks"];
+        assert_eq!(hooks.as_array().unwrap().len(), 2);
+        assert!(
+            hooks[1]["command"]
+                .as_str()
+                .unwrap()
+                .contains("opcore agent-gate")
+        );
+        assert_eq!(schema(), "opcore.hook-install.v3");
+    }
+    let downgraded = configure_claude(directory, Some("2.0.55"), None);
+    assert_eq!(
+        downgraded["hooks"]["PostToolUseFailure"],
+        users["hooks"]["PostToolUseFailure"]
+    );
+    configure_claude(directory, Some("2.1.0"), None);
+    assert_eq!(configure_claude(directory, None, None), users);
+}
+
+#[test]
+fn the_installed_claude_reports_its_own_version() {
+    let temp = tempfile::tempdir().unwrap();
+    let tools = temp.path().join("bin");
+    fs::create_dir(&tools).unwrap();
+    for (script, known) in [
+        (None, false),
+        (Some("echo '2.1.358 (Claude Code)'"), true),
+        (Some("echo '2.1.358 (Claude Code)'; exit 1"), false),
+    ] {
+        if let Some(script) = script {
+            let claude = tools.join("claude");
+            fs::write(&claude, format!("#!/bin/sh\n{script}\n")).unwrap();
+            fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let settings = configure_claude(temp.path(), None, Some(&tools));
+        assert_eq!(
+            settings["hooks"].get("PostToolUseFailure").is_some(),
+            known,
+            "{script:?}"
+        );
+    }
 }
 
 #[test]

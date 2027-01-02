@@ -16,6 +16,7 @@ use crate::json::parse_unique_json;
 
 mod diagnostics;
 mod feedback;
+mod host_version;
 pub(crate) mod remediation;
 mod session;
 
@@ -24,6 +25,13 @@ pub(crate) use diagnostics::diagnose;
 const MAX_HOOK_INPUT_BYTES: usize = 16 * 1024 * 1024;
 const MAX_AGENT_CONFIG_BYTES: usize = 1024 * 1024;
 const RECEIPT_SCHEMA: &str = "opcore.hook-install.v2";
+/// Names receipts with a failed-call entry, which earlier releases cannot remove.
+const FAILED_CALL_RECEIPT_SCHEMA: &str = "opcore.hook-install.v3";
+/// Two complete installations, because an upgrade owns the old and new entries until it finishes.
+const MAX_OWNED_HOOKS: usize = 6;
+const EDIT_EVENT: &str = "PostToolUse";
+const FAILED_CALL_EVENT: &str = "PostToolUseFailure";
+const STOP_EVENT: &str = "Stop";
 const COMMAND_MARKER: &str = "opcore agent-gate";
 
 /// Agent whose global hook configuration is managed by the installer.
@@ -79,7 +87,7 @@ pub(crate) fn read_payload() -> Result<Option<Value>> {
     Ok(Some(payload))
 }
 
-/// Adds or removes the installer-owned `PostToolUse` and Stop entries.
+/// Adds or removes the installer-owned edit, failed-call and Stop entries.
 ///
 /// # Errors
 ///
@@ -160,7 +168,7 @@ fn journal_entries(prior: &[OwnedHook], installed: &[OwnedHook]) -> Result<Vec<O
         }
     }
     ensure!(
-        entries.len() <= 4,
+        entries.len() <= MAX_OWNED_HOOKS,
         "finish the pending hook installation before changing its binary or entries"
     );
     Ok(entries)
@@ -211,7 +219,7 @@ fn validate_receipt(receipt: &HookReceipt, args: &ConfigureHookArgs) -> Result<(
     ensure!(
         matches!(
             receipt.schema.as_str(),
-            RECEIPT_SCHEMA | "opcore.hook-install.v1"
+            FAILED_CALL_RECEIPT_SCHEMA | RECEIPT_SCHEMA | "opcore.hook-install.v1"
         ),
         "unsupported hook receipt schema"
     );
@@ -247,7 +255,7 @@ struct OwnedHook {
 }
 
 fn post_tool_event() -> String {
-    "PostToolUse".into()
+    EDIT_EVENT.into()
 }
 
 fn installed_hooks(args: &ConfigureHookArgs) -> Result<Vec<OwnedHook>> {
@@ -256,12 +264,20 @@ fn installed_hooks(args: &ConfigureHookArgs) -> Result<Vec<OwnedHook>> {
     // The event adapter admits only known edits with exact paths by default.
     edit.matcher = ".*".into();
     let stop = OwnedHook {
-        event: "Stop".into(),
+        event: STOP_EVENT.into(),
         matcher: String::new(),
         entry: json!({"type":"command", "command":format!("{} agent-stop # opcore agent-stop", shell_quote(args.binary.to_str().context("binary path is not valid UTF-8")?)),
             "timeout":120, "statusMessage":"Running Opcore pre-handoff checks"}),
     };
-    Ok(vec![edit, stop])
+    let mut entries = vec![edit, stop];
+    if matches!(args.agent, Agent::Claude) && host_version::claude_reports_failed_calls() {
+        entries.push(OwnedHook {
+            event: FAILED_CALL_EVENT.into(),
+            matcher: "Bash|mcp__.*".into(),
+            ..hook_with_status(args, "Recording the failed call for Opcore")?
+        });
+    }
+    Ok(entries)
 }
 
 fn legacy_installed_hook(args: &ConfigureHookArgs) -> Result<OwnedHook> {
@@ -301,10 +317,16 @@ fn receipt_entries(receipt: &HookReceipt, args: &ConfigureHookArgs) -> Result<Ve
     } else {
         receipt.owned_entries.clone()
     };
-    ensure!(entries.len() <= 4, "hook receipt owns too many entries");
+    ensure!(
+        entries.len() <= MAX_OWNED_HOOKS,
+        "hook receipt owns too many entries"
+    );
     ensure!(
         entries.iter().all(|owned| owned.entry.is_object()
-            && matches!(owned.event.as_str(), "PostToolUse" | "Stop")),
+            && matches!(
+                owned.event.as_str(),
+                EDIT_EVENT | FAILED_CALL_EVENT | STOP_EVENT
+            )),
         "hook receipt entry must be an object"
     );
     Ok(entries)
@@ -316,8 +338,16 @@ fn write_receipt(
     config_existed: bool,
     owned_entries: Vec<OwnedHook>,
 ) -> Result<()> {
+    let owns_failed_calls = owned_entries
+        .iter()
+        .any(|owned| owned.event == FAILED_CALL_EVENT);
     let receipt = HookReceipt {
-        schema: RECEIPT_SCHEMA.into(),
+        schema: if owns_failed_calls {
+            FAILED_CALL_RECEIPT_SCHEMA
+        } else {
+            RECEIPT_SCHEMA
+        }
+        .into(),
         agent: args.agent,
         config: args.config.clone(),
         config_existed,
@@ -428,7 +458,7 @@ fn add_hook(config: &mut Value, owned: &OwnedHook) -> Result<()> {
     if let Some(index) = group_index {
         let group = groups[index]
             .as_object_mut()
-            .context("matching PostToolUse group must be an object")?;
+            .context("matching hook group must be an object")?;
         array_entry(group, "hooks")?.push(owned.entry.clone());
     } else {
         groups.push(json!({ "matcher": owned.matcher, "hooks": [owned.entry] }));
@@ -443,7 +473,7 @@ fn remove_owned_hooks(config: &mut Value, owned: &[OwnedHook]) {
     let Some(hooks) = root.get_mut("hooks").and_then(Value::as_object_mut) else {
         return;
     };
-    for event in ["PostToolUse", "Stop"] {
+    for event in [EDIT_EVENT, FAILED_CALL_EVENT, STOP_EVENT] {
         let Some(groups) = hooks.get_mut(event).and_then(Value::as_array_mut) else {
             continue;
         };

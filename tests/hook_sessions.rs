@@ -91,6 +91,19 @@ impl Checkout {
         assert!(output.stderr.is_empty());
     }
 
+    /// A call by Claude Code that ended in an error, which has an event of its own.
+    fn claude_failure(&self, session: &str, tool: &str, path: &str) {
+        let output = self.hook(
+            "agent-gate",
+            session,
+            &json!({"hook_event_name":"PostToolUseFailure", "tool_name":tool,
+                "duration_ms":u64::try_from(QUICK.as_millis()).unwrap(), "error":"Exit code 1",
+                "tool_input":{"command":"false", "file_path":self.repo.join(path)}}),
+        );
+        assert!(output.status.success());
+        assert!(output.stderr.is_empty());
+    }
+
     /// A shell call by Codex, which reports only its turn.
     fn codex_shell(&self, session: &str, turn: &str) {
         let output = self.hook(
@@ -209,6 +222,21 @@ fn shell_changes_belong_to_the_session_whose_call_was_running() {
     checkout.codex_shell("later codex", &turn_started(Duration::ZERO));
     assert_eq!(checkout.stop("later claude"), None);
     assert_eq!(checkout.stop("later codex"), None);
+}
+
+#[test]
+fn a_failed_command_can_still_have_changed_files_but_a_failed_edit_cannot() {
+    let checkout = Checkout::new(&[("src/a.ts", "export const a = 1;\n")]);
+    checkout.write("src/bad.ts", BAD);
+    checkout.claude_failure("failed edit", "Edit", "src/bad.ts");
+    assert_eq!(checkout.stop("failed edit"), None);
+    checkout.claude_failure("failed test run", "Bash", "src/bad.ts");
+    assert!(
+        checkout
+            .stop("failed test run")
+            .unwrap()
+            .contains("src/bad.ts")
+    );
 }
 
 #[test]
