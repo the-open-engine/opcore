@@ -46,8 +46,8 @@ use objects::{
     reject_unmerged, resolve_tree, tree_entries,
 };
 use paths::{
-    changed_paths_filtered, native_index_paths, native_tree_paths, native_worktree_paths,
-    raw_scope_paths, special_index_paths,
+    DiffTarget, changed_paths_filtered, detected_renames, native_index_paths, native_tree_paths,
+    native_worktree_paths, raw_scope_paths, special_index_paths,
 };
 use state::{
     captured_worktree_state, current_exact_worktree_state, current_native_worktree_state,
@@ -297,6 +297,7 @@ pub struct GitCapture {
     pub before: Arc<SourceSnapshot>,
     pub after: Arc<SourceSnapshot>,
     pub paths: BTreeSet<RepoPath>,
+    pub renames: BTreeMap<RepoPath, RepoPath>,
     pub valid_as_of: String,
     sentinel: Sentinel,
 }
@@ -465,7 +466,39 @@ impl GitRepository {
         let (before_files, after_files) = self.capture_files(scope, sentinel, &paths)?;
         verify_captured_worktree(sentinel, &after_files)?;
         validate_explicit_paths(scope, &paths, &before_files, &after_files)?;
-        Ok(build_capture(paths, before_files, after_files, sentinel))
+        let renames = self.capture_renames(scope, sentinel)?;
+        Ok(build_capture(
+            paths,
+            renames,
+            before_files,
+            after_files,
+            sentinel,
+        ))
+    }
+
+    fn capture_renames(
+        &self,
+        scope: GitScope,
+        sentinel: &Sentinel,
+    ) -> Result<BTreeMap<RepoPath, RepoPath>, SourceError> {
+        let target = match scope {
+            GitScope::Staged => DiffTarget::Index,
+            GitScope::Changed => DiffTarget::Worktree,
+            GitScope::Tree if sentinel.compare_tree => {
+                let Some(target) = sentinel.target_tree.as_deref() else {
+                    return Ok(BTreeMap::new());
+                };
+                DiffTarget::Tree(target)
+            }
+            GitScope::Committed
+            | GitScope::Tree
+            | GitScope::All
+            | GitScope::StagedAll
+            | GitScope::Explicit => return Ok(BTreeMap::new()),
+        };
+        detected_renames(&self.root, &sentinel.base_tree, target, &|path| {
+            self.targets.includes(path) && is_source_candidate(path)
+        })
     }
 
     fn capture_paths(
@@ -803,6 +836,7 @@ fn validate_explicit_paths(
 
 fn build_capture(
     paths: BTreeSet<RepoPath>,
+    renames: BTreeMap<RepoPath, RepoPath>,
     before_files: Vec<SourceFile>,
     after_files: Vec<SourceFile>,
     sentinel: &Sentinel,
@@ -814,6 +848,7 @@ fn build_capture(
         before,
         after,
         paths,
+        renames,
         valid_as_of,
         sentinel: sentinel.clone(),
     }

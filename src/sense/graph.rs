@@ -9,21 +9,107 @@ use crate::{
 
 use super::model::{DependencyEdge, InterfaceEdge, InterfaceEdgeKey, IntroducedCycle, Projection};
 
+#[cfg(test)]
 pub(crate) fn exact_path_continuity(
     before: &SourceSnapshot,
     after: &SourceSnapshot,
 ) -> BTreeMap<RepoPath, RepoPath> {
+    path_continuity(before, after, &BTreeMap::new())
+}
+
+pub(crate) fn path_continuity(
+    before: &SourceSnapshot,
+    after: &SourceSnapshot,
+    hints: &BTreeMap<RepoPath, RepoPath>,
+) -> BTreeMap<RepoPath, RepoPath> {
     let (removed_paths, added_paths) = unmatched_paths(before, after);
-    let removed = content_paths(before, removed_paths);
-    let added = content_paths(after, added_paths);
-    removed
-        .into_iter()
-        .filter_map(|(content, before_paths)| {
-            let after_paths = added.get(&content)?;
-            (before_paths.len() == 1 && after_paths.len() == 1)
-                .then(|| (before_paths[0].clone(), after_paths[0].clone()))
-        })
-        .collect()
+    let removed_set = removed_paths.iter().copied().collect::<BTreeSet<_>>();
+    let added_set = added_paths.iter().copied().collect::<BTreeSet<_>>();
+    let mut continuity = BTreeMap::new();
+    let mut paired_before = BTreeSet::new();
+    let mut paired_after = BTreeSet::new();
+    for (before_path, after_path) in hints {
+        if !removed_set.contains(before_path)
+            || !added_set.contains(after_path)
+            || paired_before.contains(before_path)
+            || paired_after.contains(after_path)
+        {
+            continue;
+        }
+        let (Some(before_file), Some(after_file)) =
+            (before.read(before_path), after.read(after_path))
+        else {
+            continue;
+        };
+        if before_file.language != after_file.language
+            || before_file.language_mode != after_file.language_mode
+        {
+            continue;
+        }
+        paired_before.insert(before_path.clone());
+        paired_after.insert(after_path.clone());
+        continuity.insert(before_path.clone(), after_path.clone());
+    }
+    let removed = content_paths(
+        before,
+        removed_paths
+            .into_iter()
+            .filter(|path| !paired_before.contains(*path)),
+    );
+    let added = content_paths(
+        after,
+        added_paths
+            .into_iter()
+            .filter(|path| !paired_after.contains(*path)),
+    );
+    for (content, before_paths) in removed {
+        let Some(after_paths) = added.get(&content) else {
+            continue;
+        };
+        if before_paths.len() == 1 && after_paths.len() == 1 {
+            continuity.insert(before_paths[0].clone(), after_paths[0].clone());
+            continue;
+        }
+        pair_unique_basenames(&before_paths, after_paths, &mut continuity);
+    }
+    continuity
+}
+
+fn path_basename(path: &RepoPath) -> Option<&str> {
+    path.as_utf8()?.rsplit('/').next()
+}
+
+fn pair_unique_basenames(
+    before_paths: &[RepoPath],
+    after_paths: &[RepoPath],
+    continuity: &mut BTreeMap<RepoPath, RepoPath>,
+) {
+    let mut before_by_name = BTreeMap::<String, Vec<RepoPath>>::new();
+    let mut after_by_name = BTreeMap::<String, Vec<RepoPath>>::new();
+    for path in before_paths {
+        if let Some(name) = path_basename(path) {
+            before_by_name
+                .entry(name.to_owned())
+                .or_default()
+                .push(path.clone());
+        }
+    }
+    for path in after_paths {
+        if let Some(name) = path_basename(path) {
+            after_by_name
+                .entry(name.to_owned())
+                .or_default()
+                .push(path.clone());
+        }
+    }
+    for (name, before_group) in before_by_name {
+        let Some(after_group) = after_by_name.get(&name) else {
+            continue;
+        };
+        if before_group.len() == 1 && after_group.len() == 1 {
+            continuity.insert(before_group[0].clone(), after_group[0].clone());
+        }
+    }
 }
 
 fn unmatched_paths<'a>(

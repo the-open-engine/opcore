@@ -854,7 +854,10 @@ fn resolve_node(importer: &RepoPath, specifier: &str, index: &ResolutionIndex) -
     if strip_language_suffix(&base, Language::TypeScript).is_some()
         || strip_language_suffix(&base, Language::JavaScript).is_some()
     {
-        exact_resolution(&base, index, Language::JavaScript.family())
+        match exact_resolution(&base, index, Language::JavaScript.family()) {
+            Resolution::Unresolved => node::typescript_source_resolution(&base, index),
+            resolution => resolution,
+        }
     } else {
         alias_resolution(index.node_aliases.get(&base))
     }

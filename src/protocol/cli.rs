@@ -336,6 +336,7 @@ async fn evaluate_capture(
                     Comparison::Introduced
                 },
                 paths: capture.paths.clone(),
+                path_continuity: capture.renames.clone(),
                 limits: policy.policy.verify,
                 path_overrides: policy.policy.targets.overrides.clone(),
                 valid_as_of: policy.bind_valid_as_of(&capture.valid_as_of),

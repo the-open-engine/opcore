@@ -681,3 +681,164 @@ fn pre_commit_introduced_allows_unchanged_partial_coverage_and_blocks_new_gaps()
         2
     );
 }
+
+#[test]
+fn introduced_pre_commit_and_ci_preserve_continuity_across_exact_and_edited_renames() {
+    let debt = "\
+__all__ = ['legacy']
+
+def legacy(a, b, c, d, e, f, g, h, i):
+    total = a + b + c + d + e + f + g + h + i
+    return total
+";
+    let fixture = RepositoryFixture::new(&[("legacy.py", debt)]);
+    let base = head(&fixture);
+
+    // Exact move with pre-existing parameter debt stays clean.
+    fs::create_dir_all(fixture.repo().join("tests")).unwrap();
+    git(fixture.repo(), &["mv", "legacy.py", "tests/legacy.py"]);
+    let exact = run(
+        &fixture,
+        "pre-commit",
+        &["--comparison", "introduced"],
+        true,
+    );
+    assert_eq!(exact["status"], "accepted", "{exact:#}");
+    assert_eq!(exact["verify"]["status"], "clean", "{exact:#}");
+
+    // Lightly edited move (comment + import adjustment) keeps baseline debt grandfathered,
+    // while unstaged worktree mutations on the moved file do not affect staged evaluation.
+    let edited = format!("# moved into tests/\n{debt}");
+    fixture.write("tests/legacy.py", &edited);
+    git(fixture.repo(), &["add", "tests/legacy.py"]);
+    fixture.write(
+        "tests/legacy.py",
+        &format!("{edited}\ndef unstaged_bad(a, b, c, d, e, f, g, h, i):\n    return a\n"),
+    );
+    let edited_staged = run(
+        &fixture,
+        "pre-commit",
+        &["--comparison", "introduced"],
+        true,
+    );
+    assert_eq!(edited_staged["status"], "accepted", "{edited_staged:#}");
+    assert_eq!(
+        edited_staged["verify"]["status"], "clean",
+        "{edited_staged:#}"
+    );
+
+    // Immutable CI --comparison introduced across the committed edited move also stays clean.
+    git(
+        fixture.repo(),
+        &["commit", "-qm", "move legacy into tests with comment"],
+    );
+    let moved_head = head(&fixture);
+    let ci = run(
+        &fixture,
+        "ci",
+        &[
+            "--tree",
+            &moved_head,
+            "--base",
+            &base,
+            "--comparison",
+            "introduced",
+        ],
+        true,
+    );
+    assert_eq!(ci["status"], "accepted", "{ci:#}");
+    assert_eq!(ci["verify"]["status"], "clean", "{ci:#}");
+
+    // Genuinely added violation during an edited move still blocks.
+    fixture.write(
+        "tests/legacy.py",
+        &format!("{edited}\ndef brand_new_bad(a, b, c, d, e, f, g, h, i):\n    return a\n"),
+    );
+    git(
+        fixture.repo(),
+        &["mv", "tests/legacy.py", "tests/legacy_v2.py"],
+    );
+    git(fixture.repo(), &["add", "tests/legacy_v2.py"]);
+    let added_violation = run(
+        &fixture,
+        "pre-commit",
+        &["--comparison", "introduced"],
+        false,
+    );
+    assert_eq!(
+        added_violation["verify"]["status"], "findings",
+        "{added_violation:#}"
+    );
+    assert_eq!(
+        added_violation["verify"]["diagnostics"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+
+    // Added-copy control: keeping the original file and copying debt to a new path still blocks.
+    git(fixture.repo(), &["reset", "--hard", &moved_head]);
+    fixture.write("tests/legacy_copy.py", &edited);
+    git(fixture.repo(), &["add", "tests/legacy_copy.py"]);
+    let copy_control = run(
+        &fixture,
+        "pre-commit",
+        &["--comparison", "introduced"],
+        false,
+    );
+    assert_eq!(
+        copy_control["verify"]["status"], "findings",
+        "{copy_control:#}"
+    );
+}
+
+#[test]
+fn directory_move_with_identical_content_files_preserves_existing_cycle_and_blocks_new_ones() {
+    // a.ts and d.ts share identical content while a.ts <-> b.ts is a pre-existing cycle.
+    let fixture = RepositoryFixture::new(&[
+        ("a.ts", "import './b';\nexport const shared = 1;\n"),
+        ("b.ts", "import './a';\nexport const beta = 2;\n"),
+        ("d.ts", "import './b';\nexport const shared = 1;\n"),
+    ]);
+
+    fs::create_dir_all(fixture.repo().join("sub")).unwrap();
+    for file in ["a.ts", "b.ts", "d.ts"] {
+        git(fixture.repo(), &["mv", file, &format!("sub/{file}")]);
+    }
+    let moved = run(
+        &fixture,
+        "pre-commit",
+        &["--comparison", "introduced"],
+        true,
+    );
+    assert_eq!(moved["status"], "accepted", "{moved:#}");
+    assert!(
+        moved["sense"]["introducedCycles"]
+            .as_array()
+            .unwrap()
+            .is_empty(),
+        "{moved:#}"
+    );
+
+    // Adding a genuinely new cycle edge (b.ts -> d.ts) after the move still blocks.
+    fixture.write(
+        "sub/b.ts",
+        "import './a';\nimport './d';\nexport const beta = 2;\n",
+    );
+    git(fixture.repo(), &["add", "sub/b.ts"]);
+    let new_cycle = run(
+        &fixture,
+        "pre-commit",
+        &["--comparison", "introduced"],
+        false,
+    );
+    assert_eq!(new_cycle["status"], "requires_attention", "{new_cycle:#}");
+    assert!(
+        !new_cycle["sense"]["introducedCycles"]
+            .as_array()
+            .unwrap()
+            .is_empty(),
+        "{new_cycle:#}"
+    );
+}

@@ -26,7 +26,7 @@ use super::{
     dedup::{self, DedupInputs, FactKeyLookup},
     directory_cycles,
     drag::{self, DragInputs},
-    graph::{canonicalize, exact_path_continuity, introduced_cycles},
+    graph::{canonicalize, introduced_cycles, path_continuity},
     metrics,
     model::{
         DedupCoverage, DocumentationCoverage, EdgeKind, EffectiveSensePolicy, GraphViewSummary,
@@ -100,6 +100,7 @@ pub struct SenseRequest {
     pub before: Arc<SourceSnapshot>,
     pub after: Arc<SourceSnapshot>,
     pub changed_paths: BTreeSet<RepoPath>,
+    pub path_continuity: BTreeMap<RepoPath, RepoPath>,
     pub before_unsupported_files: usize,
     pub after_unsupported_files: usize,
     pub unsupported_changed_files: usize,
@@ -377,7 +378,7 @@ fn evaluate_graph(
     let continuity = if views_match {
         BTreeMap::new()
     } else {
-        exact_path_continuity(&request.before, &request.after)
+        path_continuity(&request.before, &request.after, &request.path_continuity)
     };
     let cycles_started = Instant::now();
     let canonical_before =
@@ -935,6 +936,7 @@ mod tests {
                 .into_iter()
                 .map(|path| RepoPath::from_protocol(path).unwrap())
                 .collect(),
+            path_continuity: BTreeMap::new(),
             before_unsupported_files: 0,
             after_unsupported_files: 0,
             unsupported_changed_files: 0,

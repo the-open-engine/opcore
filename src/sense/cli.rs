@@ -554,6 +554,7 @@ async fn evaluate_capture(
                 before: Arc::clone(&capture.before),
                 after: Arc::clone(&capture.after),
                 changed_paths: capture.changed_paths.clone(),
+                path_continuity: capture.renames.clone(),
                 before_unsupported_files: capture.before_unsupported_files,
                 after_unsupported_files: capture.after_unsupported_files,
                 unsupported_changed_files: capture.unsupported_changed_files,
