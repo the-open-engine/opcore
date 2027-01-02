@@ -347,7 +347,7 @@ struct RepairPublication<'a> {
     shard: &'a Path,
     destination: &'a Path,
     payload: &'a [u8],
-    lock: File,
+    lock: ShardLock,
 }
 
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -491,14 +491,14 @@ fn enforce_shard_quota(shard: &Path) -> QuotaCheck {
     let Ok(Some(mut lock)) = try_lock_shard(shard) else {
         return QuotaCheck::Contended;
     };
-    if quota_recently_checked(&lock) {
+    if quota_recently_checked(&lock.0) {
         return QuotaCheck::Recent;
     }
     let per_shard = MAX_CACHE_BYTES / 16;
     let (entries, total) = scan_shard(shard);
     trim_shard(entries, total, per_shard);
-    let _ = lock.set_len(0);
-    let _ = lock.write_all(b"checked");
+    let _ = lock.0.set_len(0);
+    let _ = lock.0.write_all(b"checked");
     QuotaCheck::Checked
 }
 
@@ -578,7 +578,17 @@ fn trim_shard(mut entries: Vec<CacheEntry>, mut total: u64, limit: u64) {
     }
 }
 
-fn try_lock_shard(shard: &Path) -> std::io::Result<Option<File>> {
+/// Holds one shard. Closing the file is not enough to release it, because a process that another
+/// thread is starting keeps an inherited descriptor, and with it the lock, until it executes.
+struct ShardLock(File);
+
+impl Drop for ShardLock {
+    fn drop(&mut self) {
+        let _ = fs2::FileExt::unlock(&self.0);
+    }
+}
+
+fn try_lock_shard(shard: &Path) -> std::io::Result<Option<ShardLock>> {
     let path = shard.join(".quota.lock");
     let mut options = OpenOptions::new();
     options.read(true).write(true).create(true);
@@ -591,7 +601,7 @@ fn try_lock_shard(shard: &Path) -> std::io::Result<Option<File>> {
     }
     let file = options.open(path)?;
     match fs2::FileExt::try_lock_exclusive(&file) {
-        Ok(()) => Ok(Some(file)),
+        Ok(()) => Ok(Some(ShardLock(file))),
         Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(None),
         Err(error) => Err(error),
     }
@@ -739,6 +749,17 @@ mod tests {
         }
         assert_eq!(cache.get(key(b"shared")).unwrap(), Some(facts));
         assert_eq!(cache.metadata().writes, 1);
+    }
+
+    #[test]
+    fn a_process_being_started_does_not_keep_a_released_shard_locked() {
+        let shard = tempfile::tempdir().unwrap();
+        let lock = try_lock_shard(shard.path()).unwrap().unwrap();
+        let inherited = lock.0.try_clone().unwrap();
+        assert!(try_lock_shard(shard.path()).unwrap().is_none());
+        drop(lock);
+        assert!(try_lock_shard(shard.path()).unwrap().is_some());
+        drop(inherited);
     }
 
     #[test]
