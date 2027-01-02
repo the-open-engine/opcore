@@ -103,6 +103,16 @@ enum SenseInput<'a> {
     Hypothetical,
 }
 
+impl SenseInput<'_> {
+    fn view(self) -> ConfigView {
+        match self {
+            Self::Staged => ConfigView::Index,
+            Self::Tree { target, .. } => ConfigView::Tree(target.to_owned()),
+            Self::Worktree | Self::Hypothetical => ConfigView::Worktree,
+        }
+    }
+}
+
 impl SenseArgs {
     /// Edges are a JSON-only addition; human output ignores `--edges`.
     fn exports_edges(&self) -> bool {
@@ -385,12 +395,7 @@ fn load_policy(
     repository: &GitRepository,
     command_started: Instant,
 ) -> Result<PolicySnapshot> {
-    let view = match args.input() {
-        SenseInput::Staged => ConfigView::Index,
-        SenseInput::Tree { target, .. } => ConfigView::Tree(target.to_owned()),
-        SenseInput::Worktree | SenseInput::Hypothetical => ConfigView::Worktree,
-    };
-    match PolicySnapshot::capture(repository, view, args.workflow) {
+    match PolicySnapshot::capture(repository, args.input().view(), args.workflow) {
         Ok(policy) => Ok(policy),
         Err(error) => {
             let reason = format!("load repository policy: {error:#}");
@@ -614,6 +619,7 @@ fn apply_documentation(
         important_fan_in: report.effective_policy.important_fan_in,
         important_exports: report.effective_policy.max_module_exports,
         max_document_lines: report.effective_policy.max_document_lines,
+        max_root_instruction_lines: report.effective_policy.max_root_instruction_lines,
         max_bindings_per_document: report.effective_policy.max_bindings_per_document,
     };
     if !documentation_needs_evaluation(&report.observations.important_nodes, policy) {
@@ -718,11 +724,25 @@ fn evaluate_documentation_files(
     hypothesis: Option<&Hypothesis>,
     mut evaluation: DocumentationEvaluation,
 ) -> DocumentationCaptures {
-    let document_paths = referenced_documents(
+    let instructions =
+        match changed_instruction_files(repository, input, hypothesis, evaluation.policy) {
+            Ok(paths) => paths,
+            Err(error) => {
+                mark_incomplete(
+                    report,
+                    "documentation_files_capture_failed",
+                    format!("could not list changed agent instruction files: {error}"),
+                );
+                bind_documentation_freshness(report, &evaluation.captures);
+                return evaluation.captures;
+            }
+        };
+    let mut document_paths = referenced_documents(
         &report.observations.important_nodes,
         evaluation.after_registry.as_ref(),
         evaluation.policy,
     );
+    document_paths.extend(instructions.iter().cloned());
     report.documentation_coverage.documents_requested = document_paths.len();
     if document_paths.len() > MAX_AUXILIARY_PATHS {
         mark_incomplete(
@@ -772,6 +792,7 @@ fn evaluate_documentation_files(
         before_registry: evaluation.before_registry.as_ref(),
         after_registry: evaluation.after_registry.as_ref(),
         documents,
+        instructions: &instructions,
         policy: evaluation.policy,
         finding_limit,
     });
@@ -803,6 +824,31 @@ fn evaluate_documentation_files(
     super::rules::apply(report);
     bind_documentation_freshness(report, &evaluation.captures);
     evaluation.captures
+}
+
+fn changed_instruction_files(
+    repository: &GitRepository,
+    input: SenseInput<'_>,
+    hypothesis: Option<&Hypothesis>,
+    policy: DocumentationPolicy,
+) -> Result<BTreeSet<RepoPath>, crate::source::SourceError> {
+    if !policy.limits_lines() {
+        return Ok(BTreeSet::new());
+    }
+    if let Some(hypothesis) = hypothesis {
+        // The request names every file that it changes.
+        return Ok(hypothesis
+            .overlays
+            .keys()
+            .filter(|path| repository.selects_instruction_file(path))
+            .cloned()
+            .collect());
+    }
+    let base = match input {
+        SenseInput::Tree { base, .. } => base,
+        _ => None,
+    };
+    repository.changed_instruction_files(&input.view(), base)
 }
 
 fn capture_auxiliary(

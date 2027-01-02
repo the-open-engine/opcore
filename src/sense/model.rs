@@ -240,6 +240,8 @@ pub struct EffectiveSensePolicy {
     #[serde(default)]
     pub max_document_lines: usize,
     #[serde(default)]
+    pub max_root_instruction_lines: usize,
+    #[serde(default)]
     pub max_bindings_per_document: usize,
     #[serde(default)]
     pub block_introduced_gaps: bool,
@@ -358,9 +360,7 @@ impl DocumentationRequirement {
                 "update the registered document with this source change"
             }
             "sense.documentation.stale_binding" => "update or remove the old documentation binding",
-            "sense.documentation.max_document_lines" => {
-                "bound document exceeds configured line limit"
-            }
+            "sense.documentation.max_document_lines" => "document exceeds configured line limit",
             "sense.documentation.max_bindings_per_document" => {
                 "bound document exceeds configured binding limit"
             }

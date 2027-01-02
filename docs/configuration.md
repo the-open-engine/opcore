@@ -35,7 +35,7 @@ Post-edit permits eight parameters and excludes legacy code. Pre-commit inherits
 | `verify` | `maxFileLines`, `maxLineBytes`, `maxFunctionLines`, `maxParameters`, `maxNesting`, `maxCyclomaticComplexity`. |
 | `sense` | `cIncludePaths`, `importantFanIn`, `importantMaxFileLines`, `maxGrowingFileLines`, `maxDirectoryFiles`, `importantMaxDependencyTargets`, `maxReachableDependents`, `reachableDependentsOverrides`, `blockStructuralCycles`, `blockDirectoryCycles`, `minimumIdenticalBytes`, `maxDependencyTargets`, `maxEdgeSelectors`, `maxModuleExports`, `maxShapeMembers`. |
 | `rules` | Per-rule `severity` and literal `exclude` paths for Sense. Duplication rules also accept `excludeTests` and `testPatterns`. |
-| `documentation` | Exact-file and directory-prefix source-to-document `bindings`, plus optional `maxDocumentLines` and `maxBindingsPerDocument` caps (both `0` / disabled by default), shared by every workflow. |
+| `documentation` | Exact-file and directory-prefix source-to-document `bindings`, plus optional `maxDocumentLines`, `maxRootInstructionLines` and `maxBindingsPerDocument` caps (all `0` / disabled by default), shared by every workflow. See [document size limits](#limit-document-size). |
 | `targets` | Literal excluded file/subtree paths (`exclude`) and per-subtree Verify threshold `overrides` (`[{ "paths": [...], "verify": {...} }]`, longest matching prefix wins). |
 | `providers` | Project `roots` for `rust-native`, `node-native`, and `python-native`; each defaults to `["."]`. |
 | `native` | Required native providers for Stop, pre-commit, and CI; defaults to `[]`. Stop inherits pre-commit selection unless overridden. |
@@ -354,7 +354,7 @@ Create the referenced documents too. Omitted `prefix` or `prefix: false` keeps t
 
 An exact-file binding wins over every prefix, then the longest matching prefix wins. Order in the array has no effect. An exact entry and a prefix entry may share a source, but duplicate entries of the same source and match kind are invalid. Paths must be normalized and repository-relative. Empty, absolute, dot, parent, repeated-separator, and backslash paths are rejected. Metacharacters remain literal Git path bytes. Source-to-self bindings and the configuration as a document remain invalid.
 
-The configuration allows at most 4,096 declarations. `maxBindingsPerDocument` counts declarations pointing to a document, with each prefix counting once, rather than expanding into matched source files. `maxDocumentLines` still applies to each registered document. Both limits default to `0` and remain introduced-only. Directory bindings survive individual descendant renames and deletions, while retained exact bindings to renamed or deleted important files still produce stale-binding findings.
+The configuration allows at most 4,096 declarations. `maxBindingsPerDocument` counts declarations pointing to a document, with each prefix counting once, rather than expanding into matched source files. `maxDocumentLines` still applies to each registered document. Directory bindings survive individual descendant renames and deletions, while retained exact bindings to renamed or deleted important files still produce stale-binding findings.
 
 Use the CLI helpers to maintain the array.
 
@@ -369,6 +369,27 @@ opcore docs sync --repo .
 These commands edit only the worktree root `.opcore.json`, even from a nested working directory. Source and document arguments are always relative to that root. Bind creates a minimal configuration when absent, while sync leaves an absent configuration or bindings section alone. Other settings and `$schema` retain their values, though JSON formatting and key order may change. Invalid settings, duplicate JSON keys, symlinks, non-regular files, oversized inputs, and detected concurrent edits fail without replacement. Writers use a repository directory lock, preserve existing permissions, revalidate bytes and file generations, and publish through a same-directory atomic replacement. Editors that do not take the lock must not write concurrently. The helpers do not stage changes or create source or document files.
 
 When an important module changes its public surface, its registered document must change in the same selected view. Stage configuration and document updates with the source change for pre-commit. Rebinding to an unchanged document does not satisfy the obligation. [Documentation ownership](agent-signals.md#documentation-ownership) defines the exact triggers.
+
+### Limit document size
+
+Agents load `AGENTS.md` and `CLAUDE.md` at the start of a session, so every line costs context each time. A bound document tends to grow too, because each change to its source asks for an update. Both limits are off by default:
+
+```json
+{
+  "schemaVersion": 1,
+  "documentation": {
+    "maxDocumentLines": 300,
+    "maxRootInstructionLines": 200
+  }
+}
+```
+
+- `maxDocumentLines` covers every registered document and every `AGENTS.md` and `CLAUDE.md` in the repository, bound or not.
+- `maxRootInstructionLines` replaces it for `AGENTS.md` and `CLAUDE.md` in the repository root, which every session loads. With `0`, the root files use `maxDocumentLines`.
+
+Only growth past a limit is a finding. An existing long document can stay as it is or shrink, so you can set the limit you want before you clean up. The finding asks the agent to condense first, moving dated measurements and incident history to the commit or PR, and to split by topic only if the document is still too long.
+
+Other Markdown, such as a changelog or README, is not limited unless you register it. `targets.exclude` also leaves out instruction files, and `rules` can exclude single documents from `sense.documentation.max_document_lines`. Links are skipped, so a `CLAUDE.md` that points to `AGENTS.md` counts once.
 
 ## Check proposed changes in memory
 

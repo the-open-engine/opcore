@@ -190,6 +190,35 @@ fn documentation_overlay_is_exact_and_never_written() {
 }
 
 #[test]
+fn planned_agent_instructions_are_held_to_their_line_limit() {
+    let temp = tempfile::tempdir().unwrap();
+    let repo = temp.path().join("repo");
+    initialize(
+        &repo,
+        &[
+            ("src/a.ts", "export const a = 1;\n"),
+            (
+                ".opcore.json",
+                r#"{"schemaVersion":1,"targets":{"exclude":["vendor"]},"documentation":{"maxDocumentLines":2}}"#,
+            ),
+        ],
+    );
+    let report = output_json(&sense(
+        &repo,
+        &temp.path().join("cache"),
+        &json!({"schemaVersion":1,"changes":[
+            {"action":"write","path":"AGENTS.md","content":"1\n2\n3\n"},
+            {"action":"write","path":"vendor/AGENTS.md","content":"1\n2\n3\n"},
+            {"action":"write","path":"docs/CLAUDE.md","content":"1\n2\n"}
+        ]}),
+    ));
+    let requirements = report["documentationRequirements"].as_array().unwrap();
+    assert_eq!(requirements.len(), 1, "{report:#}");
+    assert_eq!(requirements[0]["path"], "AGENTS.md");
+    assert!(!repo.join("AGENTS.md").exists());
+}
+
+#[test]
 fn invalid_request_returns_structured_incomplete_output() {
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");

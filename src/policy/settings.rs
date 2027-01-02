@@ -195,6 +195,7 @@ impl ProviderSettings {
 pub struct DocumentationSettings {
     pub bindings: Vec<DocumentationBinding>,
     pub max_document_lines: usize,
+    pub max_root_instruction_lines: usize,
     pub max_bindings_per_document: usize,
 }
 

@@ -67,6 +67,10 @@ pub fn schema() -> Value {
         "maxDocumentLines": {
             "type":"integer","minimum":0,"maximum":crate::limits::MAX_SOURCE_BYTES,"default":0
         },
+        "maxRootInstructionLines": {
+            "type":"integer","minimum":0,"maximum":crate::limits::MAX_SOURCE_BYTES,"default":0,
+            "description":"Replaces maxDocumentLines for AGENTS.md and CLAUDE.md in the repository root."
+        },
         "maxBindingsPerDocument": {
             "type":"integer","minimum":0,
             "maximum":crate::documentation::MAX_DOCUMENTATION_BINDINGS,"default":0

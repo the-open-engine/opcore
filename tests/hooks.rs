@@ -749,12 +749,12 @@ fn post_write_gate_surfaces_documentation_details_and_hints() {
     let doc_cap_feedback = blocking_feedback(&repo, &cache);
     assert!(
         doc_cap_feedback.contains(
-            "docs/api.md: sense.documentation.max_document_lines: bound document exceeds configured line limit (5 vs limit 3; was 2)"
+            "docs/api.md: sense.documentation.max_document_lines: document exceeds configured line limit (5 vs limit 3; was 2)"
         ),
         "{doc_cap_feedback}"
     );
     assert!(
-        doc_cap_feedback.contains("hint: bind to a focused subsystem document"),
+        doc_cap_feedback.contains("hint: condense it first."),
         "{doc_cap_feedback}"
     );
 }

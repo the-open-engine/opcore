@@ -64,6 +64,7 @@ pub struct SenseOptions {
     pub max_module_exports: usize,
     pub max_shape_members: usize,
     pub max_document_lines: usize,
+    pub max_root_instruction_lines: usize,
     pub max_bindings_per_document: usize,
     pub block_introduced_gaps: bool,
 }
@@ -90,6 +91,7 @@ impl Default for SenseOptions {
             max_module_exports: 20,
             max_shape_members: 20,
             max_document_lines: 0,
+            max_root_instruction_lines: 0,
             max_bindings_per_document: 0,
             block_introduced_gaps: false,
         }
@@ -899,6 +901,7 @@ pub(super) fn effective_policy(options: &SenseOptions, files: usize) -> Effectiv
         block_structural_cycles: options.block_structural_cycles,
         block_directory_cycles: options.block_directory_cycles,
         max_document_lines: options.max_document_lines,
+        max_root_instruction_lines: options.max_root_instruction_lines,
         max_bindings_per_document: options.max_bindings_per_document,
         block_introduced_gaps: options.block_introduced_gaps,
         documentation_registry: crate::documentation::DOCUMENTATION_REGISTRY_PATH.into(),

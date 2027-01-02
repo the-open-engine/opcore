@@ -3,7 +3,7 @@
 use serde_json::Value;
 
 mod support;
-use support::{RepositoryFixture, git, json, sense};
+use support::{RepositoryFixture, git, json, opcore, sense};
 
 fn commit_all(fx: &RepositoryFixture, msg: &str) {
     git(fx.repo(), &["add", "-A"]);
@@ -513,6 +513,116 @@ fn documentation_caps_block_introduced_doc_growth_and_excess_bindings() {
     let (ok, report) = run_sense(&fx);
     assert!(ok, "{report:#}");
     assert_eq!(report["documentationCoverage"]["evaluated"], false);
+}
+
+#[test]
+fn line_limits_cover_agent_instructions_that_no_source_is_bound_to() {
+    let limits = |document: usize, root: usize| {
+        format!(
+            r#"{{"schemaVersion":1,"targets":{{"exclude":["vendor"]}},"documentation":{{"maxDocumentLines":{document},"maxRootInstructionLines":{root}}}}}"#
+        )
+    };
+    let fx = RepositoryFixture::new(&[
+        (".opcore.json", &limits(4, 2)),
+        ("AGENTS.md", "1\n2\n"),
+        ("src/area/AGENTS.md", "1\n"),
+        ("README.md", "1\n"),
+        ("vendor/CLAUDE.md", "1\n"),
+        ("src/a.ts", "export const a = 1;\n"),
+    ]);
+    let found = |args: &[&str]| {
+        let output = opcore(
+            fx.repo(),
+            fx.cache(),
+            "sense",
+            &[&["--json"], args].concat(),
+        );
+        let report = json(&output);
+        let found = report["documentationRequirements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| {
+                assert_eq!(item["code"], "sense.documentation.max_document_lines");
+                let path = item["path"].as_str().unwrap();
+                format!("{path} {} > {}", item["after"], item["limit"])
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(output.status.success(), found.is_empty(), "{report:#}");
+        found
+    };
+
+    // A file at its limit passes, and so do ordinary and excluded Markdown files of any size.
+    fx.write("src/area/AGENTS.md", "1\n2\n3\n4\n");
+    fx.write("README.md", "1\n2\n3\n4\n5\n6\n");
+    fx.write("vendor/CLAUDE.md", "1\n2\n3\n4\n5\n6\n");
+    assert!(found(&[]).is_empty());
+
+    // The root has its own limit. A new file counts even before it is tracked.
+    fx.write("AGENTS.md", "1\n2\n3\n");
+    fx.write("src/area/AGENTS.md", "1\n2\n3\n4\n5\n");
+    fx.write("src/other/CLAUDE.md", "1\n2\n3\n4\n5\n");
+    let all = [
+        "AGENTS.md 3 > 2",
+        "src/area/AGENTS.md 5 > 4",
+        "src/other/CLAUDE.md 5 > 4",
+    ];
+    assert_eq!(found(&[]), all);
+
+    // Each view reports its own contents.
+    assert!(found(&["--staged"]).is_empty());
+    git(fx.repo(), &["add", "AGENTS.md"]);
+    assert_eq!(found(&["--staged"]), all[..1]);
+    commit_all(&fx, "long instructions");
+    assert_eq!(found(&["--tree", "HEAD", "--base", "HEAD~1"]), all);
+
+    // Existing debt may stay or shrink. Without a root limit, the general one applies there too.
+    fx.write("src/area/AGENTS.md", "1\n2\n3\n4\n5");
+    assert!(found(&[]).is_empty());
+    fx.write(".opcore.json", &limits(4, 0));
+    fx.write("AGENTS.md", "1\n2\n3\n4\n");
+    assert!(found(&[]).is_empty());
+    fx.write("AGENTS.md", "1\n2\n3\n4\n5\n");
+    assert_eq!(found(&[]), ["AGENTS.md 5 > 4"]);
+    fx.write(".opcore.json", &limits(0, 3));
+    fx.write("src/area/AGENTS.md", "1\n2\n3\n4\n5\n6\n");
+    assert_eq!(found(&[]), ["AGENTS.md 5 > 3"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn line_limits_skip_linked_agent_instructions_in_every_view() {
+    let fx = RepositoryFixture::new(&[
+        (
+            ".opcore.json",
+            r#"{"schemaVersion":1,"documentation":{"maxDocumentLines":2}}"#,
+        ),
+        ("AGENTS.md", "1\n2\n3\n"),
+        ("src/a.ts", "export const a = 1;\n"),
+    ]);
+    let link = fx.repo().join("CLAUDE.md");
+    std::os::unix::fs::symlink("AGENTS.md", &link).unwrap();
+    let clean = |args: &[&str]| {
+        let output = opcore(
+            fx.repo(),
+            fx.cache(),
+            "sense",
+            &[&["--json"], args].concat(),
+        );
+        assert!(
+            output.status.success(),
+            "{args:?} {}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+    };
+    clean(&[]);
+    git(fx.repo(), &["add", "CLAUDE.md"]);
+    clean(&["--staged"]);
+    commit_all(&fx, "link");
+    clean(&["--tree", "HEAD", "--base", "HEAD~1"]);
+    std::fs::remove_file(&link).unwrap();
+    std::fs::write(&link, "1\n").unwrap();
+    clean(&[]);
 }
 
 #[test]
