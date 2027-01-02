@@ -80,7 +80,7 @@ Every rule is optional and configurable in one root `.opcore.json` (generate edi
 ```json
 {
   "schemaVersion": 1,
-  "verify": { "maxFileLines": 1500, "maxCyclomaticComplexity": 20 },
+  "verify": { "maxFileLines": 1500, "maxCyclomaticComplexity": 40 },
   "headroom": { "enabled": true, "thresholdPercent": 85 },
   "sense": {
     "maxReachableDependents": { "percent": 10, "minimum": 15, "maximum": 100 }

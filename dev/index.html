@@ -65,7 +65,7 @@ opcore sense: Findings (1 cycle, 0 duplicates, 1 doc requirement, 84 ms)
 <p>Every rule is optional and configurable in one root <code>.opcore.json</code> (generate editor completion with <code>opcore rules --schema &gt; .opcore.schema.json</code>):</p>
 <div class="example-wrap"><pre class="language-json"><code>{
   &quot;schemaVersion&quot;: 1,
-  &quot;verify&quot;: { &quot;maxFileLines&quot;: 1500, &quot;maxCyclomaticComplexity&quot;: 20 },
+  &quot;verify&quot;: { &quot;maxFileLines&quot;: 1500, &quot;maxCyclomaticComplexity&quot;: 40 },
   &quot;headroom&quot;: { &quot;enabled&quot;: true, &quot;thresholdPercent&quot;: 85 },
   &quot;sense&quot;: {
     &quot;maxReachableDependents&quot;: { &quot;percent&quot;: 10, &quot;minimum&quot;: 15, &quot;maximum&quot;: 100 }
@@ -103,7 +103,7 @@ opcore run ci --base &lt;base-commit&gt;             # branch diff gate in CI</c
 <summary>Uninstall</summary>
 <div class="example-wrap"><pre class="language-sh"><code>opcore uninstall
 npm uninstall -g @the-open-engine-company/opcore</code></pre></div></details>
-<p class="page-updated">Last updated <time datetime="2027-01-01">1 January 2027</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="docs/getting-started.html"><span>Next</span>Installation and first check</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
+<p class="page-updated">Last updated <time datetime="2027-01-02">2 January 2027</time></p><nav class="page-sequence" aria-label="Adjacent pages"><a href="docs/getting-started.html"><span>Next</span>Installation and first check</a></nav></main><aside class="page-toc" aria-label="On this page"><p>On this page</p><nav id="rustdoc"><ul>
 <li><a href="#how-it-works" title="How it works">How it works</a><ul></ul></li>
 <li><a href="#what-it-prevents" title="What it prevents">What it prevents</a><ul></ul></li>
 <li><a href="#what-opcore-enforces" title="What Opcore enforces">What Opcore enforces</a><ul></ul></li>
