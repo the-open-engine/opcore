@@ -204,7 +204,7 @@
 <a href=#194 id=194 data-nosnippet>194</a>    <span class="prelude-val">Ok</span>(renames)
 <a href=#195 id=195 data-nosnippet>195</a>}
 <a href=#196 id=196 data-nosnippet>196</a>
-<a href=#197 id=197 data-nosnippet>197</a><span class="kw">fn </span>diff_paths(
+<a href=#197 id=197 data-nosnippet>197</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>diff_paths(
 <a href=#198 id=198 data-nosnippet>198</a>    root: <span class="kw-2">&amp;</span>Path,
 <a href=#199 id=199 data-nosnippet>199</a>    before: <span class="kw-2">&amp;</span>str,
 <a href=#200 id=200 data-nosnippet>200</a>    target: DiffTarget&lt;<span class="lifetime">'_</span>&gt;,
@@ -497,7 +497,7 @@
 <a href=#487 id=487 data-nosnippet>487</a>    <span class="prelude-val">Ok</span>(())
 <a href=#488 id=488 data-nosnippet>488</a>}
 <a href=#489 id=489 data-nosnippet>489</a>
-<a href=#490 id=490 data-nosnippet>490</a><span class="kw">fn </span>is_regular_mode(mode: <span class="kw-2">&amp;</span>str) -&gt; bool {
+<a href=#490 id=490 data-nosnippet>490</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>is_regular_mode(mode: <span class="kw-2">&amp;</span>str) -&gt; bool {
 <a href=#491 id=491 data-nosnippet>491</a>    <span class="macro">matches!</span>(mode, <span class="string">"100644" </span>| <span class="string">"100755"</span>)
 <a href=#492 id=492 data-nosnippet>492</a>}
 <a href=#493 id=493 data-nosnippet>493</a>

@@ -35,7 +35,7 @@ Post-edit permits eight parameters and excludes legacy code. Pre-commit inherits
 | `verify` | `maxFileLines`, `maxLineBytes`, `maxFunctionLines`, `maxParameters`, `maxNesting`, `maxCyclomaticComplexity`. |
 | `sense` | `cIncludePaths`, `importantFanIn`, `importantMaxFileLines`, `maxGrowingFileLines`, `maxDirectoryFiles`, `importantMaxDependencyTargets`, `maxReachableDependents`, `reachableDependentsOverrides`, `blockStructuralCycles`, `blockDirectoryCycles`, `minimumIdenticalBytes`, `maxDependencyTargets`, `maxEdgeSelectors`, `maxModuleExports`, `maxShapeMembers`. |
 | `rules` | Per-rule `severity` and literal `exclude` paths for Sense. Duplication rules also accept `excludeTests` and `testPatterns`. |
-| `documentation` | Exact-file and directory-prefix source-to-document `bindings`, plus optional `maxDocumentLines` and `maxBindingsPerDocument` caps (both `0` / disabled by default), shared by every workflow. |
+| `documentation` | Exact-file and directory-prefix source-to-document `bindings`, plus optional `maxDocumentLines`, `maxRootInstructionLines` and `maxBindingsPerDocument` caps (all `0` / disabled by default), shared by every workflow. See [document size limits](#limit-document-size). |
 | `targets` | Literal excluded file/subtree paths (`exclude`) and per-subtree Verify threshold `overrides` (`[{ "paths": [...], "verify": {...} }]`, longest matching prefix wins). |
 | `providers` | Project `roots` for `rust-native`, `node-native`, and `python-native`; each defaults to `["."]`. |
 | `native` | Required native providers for Stop, pre-commit, and CI; defaults to `[]`. Stop inherits pre-commit selection unless overridden. |
@@ -294,7 +294,7 @@ Both hook tiers accept `checks`, a unique list of `"verify"` and `"sense"`. Post
 }
 ```
 
-The installer enrolls both `PostToolUse` (`opcore agent-gate`) and `Stop` (`opcore agent-stop`). The global PostToolUse matcher allows repository settings to take effect without reinstalling, but the adapter skips read-only and unclassified tools by default. It admits `Edit`, `MultiEdit`, `Write`, and `apply_patch`. Direct paths come from `tool_input.file_path` or `tool_input.path`, or a `tool_response.files` array. For `apply_patch`, the standard successful response's `A`, `M`, and `D` file list is also accepted, with or without the status lines Codex puts before it. It never parses patch input or shell commands. Tools without exact target metadata are deferred to Stop. Edits outside the repository that contains `cwd` are not checked. `matchReadCalls: true` also admits other tools with exact target metadata, including reads. Relative paths resolve from the payload's `cwd`, and source symlinks and traversal remain rejected.
+The installer enrolls both `PostToolUse` (`opcore agent-gate`) and `Stop` (`opcore agent-stop`). For Claude Code 2.0.56 and later, it also enrolls `PostToolUseFailure`, which tells Stop when a failed command ran and never reports findings itself. The version comes from `claude --version` during installation. If you update Claude Code from an earlier version, run the installer again. The global PostToolUse matcher allows repository settings to take effect without reinstalling, but the adapter skips read-only and unclassified tools by default. It admits `Edit`, `MultiEdit`, `Write`, and `apply_patch`. Direct paths come from `tool_input.file_path` or `tool_input.path`, or a `tool_response.files` array. For `apply_patch`, the standard successful response's `A`, `M`, and `D` file list is also accepted, with or without the status lines Codex puts before it. It never parses patch input or shell commands. Tools without exact target metadata are deferred to Stop. Edits outside the repository that contains `cwd` are not checked. `matchReadCalls: true` also admits other tools with exact target metadata, including reads. Relative paths resolve from the payload's `cwd`, and source symlinks and traversal remain rejected.
 
 PostToolUse filters edited paths through the shared source classifier before capture and runs Fast only on selected source files against HEAD. Unrelated data and documentation edits are skipped without reading their contents, while recognized unsupported source retains its coverage warning. Configuration and documents required by selected checks remain separate bounded inputs. Opting into Sense runs its whole-worktree comparison. `run post-edit` remains available for all worktree changes when no hook event supplies paths. Existing `workflows.post-edit.enabled: false` settings continue to skip the edit tier without disabling Stop.
 
@@ -308,9 +308,9 @@ Agents often share a checkout, so `agent-stop` reports only on files that its ow
 
 A project finding counts when it involves one of the session's files. One in files that nobody changed, such as an import of a deleted file, counts for every session with changes, because nothing shows who caused it. After the user has been told about a set of problems, later turns stay silent until the set changes.
 
-Some changes cannot be tied to a session: those made by a background process after its call returned, by a Claude Code command that failed, or while the PostToolUse hook was inactive. Stop does not report those, and pre-commit and CI still do. If the host sends no `session_id`, or the log cannot be read, Stop covers every uncommitted change. The logs hold file paths and times, never contents. They stay in the `sessions` directory of the Opcore user cache, readable only by you, and are removed after 14 days without use.
+Some changes cannot be tied to a session: those made by a background process after its call returned, by a command that failed in Claude Code before 2.0.56, or while the PostToolUse hook was inactive. Stop does not report those, and pre-commit and CI still do. If the host sends no `session_id`, or the log cannot be read, Stop covers every uncommitted change. The logs hold file paths and times, never contents. They stay in the `sessions` directory of the Opcore user cache, readable only by you, and are removed after 14 days without use.
 
-Installed hooks never authorize native execution. If Stop selects native providers, it reports an authorization explanation until the host explicitly invokes `agent-stop --allow-unsandboxed-native` in a trusted or externally isolated environment. The manual equivalent is `run stop --allow-unsandboxed-native --json`. Repository configuration cannot grant that permission. Doctor checks both receipt-owned events without claiming live activation. Generate the editor schema with `opcore rules --schema > .opcore.schema.json` to validate these settings.
+Installed hooks never authorize native execution. If Stop selects native providers, it reports an authorization explanation until the host explicitly invokes `agent-stop --allow-unsandboxed-native` in a trusted or externally isolated environment. The manual equivalent is `run stop --allow-unsandboxed-native --json`. Repository configuration cannot grant that permission. Doctor checks the receipt-owned events without claiming live activation. Generate the editor schema with `opcore rules --schema > .opcore.schema.json` to validate these settings.
 
 `status --workflow <name>` reports the effective settings and their origins. Use `check --workflow <name>` or `sense --workflow <name>` to run one evaluator with those settings; their source-selection flags retain their normal meaning. `run <name>` selects the workflow's complete sequence and Git view.
 
@@ -354,7 +354,7 @@ Create the referenced documents too. Omitted `prefix` or `prefix: false` keeps t
 
 An exact-file binding wins over every prefix, then the longest matching prefix wins. Order in the array has no effect. An exact entry and a prefix entry may share a source, but duplicate entries of the same source and match kind are invalid. Paths must be normalized and repository-relative. Empty, absolute, dot, parent, repeated-separator, and backslash paths are rejected. Metacharacters remain literal Git path bytes. Source-to-self bindings and the configuration as a document remain invalid.
 
-The configuration allows at most 4,096 declarations. `maxBindingsPerDocument` counts declarations pointing to a document, with each prefix counting once, rather than expanding into matched source files. `maxDocumentLines` still applies to each registered document. Both limits default to `0` and remain introduced-only. Directory bindings survive individual descendant renames and deletions, while retained exact bindings to renamed or deleted important files still produce stale-binding findings.
+The configuration allows at most 4,096 declarations. `maxBindingsPerDocument` counts declarations pointing to a document, with each prefix counting once, rather than expanding into matched source files. `maxDocumentLines` still applies to each registered document. Directory bindings survive individual descendant renames and deletions, while retained exact bindings to renamed or deleted important files still produce stale-binding findings.
 
 Use the CLI helpers to maintain the array.
 
@@ -369,6 +369,27 @@ opcore docs sync --repo .
 These commands edit only the worktree root `.opcore.json`, even from a nested working directory. Source and document arguments are always relative to that root. Bind creates a minimal configuration when absent, while sync leaves an absent configuration or bindings section alone. Other settings and `$schema` retain their values, though JSON formatting and key order may change. Invalid settings, duplicate JSON keys, symlinks, non-regular files, oversized inputs, and detected concurrent edits fail without replacement. Writers use a repository directory lock, preserve existing permissions, revalidate bytes and file generations, and publish through a same-directory atomic replacement. Editors that do not take the lock must not write concurrently. The helpers do not stage changes or create source or document files.
 
 When an important module changes its public surface, its registered document must change in the same selected view. Stage configuration and document updates with the source change for pre-commit. Rebinding to an unchanged document does not satisfy the obligation. [Documentation ownership](agent-signals.md#documentation-ownership) defines the exact triggers.
+
+### Limit document size
+
+Agents load `AGENTS.md` and `CLAUDE.md` at the start of a session, so every line costs context each time. A bound document tends to grow too, because each change to its source asks for an update. Both limits are off by default:
+
+```json
+{
+  "schemaVersion": 1,
+  "documentation": {
+    "maxDocumentLines": 300,
+    "maxRootInstructionLines": 200
+  }
+}
+```
+
+- `maxDocumentLines` covers every registered document and every `AGENTS.md` and `CLAUDE.md` in the repository, bound or not.
+- `maxRootInstructionLines` replaces it for `AGENTS.md` and `CLAUDE.md` in the repository root, which every session loads. With `0`, the root files use `maxDocumentLines`.
+
+Only growth past a limit is a finding. An existing long document can stay as it is or shrink, so you can set the limit you want before you clean up. The finding asks the agent to condense first, moving dated measurements and incident history to the commit or PR, and to split by topic only if the document is still too long.
+
+Other Markdown, such as a changelog or README, is not limited unless you register it. `targets.exclude` also leaves out instruction files, and `rules` can exclude single documents from `sense.documentation.max_document_lines`. Links are skipped, so a `CLAUDE.md` that points to `AGENTS.md` counts once.
 
 ## Check proposed changes in memory
 
