@@ -118,6 +118,11 @@ pub(super) fn apply(report: &mut SenseReport) {
         |item, rules, code| rules.includes(code, &item.path),
         WarningEvidence::Documentation,
     );
+    clear_resolved_status(report);
+}
+
+/// Returns a report without remaining findings to a clean status.
+pub(super) fn clear_resolved_status(report: &mut SenseReport) {
     if report.status == SenseStatus::Findings && !has_blocking_findings(report) {
         report.status = SenseStatus::Clean;
     }

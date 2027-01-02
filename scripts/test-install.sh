@@ -176,7 +176,7 @@ test -x "$codex_bin/opcore"
 printf -v codex_command '%q' "$codex_bin/opcore"
 grep -F "$codex_command run post-edit --repo . --json" \
   "$codex_home/.agents/skills/opcore/SKILL.md" >/dev/null
-grep -F 'Stop checks the worktree changes before handoff' \
+grep -F 'Stop checks your session'\''s uncommitted changes before handoff' \
   "$codex_home/.agents/skills/opcore/SKILL.md" >/dev/null
 grep -F 'Both tiers are independently configurable' \
   "$codex_home/.agents/skills/opcore/SKILL.md" >/dev/null
@@ -352,7 +352,7 @@ test -x "$claude_bin/opcore"
 printf -v claude_command '%q' "$claude_bin/opcore"
 grep -F "$claude_command run post-edit --repo . --json" \
   "$claude_root/skills/opcore/SKILL.md" >/dev/null
-grep -F 'Stop checks the worktree changes before handoff' \
+grep -F 'Stop checks your session'\''s uncommitted changes before handoff' \
   "$claude_root/skills/opcore/SKILL.md" >/dev/null
 grep -F 'Both tiers are independently configurable' \
   "$claude_root/skills/opcore/SKILL.md" >/dev/null
