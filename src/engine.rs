@@ -30,6 +30,7 @@ pub struct EvaluationRequest {
     pub scope: Scope,
     pub comparison: Comparison,
     pub paths: BTreeSet<RepoPath>,
+    pub path_continuity: BTreeMap<RepoPath, RepoPath>,
     pub limits: RuleLimits,
     pub path_overrides: Vec<PathVerifyOverride>,
     pub valid_as_of: String,
@@ -148,7 +149,7 @@ fn prepare_evaluation(
         }
         inputs.push(input);
     }
-    let path_continuity = path_continuity(request.comparison, &inputs);
+    let path_continuity = path_continuity(request.comparison, &inputs, &request.path_continuity);
     Ok(PreparedEvaluation {
         inputs,
         path_continuity,
@@ -186,11 +187,12 @@ fn evaluation_input(request: &EvaluationRequest, path: RepoPath) -> EvaluationIn
 fn path_continuity(
     comparison: Comparison,
     inputs: &[EvaluationInput],
+    hints: &BTreeMap<RepoPath, RepoPath>,
 ) -> BTreeMap<RepoPath, RepoPath> {
     if comparison == Comparison::All {
         BTreeMap::new()
     } else {
-        exact_content_path_continuity(inputs)
+        merged_path_continuity(inputs, hints)
     }
 }
 
@@ -528,13 +530,49 @@ impl EvaluationInput {
     }
 }
 
-fn exact_content_path_continuity(inputs: &[EvaluationInput]) -> BTreeMap<RepoPath, RepoPath> {
+fn merged_path_continuity(
+    inputs: &[EvaluationInput],
+    hints: &BTreeMap<RepoPath, RepoPath>,
+) -> BTreeMap<RepoPath, RepoPath> {
     type ContinuityKey = (crate::identity::ContentId, crate::model::Language, String);
+    let mut removed_by_path = BTreeMap::<&RepoPath, &SourceFile>::new();
+    let mut added_by_path = BTreeMap::<&RepoPath, &SourceFile>::new();
+    for input in inputs {
+        match (&input.before, &input.after) {
+            (Some(before), None) => {
+                removed_by_path.insert(&input.path, before);
+            }
+            (None, Some(after)) => {
+                added_by_path.insert(&input.path, after);
+            }
+            _ => {}
+        }
+    }
+    let mut continuity = BTreeMap::new();
+    let mut paired_before = BTreeSet::new();
+    let mut paired_after = BTreeSet::new();
+    for (before_path, after_path) in hints {
+        let (Some(before), Some(after)) = (
+            removed_by_path.get(before_path),
+            added_by_path.get(after_path),
+        ) else {
+            continue;
+        };
+        if before.language != after.language || before.language_mode != after.language_mode {
+            continue;
+        }
+        if paired_before.contains(before_path) || paired_after.contains(after_path) {
+            continue;
+        }
+        paired_before.insert(before_path.clone());
+        paired_after.insert(after_path.clone());
+        continuity.insert(before_path.clone(), after_path.clone());
+    }
     let mut removed = BTreeMap::<ContinuityKey, Vec<RepoPath>>::new();
     let mut added = BTreeMap::<ContinuityKey, Vec<RepoPath>>::new();
     for input in inputs {
         match (&input.before, &input.after) {
-            (Some(before), None) => removed
+            (Some(before), None) if !paired_before.contains(&input.path) => removed
                 .entry((
                     before.content_id,
                     before.language,
@@ -542,7 +580,7 @@ fn exact_content_path_continuity(inputs: &[EvaluationInput]) -> BTreeMap<RepoPat
                 ))
                 .or_default()
                 .push(input.path.clone()),
-            (None, Some(after)) => added
+            (None, Some(after)) if !paired_after.contains(&input.path) => added
                 .entry((
                     after.content_id,
                     after.language,
@@ -553,18 +591,68 @@ fn exact_content_path_continuity(inputs: &[EvaluationInput]) -> BTreeMap<RepoPat
             _ => {}
         }
     }
-    let mut continuity = BTreeMap::new();
     for (key, mut before_paths) in removed {
         let Some(after_paths) = added.get_mut(&key) else {
             continue;
         };
         before_paths.sort();
         after_paths.sort();
+        pair_unique_basenames(&mut before_paths, after_paths, &mut continuity);
         for (before, after) in before_paths.into_iter().zip(after_paths.iter().cloned()) {
             continuity.insert(before, after);
         }
     }
     continuity
+}
+
+#[cfg(test)]
+fn exact_content_path_continuity(inputs: &[EvaluationInput]) -> BTreeMap<RepoPath, RepoPath> {
+    merged_path_continuity(inputs, &BTreeMap::new())
+}
+
+fn path_basename(path: &RepoPath) -> Option<&str> {
+    path.as_utf8()?.rsplit('/').next()
+}
+
+fn pair_unique_basenames(
+    before_paths: &mut Vec<RepoPath>,
+    after_paths: &mut Vec<RepoPath>,
+    continuity: &mut BTreeMap<RepoPath, RepoPath>,
+) {
+    let mut before_by_name = BTreeMap::<String, Vec<RepoPath>>::new();
+    let mut after_by_name = BTreeMap::<String, Vec<RepoPath>>::new();
+    for path in before_paths.iter() {
+        if let Some(name) = path_basename(path) {
+            before_by_name
+                .entry(name.to_owned())
+                .or_default()
+                .push(path.clone());
+        }
+    }
+    for path in after_paths.iter() {
+        if let Some(name) = path_basename(path) {
+            after_by_name
+                .entry(name.to_owned())
+                .or_default()
+                .push(path.clone());
+        }
+    }
+    let mut matched_before = BTreeSet::new();
+    let mut matched_after = BTreeSet::new();
+    for (name, before_group) in before_by_name {
+        let Some(after_group) = after_by_name.get(&name) else {
+            continue;
+        };
+        if before_group.len() == 1 && after_group.len() == 1 {
+            let before = before_group[0].clone();
+            let after = after_group[0].clone();
+            matched_before.insert(before.clone());
+            matched_after.insert(after.clone());
+            continuity.insert(before, after);
+        }
+    }
+    before_paths.retain(|path| !matched_before.contains(path));
+    after_paths.retain(|path| !matched_after.contains(path));
 }
 
 struct AnalyzedFile {
@@ -944,6 +1032,7 @@ mod tests {
                 scope: Scope::Workspace,
                 comparison,
                 paths: BTreeSet::new(),
+                path_continuity: BTreeMap::new(),
                 limits: RuleLimits::default(),
                 path_overrides: Vec::new(),
                 valid_as_of: "test".into(),
@@ -996,6 +1085,7 @@ mod tests {
                     scope: Scope::Changeset,
                     comparison: Comparison::Introduced,
                     paths,
+                    path_continuity: BTreeMap::new(),
                     limits: RuleLimits::default(),
                     path_overrides: Vec::new(),
                     valid_as_of: "test".into(),
@@ -1024,6 +1114,7 @@ mod tests {
                     scope: Scope::Changeset,
                     comparison: Comparison::All,
                     paths,
+                    path_continuity: BTreeMap::new(),
                     limits: RuleLimits::default(),
                     path_overrides: Vec::new(),
                     valid_as_of: "cache-failure".into(),
@@ -1107,6 +1198,7 @@ mod tests {
                     scope: Scope::Changeset,
                     comparison: Comparison::Introduced,
                     paths: paths.clone(),
+                    path_continuity: BTreeMap::new(),
                     limits: RuleLimits::default(),
                     path_overrides: Vec::new(),
                     valid_as_of: "rename".into(),
@@ -1130,6 +1222,7 @@ mod tests {
                     scope: Scope::Changeset,
                     comparison: Comparison::Introduced,
                     paths,
+                    path_continuity: BTreeMap::new(),
                     limits: RuleLimits::default(),
                     path_overrides: Vec::new(),
                     valid_as_of: "duplicate".into(),

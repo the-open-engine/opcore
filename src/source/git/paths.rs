@@ -1,6 +1,11 @@
-use std::{collections::BTreeSet, ffi::OsString, fs, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    ffi::OsString,
+    fs,
+    path::Path,
+};
 
-use super::{GitScope, RepoPath, Sentinel, SourceError, git_at, io_error};
+use super::{GitScope, MAX_FILES, RepoPath, Sentinel, SourceError, git_at, io_error};
 
 pub(super) fn raw_scope_paths(
     root: &Path,
@@ -91,10 +96,102 @@ fn tree_changed_paths_filtered(
 }
 
 #[derive(Clone, Copy)]
-enum DiffTarget<'a> {
+pub(super) enum DiffTarget<'a> {
     Worktree,
     Index,
     Tree(&'a str),
+}
+
+pub(super) fn detected_renames(
+    root: &Path,
+    before: &str,
+    target: DiffTarget<'_>,
+    selected: &dyn Fn(&RepoPath) -> bool,
+) -> Result<BTreeMap<RepoPath, RepoPath>, SourceError> {
+    if let DiffTarget::Tree(tree) = target
+        && tree == before
+    {
+        return Ok(BTreeMap::new());
+    }
+    // Use read-only Git plumbing (`diff-index` / `diff-tree`) so rename detection never
+    // refreshes `.git/index` stat caches and never invalidates the capture freshness sentinel.
+    let mut args: Vec<OsString> = match target {
+        DiffTarget::Tree(_) => vec![
+            "diff-tree".into(),
+            "-r".into(),
+            "--name-status".into(),
+            "-z".into(),
+            "-M".into(),
+            "--diff-filter=R".into(),
+        ],
+        DiffTarget::Index => vec![
+            "diff-index".into(),
+            "--cached".into(),
+            "--name-status".into(),
+            "-z".into(),
+            "-M".into(),
+            "--diff-filter=R".into(),
+        ],
+        DiffTarget::Worktree => vec![
+            "diff-index".into(),
+            "--name-status".into(),
+            "-z".into(),
+            "-M".into(),
+            "--diff-filter=R".into(),
+        ],
+    };
+    args.push(before.into());
+    if let DiffTarget::Tree(tree) = target {
+        args.push(tree.into());
+    }
+    args.push("--".into());
+    let output = git_at(root, args)?;
+    let mut fields = output.split(|byte| *byte == 0);
+    let mut renames = BTreeMap::new();
+    let mut used_targets = BTreeSet::new();
+    while let Some(status) = fields.next() {
+        if status.is_empty() {
+            break;
+        }
+        let Some(old_bytes) = fields.next() else {
+            return Err(SourceError::Invalid(
+                "malformed Git rename record: missing source path".into(),
+            ));
+        };
+        let Some(new_bytes) = fields.next() else {
+            return Err(SourceError::Invalid(
+                "malformed Git rename record: missing destination path".into(),
+            ));
+        };
+        if !status.starts_with(b"R") {
+            continue;
+        }
+        let (Ok(old_str), Ok(new_str)) = (
+            std::str::from_utf8(old_bytes),
+            std::str::from_utf8(new_bytes),
+        ) else {
+            continue;
+        };
+        let (Ok(old_path), Ok(new_path)) = (
+            RepoPath::from_protocol(old_str),
+            RepoPath::from_protocol(new_str),
+        ) else {
+            continue;
+        };
+        if old_path == new_path
+            || !selected(&old_path)
+            || !selected(&new_path)
+            || renames.contains_key(&old_path)
+            || !used_targets.insert(new_path.clone())
+        {
+            continue;
+        }
+        if renames.len() >= MAX_FILES {
+            break;
+        }
+        renames.insert(old_path, new_path);
+    }
+    Ok(renames)
 }
 
 fn diff_paths(

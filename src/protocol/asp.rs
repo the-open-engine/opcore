@@ -787,6 +787,7 @@ async fn evaluate_fast(
                 scope: normalized.scope.clone(),
                 comparison: normalized.comparison,
                 paths: prepared.paths,
+                path_continuity: std::collections::BTreeMap::new(),
                 limits: normalized.configuration.verify,
                 path_overrides: normalized.configuration.overrides.clone(),
                 valid_as_of: normalized.changeset_digest.clone(),

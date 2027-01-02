@@ -13,8 +13,8 @@ use crate::{
 };
 
 use super::{
-    CAPTURE_ATTEMPTS, GitRepository, GitScope, Sentinel, TreeEntry, detect_language,
-    files_from_git_objects, generation_state, is_dependency_capture_candidate,
+    CAPTURE_ATTEMPTS, DiffTarget, GitRepository, GitScope, Sentinel, TreeEntry, detect_language,
+    detected_renames, files_from_git_objects, generation_state, is_dependency_capture_candidate,
     is_dependency_source_candidate, metadata_state, reject_unmerged, source_file, sparse_paths,
     special_index_paths,
 };
@@ -24,6 +24,7 @@ pub struct GitWorkspaceCapture {
     pub after: Arc<SourceSnapshot>,
     pub paths: BTreeSet<RepoPath>,
     pub changed_paths: BTreeSet<RepoPath>,
+    pub renames: BTreeMap<RepoPath, RepoPath>,
     pub before_unsupported_files: usize,
     pub after_unsupported_files: usize,
     pub unsupported_changed_files: usize,
@@ -202,10 +203,21 @@ impl GitRepository {
         let (before_files, after_files) =
             apply_workspace_overlay(before_files, &sentinel.paths, overlay_files);
         let changed_paths = changed_source_paths(&before_files, &after_files);
+        let renames = if super::has_removed_and_added(&before_files, &after_files) {
+            detected_renames(
+                &self.root,
+                &sentinel.git.base_tree,
+                DiffTarget::Worktree,
+                &|path| self.dependency_candidate(path) && detect_language(path).is_some(),
+            )?
+        } else {
+            BTreeMap::new()
+        };
         Ok(build_workspace_capture(
             WorkspaceCaptureParts {
                 paths,
                 changed_paths,
+                renames,
                 before_unsupported_files,
                 after_unsupported_files,
                 unsupported_changed_files,
@@ -283,10 +295,22 @@ impl GitRepository {
         let after_files =
             staged_after_files(&before_files, &after_source_paths, changed_after_files);
         let changed_paths = changed_source_paths(&before_files, &after_files);
+        let renames = if super::has_removed_and_added(&before_files, &after_files) {
+            let diff_target = sentinel
+                .target_tree
+                .as_deref()
+                .map_or(DiffTarget::Index, DiffTarget::Tree);
+            detected_renames(&self.root, &sentinel.base_tree, diff_target, &|path| {
+                self.dependency_candidate(path) && detect_language(path).is_some()
+            })?
+        } else {
+            BTreeMap::new()
+        };
         Ok(build_staged_capture(
             WorkspaceCaptureParts {
                 paths,
                 changed_paths,
+                renames,
                 before_unsupported_files,
                 after_unsupported_files,
                 unsupported_changed_files,
@@ -391,6 +415,7 @@ impl GitWorkspaceCapture {
         self.after = after;
         self.paths = self.paths.union(&after_paths).cloned().collect();
         self.changed_paths = changed_paths;
+        self.renames.clear();
         self.before_unsupported_files = self.after_unsupported_files;
         self.after_unsupported_files = unsupported_count(&after_paths);
         self.unsupported_changed_files = unsupported_changed_files;
@@ -537,6 +562,7 @@ fn staged_after_files(
 struct WorkspaceCaptureParts {
     paths: BTreeSet<RepoPath>,
     changed_paths: BTreeSet<RepoPath>,
+    renames: BTreeMap<RepoPath, RepoPath>,
     before_unsupported_files: usize,
     after_unsupported_files: usize,
     unsupported_changed_files: usize,
@@ -565,6 +591,7 @@ fn build_workspace_capture(
         after,
         paths: parts.paths,
         changed_paths: parts.changed_paths,
+        renames: parts.renames,
         before_unsupported_files: parts.before_unsupported_files,
         after_unsupported_files: parts.after_unsupported_files,
         unsupported_changed_files: parts.unsupported_changed_files,
@@ -582,6 +609,7 @@ fn build_staged_capture(parts: WorkspaceCaptureParts, sentinel: &Sentinel) -> Gi
         after,
         paths: parts.paths,
         changed_paths: parts.changed_paths,
+        renames: parts.renames,
         before_unsupported_files: parts.before_unsupported_files,
         after_unsupported_files: parts.after_unsupported_files,
         unsupported_changed_files: parts.unsupported_changed_files,
