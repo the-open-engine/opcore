@@ -23,6 +23,7 @@ use crate::{
 };
 
 mod auxiliary;
+mod instructions;
 mod native;
 mod objects;
 mod paths;
@@ -37,6 +38,7 @@ pub(crate) use super::languages::{
 #[cfg(test)]
 pub(crate) use auxiliary::AuxiliaryBlob;
 pub use auxiliary::{AuxiliaryPathState, GitAuxiliaryCapture};
+pub(crate) use instructions::is_instruction_file;
 pub(crate) use native::{GitNativeCapture, NativePathState};
 #[cfg(test)]
 use objects::read_cat_blobs;

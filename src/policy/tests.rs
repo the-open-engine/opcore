@@ -246,6 +246,10 @@ fn semantic_digest_ignores_formatting_and_exclusions_are_literal_boundaries() {
         0
     );
     assert_eq!(
+        schema()["properties"]["documentation"]["properties"]["maxRootInstructionLines"]["default"],
+        0
+    );
+    assert_eq!(
         schema()["properties"]["documentation"]["properties"]["maxBindingsPerDocument"]["default"],
         0
     );
@@ -371,6 +375,7 @@ fn rejects_unknown_duplicate_unsafe_and_oversized_policy() {
         r#"{"schemaVersion":1,"sense":{"blockStructuralCycles":"yes"}}"#,
         r#"{"schemaVersion":1,"sense":{"blockDirectoryCycles":"yes"}}"#,
         r#"{"schemaVersion":1,"documentation":{"maxDocumentLines":4194305}}"#,
+        r#"{"schemaVersion":1,"documentation":{"maxRootInstructionLines":4194305}}"#,
         r#"{"schemaVersion":1,"documentation":{"maxBindingsPerDocument":4097}}"#,
         r#"{"schemaVersion":1,"coverage":{"blockIntroducedGaps":"yes"}}"#,
         r#"{"schemaVersion":1,"targets":{"overrides":[{"paths":[],"verify":{"maxParameters":8}}]}}"#,

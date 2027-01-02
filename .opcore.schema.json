@@ -71,6 +71,13 @@
           "maximum": 4194304,
           "minimum": 0,
           "type": "integer"
+        },
+        "maxRootInstructionLines": {
+          "default": 0,
+          "description": "Replaces maxDocumentLines for AGENTS.md and CLAUDE.md in the repository root.",
+          "maximum": 4194304,
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "type": "object"

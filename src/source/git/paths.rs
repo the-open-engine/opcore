@@ -194,7 +194,7 @@ pub(super) fn detected_renames(
     Ok(renames)
 }
 
-fn diff_paths(
+pub(super) fn diff_paths(
     root: &Path,
     before: &str,
     target: DiffTarget<'_>,
@@ -487,7 +487,7 @@ fn reject_extra_fields<'a>(
     Ok(())
 }
 
-fn is_regular_mode(mode: &str) -> bool {
+pub(super) fn is_regular_mode(mode: &str) -> bool {
     matches!(mode, "100644" | "100755")
 }
 

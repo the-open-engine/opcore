@@ -22,6 +22,7 @@ const DUPLICATION_HINT: &str = concat!(
     "do not make cosmetic edits to evade detection or force unrelated logic together."
 );
 const DOCUMENTATION_HINT: &str = "hint: bind to a focused subsystem document rather than appending to a catch-all architecture doc.";
+const DOCUMENT_LINES_HINT: &str = "hint: condense it first. Keep the rules and the checks that enforce them, and move dated measurements and incident history to the commit or PR. If it is still over the limit, split it by topic into documents linked from a short index.";
 const DOCUMENTATION_UPDATE_HINT: &str =
     "hint: update the bound document to reflect the real contract change, not a cosmetic diff.";
 const CYCLE_HINT: &str = "hint: restore one-way dependencies along the witness path (extract a shared leaf or invert an edge) rather than hiding the edge.";
@@ -90,9 +91,11 @@ fn collect_documentation_hints(report: &SenseReport, hints: &mut Vec<String>) {
     for requirement in &report.documentation_requirements {
         match requirement.code.as_str() {
             "sense.documentation.missing_binding"
-            | "sense.documentation.max_bindings_per_document"
-            | "sense.documentation.max_document_lines" => {
+            | "sense.documentation.max_bindings_per_document" => {
                 push_unique(hints, DOCUMENTATION_HINT.into());
+            }
+            "sense.documentation.max_document_lines" => {
+                push_unique(hints, DOCUMENT_LINES_HINT.into());
             }
             "sense.documentation.document_not_updated" => {
                 push_unique(hints, DOCUMENTATION_UPDATE_HINT.into());

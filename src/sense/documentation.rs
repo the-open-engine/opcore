@@ -4,7 +4,7 @@ use crate::{
     documentation::DocumentationRegistry,
     model::Language,
     path::RepoPath,
-    source::git::{AuxiliaryPathState, detect_language},
+    source::git::{AuxiliaryPathState, detect_language, is_instruction_file},
 };
 
 use super::model::{
@@ -16,7 +16,25 @@ pub(super) struct DocumentationPolicy {
     pub important_fan_in: usize,
     pub important_exports: usize,
     pub max_document_lines: usize,
+    pub max_root_instruction_lines: usize,
     pub max_bindings_per_document: usize,
+}
+
+impl DocumentationPolicy {
+    pub(super) const fn limits_lines(self) -> bool {
+        self.max_document_lines > 0 || self.max_root_instruction_lines > 0
+    }
+
+    /// Returns the limit for one document, where zero means none. Every session loads the root
+    /// instructions, so they can have a limit of their own.
+    fn line_limit(self, document: &RepoPath) -> usize {
+        let in_root = !document.as_bytes().contains(&b'/');
+        if self.max_root_instruction_lines > 0 && in_root && is_instruction_file(document) {
+            self.max_root_instruction_lines
+        } else {
+            self.max_document_lines
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -26,6 +44,8 @@ pub(super) struct DocumentationInputs<'a> {
     pub before_registry: Option<&'a DocumentationRegistry>,
     pub after_registry: Option<&'a DocumentationRegistry>,
     pub documents: &'a BTreeMap<RepoPath, AuxiliaryPathState>,
+    /// Changed agent instruction files, whether or not they are bound.
+    pub instructions: &'a BTreeSet<RepoPath>,
     pub policy: DocumentationPolicy,
     pub finding_limit: usize,
 }
@@ -47,7 +67,7 @@ pub(super) fn needs_evaluation(
     nodes: &[ImportantNodeObservation],
     policy: DocumentationPolicy,
 ) -> bool {
-    policy.max_document_lines > 0
+    policy.limits_lines()
         || policy.max_bindings_per_document > 0
         || nodes.iter().any(|node| {
             trigger(node, policy).is_some() || python_public_surface_candidate(node, policy)
@@ -71,7 +91,7 @@ pub(super) fn referenced_documents(
             paths.insert(document.clone());
         }
     }
-    if policy.max_document_lines > 0
+    if policy.limits_lines()
         && let Some(registry) = after_registry
     {
         for binding in &registry.bindings {
@@ -363,10 +383,9 @@ fn evaluate_document_caps(
     inputs: &DocumentationInputs<'_>,
     requirements: &mut Vec<DocumentationRequirement>,
 ) {
-    let Some(after_registry) = inputs.after_registry else {
-        return;
-    };
-    if inputs.policy.max_bindings_per_document > 0 {
+    if inputs.policy.max_bindings_per_document > 0
+        && let Some(after_registry) = inputs.after_registry
+    {
         evaluate_binding_caps(
             inputs.before_registry,
             after_registry,
@@ -374,13 +393,8 @@ fn evaluate_document_caps(
             requirements,
         );
     }
-    if inputs.policy.max_document_lines > 0 {
-        evaluate_document_line_caps(
-            after_registry,
-            inputs.documents,
-            inputs.policy.max_document_lines,
-            requirements,
-        );
+    if inputs.policy.limits_lines() {
+        evaluate_document_line_caps(inputs, requirements);
     }
 }
 
@@ -407,18 +421,19 @@ fn evaluate_binding_caps(
 }
 
 fn evaluate_document_line_caps(
-    after_registry: &DocumentationRegistry,
-    documents: &BTreeMap<RepoPath, AuxiliaryPathState>,
-    limit: usize,
+    inputs: &DocumentationInputs<'_>,
     requirements: &mut Vec<DocumentationRequirement>,
 ) {
-    let bound_docs = after_registry
-        .bindings
-        .iter()
+    let documents = inputs
+        .after_registry
+        .into_iter()
+        .flat_map(|registry| &registry.bindings)
         .map(|binding| &binding.document)
+        .chain(inputs.instructions)
         .collect::<BTreeSet<_>>();
-    for document in bound_docs {
-        let Some(state) = documents.get(document) else {
+    for document in documents {
+        let limit = inputs.policy.line_limit(document);
+        let Some(state) = inputs.documents.get(document).filter(|_| limit > 0) else {
             continue;
         };
         let Some(after_blob) = state.after.as_ref() else {
@@ -546,6 +561,7 @@ mod tests {
             important_fan_in: 10,
             important_exports: 20,
             max_document_lines: 0,
+            max_root_instruction_lines: 0,
             max_bindings_per_document: 0,
         }
     }
@@ -562,6 +578,7 @@ mod tests {
             before_registry: before,
             after_registry: after,
             documents: docs,
+            instructions: &BTreeSet::new(),
             policy: policy(),
             finding_limit: 32,
         })
@@ -739,6 +756,7 @@ mod tests {
             before_registry: Some(&before_reg),
             after_registry: Some(&after_reg),
             documents: &docs,
+            instructions: &BTreeSet::new(),
             policy: capped,
             finding_limit: 32,
         });
@@ -774,6 +792,7 @@ mod tests {
             before_registry: Some(&after_reg),
             after_registry: Some(&after_reg),
             documents: &shrunk_docs,
+            instructions: &BTreeSet::new(),
             policy: capped,
             finding_limit: 32,
         });

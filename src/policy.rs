@@ -189,6 +189,7 @@ impl Policy {
             max_module_exports: self.sense.max_module_exports,
             max_shape_members: self.sense.max_shape_members,
             max_document_lines: self.documentation.max_document_lines,
+            max_root_instruction_lines: self.documentation.max_root_instruction_lines,
             max_bindings_per_document: self.documentation.max_bindings_per_document,
             block_introduced_gaps: self.coverage.block_introduced_gaps,
         }
@@ -316,6 +317,10 @@ impl Policy {
         ensure!(
             self.documentation.max_document_lines <= MAX_SOURCE_BYTES,
             "documentation.maxDocumentLines exceeds the source line bound"
+        );
+        ensure!(
+            self.documentation.max_root_instruction_lines <= MAX_SOURCE_BYTES,
+            "documentation.maxRootInstructionLines exceeds the source line bound"
         );
         ensure!(
             self.documentation.max_bindings_per_document
