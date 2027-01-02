@@ -203,12 +203,16 @@ impl GitRepository {
         let (before_files, after_files) =
             apply_workspace_overlay(before_files, &sentinel.paths, overlay_files);
         let changed_paths = changed_source_paths(&before_files, &after_files);
-        let renames = detected_renames(
-            &self.root,
-            &sentinel.git.base_tree,
-            DiffTarget::Worktree,
-            &|path| self.dependency_candidate(path) && detect_language(path).is_some(),
-        )?;
+        let renames = if super::has_removed_and_added(&before_files, &after_files) {
+            detected_renames(
+                &self.root,
+                &sentinel.git.base_tree,
+                DiffTarget::Worktree,
+                &|path| self.dependency_candidate(path) && detect_language(path).is_some(),
+            )?
+        } else {
+            BTreeMap::new()
+        };
         Ok(build_workspace_capture(
             WorkspaceCaptureParts {
                 paths,
@@ -291,13 +295,17 @@ impl GitRepository {
         let after_files =
             staged_after_files(&before_files, &after_source_paths, changed_after_files);
         let changed_paths = changed_source_paths(&before_files, &after_files);
-        let diff_target = sentinel
-            .target_tree
-            .as_deref()
-            .map_or(DiffTarget::Index, DiffTarget::Tree);
-        let renames = detected_renames(&self.root, &sentinel.base_tree, diff_target, &|path| {
-            self.dependency_candidate(path) && detect_language(path).is_some()
-        })?;
+        let renames = if super::has_removed_and_added(&before_files, &after_files) {
+            let diff_target = sentinel
+                .target_tree
+                .as_deref()
+                .map_or(DiffTarget::Index, DiffTarget::Tree);
+            detected_renames(&self.root, &sentinel.base_tree, diff_target, &|path| {
+                self.dependency_candidate(path) && detect_language(path).is_some()
+            })?
+        } else {
+            BTreeMap::new()
+        };
         Ok(build_staged_capture(
             WorkspaceCaptureParts {
                 paths,

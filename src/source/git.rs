@@ -466,7 +466,11 @@ impl GitRepository {
         let (before_files, after_files) = self.capture_files(scope, sentinel, &paths)?;
         verify_captured_worktree(sentinel, &after_files)?;
         validate_explicit_paths(scope, &paths, &before_files, &after_files)?;
-        let renames = self.capture_renames(scope, sentinel)?;
+        let renames = if has_removed_and_added(&before_files, &after_files) {
+            self.capture_renames(scope, sentinel)?
+        } else {
+            BTreeMap::new()
+        };
         Ok(build_capture(
             paths,
             renames,
@@ -832,6 +836,22 @@ fn validate_explicit_paths(
         return Err(SourceError::NotFound(path.clone()));
     }
     Ok(())
+}
+
+fn has_removed_and_added(before_files: &[SourceFile], after_files: &[SourceFile]) -> bool {
+    if before_files.is_empty() || after_files.is_empty() {
+        return false;
+    }
+    let before_paths = before_files
+        .iter()
+        .map(|file| &file.path)
+        .collect::<BTreeSet<_>>();
+    let after_paths = after_files
+        .iter()
+        .map(|file| &file.path)
+        .collect::<BTreeSet<_>>();
+    before_paths.iter().any(|path| !after_paths.contains(path))
+        && after_paths.iter().any(|path| !before_paths.contains(path))
 }
 
 fn build_capture(

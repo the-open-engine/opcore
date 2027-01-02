@@ -113,20 +113,33 @@ pub(super) fn detected_renames(
     {
         return Ok(BTreeMap::new());
     }
-    let mut args: Vec<OsString> = [
-        "diff",
-        "--name-status",
-        "-z",
-        "-M",
-        "--no-ext-diff",
-        "--diff-filter=R",
-    ]
-    .into_iter()
-    .map(OsString::from)
-    .collect();
-    if matches!(target, DiffTarget::Index) {
-        args.push("--cached".into());
-    }
+    // Use read-only Git plumbing (`diff-index` / `diff-tree`) so rename detection never
+    // refreshes `.git/index` stat caches and never invalidates the capture freshness sentinel.
+    let mut args: Vec<OsString> = match target {
+        DiffTarget::Tree(_) => vec![
+            "diff-tree".into(),
+            "-r".into(),
+            "--name-status".into(),
+            "-z".into(),
+            "-M".into(),
+            "--diff-filter=R".into(),
+        ],
+        DiffTarget::Index => vec![
+            "diff-index".into(),
+            "--cached".into(),
+            "--name-status".into(),
+            "-z".into(),
+            "-M".into(),
+            "--diff-filter=R".into(),
+        ],
+        DiffTarget::Worktree => vec![
+            "diff-index".into(),
+            "--name-status".into(),
+            "-z".into(),
+            "-M".into(),
+            "--diff-filter=R".into(),
+        ],
+    };
     args.push(before.into());
     if let DiffTarget::Tree(tree) = target {
         args.push(tree.into());
