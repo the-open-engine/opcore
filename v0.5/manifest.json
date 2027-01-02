@@ -1,8 +1,8 @@
 {
-  "contentDigest": "sha256:d9ec21d0d35db51962047ec7b10942f2668513e3a2ae4a4f74dd851ed403f0e3",
+  "contentDigest": "sha256:c83acfe6be2d6d23d4d8e108d650c4258cb8f4f070d8db8e2f34633ec121e17b",
   "docsVersion": "v0.5",
-  "productVersion": "0.5.0",
-  "publisherCommit": "6e45219e276176f342ca3793b780795db30462ca",
+  "productVersion": "0.5.1",
+  "publisherCommit": "b51b9b320cdebf90844d2012fda68d1e6a31d8c2",
   "routes": {
     "asp": "asp/README.html",
     "cli": "cli.html",
@@ -14,5 +14,5 @@
     "rustApi": "api/opcore/api/index.html"
   },
   "schemaVersion": 1,
-  "sourceCommit": "6e45219e276176f342ca3793b780795db30462ca"
+  "sourceCommit": "b51b9b320cdebf90844d2012fda68d1e6a31d8c2"
 }
